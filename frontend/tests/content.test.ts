@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { contentPath, filterContent, type Catalog } from '../src/domain/content.ts';
+import {
+  contentPath,
+  detectDocumentBadge,
+  documentDownloadHref,
+  extractMediaUuid,
+  filterContent,
+  formatDocumentSize,
+  type Catalog,
+} from '../src/domain/content.ts';
 import { emailDraftHref } from '../src/features/contact/contact.ts';
 
 import { mediaAssets } from '../src/config/media.ts';
@@ -433,12 +441,14 @@ test('Homepage sidebar order normalizer and site.json Resources navigation match
     'statistics',
     'links',
     'news',
+    'advertisement',
     'partners',
     'socials',
   ]);
   assert.deepEqual(normalizeHomeSidebarOrder(undefined), [
     'news',
     'links',
+    'advertisement',
     'partners',
     'statistics',
     'socials',
@@ -455,4 +465,40 @@ test('Homepage sidebar order normalizer and site.json Resources navigation match
     children.some((item) => item.id === 'workshops' || item.id === 'webinars'),
     false,
   );
+});
+
+test('Publication document helpers detect file types, sizes, media UUIDs, and download links', () => {
+  const pdfUuid = '550e8400-e29b-41d4-a716-446655440000';
+  assert.equal(extractMediaUuid({ href: `/api/v1/cms/media/${pdfUuid}` }), pdfUuid);
+  assert.equal(
+    documentDownloadHref({ href: `/api/v1/cms/media/${pdfUuid}` }),
+    `/api/v1/cms/media/${pdfUuid}?download=1`,
+  );
+  assert.equal(
+    documentDownloadHref({ href: 'https://example.org/report.pdf' }),
+    'https://example.org/report.pdf',
+  );
+  assert.equal(
+    detectDocumentBadge({
+      href: '/api/v1/cms/media/' + pdfUuid,
+      mimeType: 'application/pdf',
+      fileName: 'report.pdf',
+    }),
+    'PDF',
+  );
+  assert.equal(
+    detectDocumentBadge({ href: '/api/v1/cms/media/' + pdfUuid, fileName: 'brief.docx' }),
+    'DOCX',
+  );
+  assert.equal(
+    detectDocumentBadge({ href: '/api/v1/cms/media/' + pdfUuid, fileName: 'deck.pptx' }),
+    'PPTX',
+  );
+  assert.equal(
+    detectDocumentBadge({ href: '/api/v1/cms/media/' + pdfUuid, fileName: 'metrics.xlsx' }),
+    'XLSX',
+  );
+  assert.equal(formatDocumentSize(512), '512 B');
+  assert.equal(formatDocumentSize(4096), '4 KB');
+  assert.equal(formatDocumentSize(2 * 1024 * 1024), '2.0 MB');
 });

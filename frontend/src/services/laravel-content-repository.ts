@@ -4,7 +4,12 @@ import { coerceNullStrings } from '../domain/cms-sanitize';
 import type { EntrepreneurshipTopic, Faq, HomepageContent, Lesson } from '../domain/hub';
 import type { TermsDocument } from '../domain/legal';
 import type { SidebarData } from '../domain/sidebar';
-import { normalizeHomeSidebarOrder, type SiteContent, type TeamContent } from '../domain/site';
+import {
+  normalizeHomeSidebarOrder,
+  type SiteContent,
+  type SiteNavigation,
+  type TeamContent,
+} from '../domain/site';
 import type { ContentRepository } from './content-repository';
 import {
   cmsRepository,
@@ -12,6 +17,37 @@ import {
   type CmsPublicSectionKey,
 } from './laravel-cms-repository';
 import { editorialRepository } from './laravel-editorial-repository';
+
+function sanitizeNavigationTree(items: SiteNavigation[], depth = 0): SiteNavigation[] {
+  const out: SiteNavigation[] = [];
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    // Strip "Careers" from any secondary sub-navigation level
+    if (depth > 0 && (item.id === 'careers' || item.href === '/careers')) {
+      continue;
+    }
+    const next: SiteNavigation = { ...item };
+    if (next.id === 'careers-invest' || next.href === '/careers/invest') {
+      next.label = 'Invest';
+    } else if (next.id === 'careers-mentorship' || next.href === '/careers/mentorship') {
+      next.id = 'careers-mentorships';
+      next.label = 'Mentorships';
+      next.href = '/careers/mentorships';
+    } else if (next.id === 'careers-institutions' || next.href === '/careers/institutions') {
+      next.label = 'Register Institution';
+    }
+    if (Array.isArray(item.children) && item.children.length > 0) {
+      const cleanedChildren = sanitizeNavigationTree(item.children, depth + 1);
+      if (cleanedChildren.length > 0) {
+        next.children = cleanedChildren;
+      } else {
+        delete next.children;
+      }
+    }
+    out.push(next);
+  }
+  return out;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -75,12 +111,12 @@ const EMPTY_CATALOG: Catalog = {
         children: [
           {
             id: 'careers-institutions',
-            label: 'Register Your Institution',
+            label: 'Register Institution',
             href: '/careers/institutions',
           },
+          { id: 'careers-mentorships', label: 'Mentorships', href: '/careers/mentorships' },
           { id: 'careers-partnerships', label: 'Partnerships', href: '/careers/partnerships' },
-          { id: 'careers-mentorship', label: 'Mentorship', href: '/careers/mentorship' },
-          { id: 'careers-invest', label: 'Invest with Us', href: '/careers/invest' },
+          { id: 'careers-invest', label: 'Invest', href: '/careers/invest' },
         ],
       },
       { id: 'contact', label: 'Contact Us', href: '/contact' },
@@ -94,10 +130,11 @@ const EMPTY_CATALOG: Catalog = {
       updates: true,
       partners: true,
       links: true,
+      advertisement: true,
       statistics: true,
       socials: true,
     },
-    homeSidebarOrder: ['news', 'links', 'partners', 'statistics', 'socials'],
+    homeSidebarOrder: ['news', 'links', 'advertisement', 'partners', 'statistics', 'socials'],
   },
   sidebar: {
     featuredIds: [],
@@ -123,6 +160,7 @@ const EMPTY_CATALOG: Catalog = {
   faqs: [],
   homepage: {
     featuredStories: [],
+    featuredPublications: [],
     featuredBusinesses: [],
     featuredBlogs: [],
     featuredGuides: [],
@@ -154,10 +192,11 @@ export function applyCmsDocumentsToCatalog(
       },
       pages: { ...base.site.pages, ...(isRecord(incoming.pages) ? incoming.pages : {}) },
       socials: Array.isArray(incoming.socials) ? incoming.socials : base.site.socials,
-      navigation:
+      navigation: sanitizeNavigationTree(
         Array.isArray(incoming.navigation) && incoming.navigation.length > 0
           ? incoming.navigation
           : base.site.navigation,
+      ),
       homeSidebarOrder: normalizeHomeSidebarOrder(
         incoming.homeSidebarOrder ?? base.site.homeSidebarOrder,
       ),
@@ -307,6 +346,12 @@ export const laravelContentRepository: ContentRepository = {
           ...new Set([
             ...merged.homepage.featuredStories.filter((id) => itemIds.has(id)),
             ...feed.featured.filter((id) => itemIds.has(id)),
+          ]),
+        ],
+        featuredPublications: [
+          ...new Set([
+            ...(merged.homepage.featuredPublications ?? []).filter((id) => itemIds.has(id)),
+            ...(feed.featuredPublications ?? []).filter((id) => itemIds.has(id)),
           ]),
         ],
       },

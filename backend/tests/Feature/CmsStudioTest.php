@@ -345,4 +345,150 @@ final class CmsStudioTest extends TestCase
         $this->getJson('/api/v1/workspace/users')->assertForbidden();
         $this->getJson('/api/v1/workspace/institutions')->assertForbidden();
     }
+
+    public function test_publications_support_document_upload_inline_preview_and_homepage_sync(): void
+    {
+        Storage::fake('local');
+        $editor = User::factory()->create(['role' => 'content_manager']);
+
+        // Seed a homepage CMS document first so bidirectional featuredPublications sync is exercised.
+        $this->actingAs($editor)->postJson('/api/v1/workspace/cms/homepage/publish', [
+            'payload' => [
+                'publicationsTitle' => 'Research & Publications',
+                'publicationsSubtitle' => 'Read reports directly on YERH.',
+                'publicationsBadge' => 'Report',
+                'publicationsInitialCount' => 3,
+                'featuredPublications' => [],
+                'featuredStories' => [],
+                'slides' => [],
+                'importantLinks' => [],
+                'statistics' => [],
+                'statisticsNote' => '',
+                'socialVideo' => ['url' => '', 'title' => ''],
+            ],
+            'summary' => 'Seed homepage publications config',
+        ])->assertOk();
+
+        // 1. Upload a PDF document and confirm inline streaming headers + preview metadata.
+        $pdfBytes = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n";
+        $pdfUpload = $this->actingAs($editor)->post('/api/v1/workspace/cms/media', [
+            'file' => UploadedFile::fake()->createWithContent('yerh-impact-2026.pdf', $pdfBytes),
+            'alt_text' => 'YERH Impact Report 2026',
+            'folder' => 'publications',
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+        $inlinePdf = $this->get($pdfUpload['url'])
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $this->assertStringContainsString('inline', (string) $inlinePdf->headers->get('Content-Disposition'));
+
+        $this->getJson($pdfUpload['url'].'/preview')
+            ->assertOk()
+            ->assertJsonPath('data.kind', 'pdf')
+            ->assertJsonPath('data.filename', 'yerh-impact-2026.pdf');
+
+        // 2. Upload a real DOCX archive and verify server-side structured preview extraction.
+        $docxTemp = tempnam(sys_get_temp_dir(), 'yerh_docx_');
+        $zip = new \ZipArchive;
+        $zip->open($docxTemp, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>',
+        );
+        $zip->addFromString(
+            'word/document.xml',
+            '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Executive Summary</w:t></w:r></w:p><w:p><w:r><w:t>Youth founders built 42 sustainable enterprises across Kenya.</w:t></w:r></w:p></w:body></w:document>',
+        );
+        $zip->close();
+        $docxBytes = file_get_contents($docxTemp);
+        @unlink($docxTemp);
+
+        $docxUpload = $this->actingAs($editor)->post('/api/v1/workspace/cms/media', [
+            'file' => UploadedFile::fake()->createWithContent('youth-policy-brief.docx', $docxBytes),
+            'folder' => 'publications',
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+        $this->getJson($docxUpload['url'].'/preview')
+            ->assertOk()
+            ->assertJsonPath('data.kind', 'document')
+            ->assertJsonPath('data.blocks.0.type', 'heading')
+            ->assertJsonPath('data.blocks.0.text', 'Executive Summary')
+            ->assertJsonPath('data.blocks.1.text', 'Youth founders built 42 sustainable enterprises across Kenya.');
+
+        // 3. Upload a CSV dataset and verify spreadsheet preview extraction.
+        $csvUpload = $this->actingAs($editor)->post('/api/v1/workspace/cms/media', [
+            'file' => UploadedFile::fake()->createWithContent('cohort-metrics.csv', "Cohort,Ventures,Graduated\n2025,24,19\n2026,38,31\n"),
+            'folder' => 'publications',
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+        $this->getJson($csvUpload['url'].'/preview')
+            ->assertOk()
+            ->assertJsonPath('data.kind', 'spreadsheet')
+            ->assertJsonPath('data.sheets.0.rows.0.0', 'Cohort')
+            ->assertJsonPath('data.sheets.0.rows.2.1', '38');
+
+        // 4. Create a publication with attached documents and EMPTY body blocks, featured on homepage.
+        $pubId = $this->actingAs($editor)->postJson('/api/v1/workspace/editorial', [
+            'kind' => 'publication',
+            'title' => 'YERH Youth Impact Report 2026',
+            'category' => 'Impact Reports',
+            'excerpt' => 'Annual evidence report with embedded PDF and policy brief.',
+            'status' => 'published',
+            'featured' => true,
+            'blocks' => [],
+            'downloads' => [
+                [
+                    'label' => 'Full Impact Report (PDF)',
+                    'href' => $pdfUpload['url'],
+                    'availableLocally' => true,
+                    'mimeType' => $pdfUpload['mime_type'],
+                    'fileName' => $pdfUpload['original_name'],
+                    'sizeBytes' => $pdfUpload['size_bytes'],
+                    'mediaUuid' => $pdfUpload['uuid'],
+                ],
+                [
+                    'label' => 'Policy Brief (Word)',
+                    'href' => $docxUpload['url'],
+                    'availableLocally' => true,
+                    'mimeType' => $docxUpload['mime_type'],
+                    'fileName' => $docxUpload['original_name'],
+                    'sizeBytes' => $docxUpload['size_bytes'],
+                    'mediaUuid' => $docxUpload['uuid'],
+                ],
+            ],
+        ])->assertOk()->json('data.id');
+
+        $feed = $this->getJson('/api/v1/editorial')->assertOk()->json('data');
+        $pubItem = collect($feed['items'])->firstWhere('title', 'YERH Youth Impact Report 2026');
+        $this->assertNotNull($pubItem);
+        $this->assertCount(2, $pubItem['downloads']);
+        $this->assertSame($pdfUpload['uuid'], $pubItem['downloads'][0]['mediaUuid']);
+        $this->assertContains($pubItem['id'], $feed['featuredPublications']);
+
+        // Homepage CMS document automatically synced featuredPublications.
+        $publicCms = $this->getJson('/api/v1/cms/public')->assertOk()->json('data');
+        $this->assertContains($pubItem['id'], $publicCms['documents']['homepage']['featuredPublications']);
+        $this->assertSame('Research & Publications', $publicCms['documents']['homepage']['publicationsTitle']);
+
+        // Unfeaturing via Homepage CMS publish clears editorial_content.featured.
+        $this->actingAs($editor)->postJson('/api/v1/workspace/cms/homepage/publish', [
+            'payload' => [
+                'publicationsTitle' => 'Research & Publications',
+                'featuredPublications' => [],
+                'featuredStories' => [],
+                'slides' => [],
+                'importantLinks' => [],
+                'statistics' => [],
+                'statisticsNote' => '',
+                'socialVideo' => ['url' => '', 'title' => ''],
+            ],
+            'summary' => 'Unfeature publication from homepage',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('editorial_content', [
+            'id' => $pubId,
+            'featured' => 0,
+        ]);
+    }
 }

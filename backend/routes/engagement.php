@@ -10,6 +10,7 @@ Route::prefix('api/v1/engagement')->middleware('throttle:60,1')->group(function 
     Route::get('/events/{slug}', [EngagementEventController::class, 'show']);
     Route::get('/opportunities', [OpportunityController::class, 'index']);
     Route::get('/opportunities/{slug}', [OpportunityController::class, 'show']);
+    Route::post('/opportunities/{slug}/track', [OpportunityController::class, 'track']);
     Route::middleware(['auth', VerifiedWorkspaceAccount::class])->group(function () {
         Route::match(['post', 'delete'], '/events/{slug}/booking', [EngagementEventController::class, 'reserve']);
         Route::get('/manage/events', [EngagementEventController::class, 'index'])->defaults('admin', true);
@@ -23,6 +24,8 @@ Route::prefix('api/v1/engagement')->middleware('throttle:60,1')->group(function 
         Route::get('/applications', [OpportunityController::class, 'submissions']);
         Route::get('/applications/{id}/attachment', [OpportunityController::class, 'attachment'])->whereNumber('id');
         Route::post('/applications/{id}/decision', [OpportunityController::class, 'decide'])->whereNumber('id');
+        Route::get('/manage/opportunities/analytics/export', [OpportunityController::class, 'exportAnalytics']);
+        Route::get('/manage/opportunities/analytics', [OpportunityController::class, 'analytics']);
         Route::get('/manage/opportunities', [OpportunityController::class, 'index'])->defaults('admin', true);
         Route::post('/manage/opportunities', [OpportunityController::class, 'save']);
         Route::patch('/manage/opportunities/{id}', [OpportunityController::class, 'save'])->whereNumber('id');

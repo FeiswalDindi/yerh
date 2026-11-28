@@ -12,6 +12,10 @@ import { LoginPage } from '../src/features/demo/LoginPage';
 import { AccountDialog } from '../src/features/accounts/AccountDialog';
 import { accountDestination } from '../src/features/accounts/account-navigation';
 import { JoinPage } from '../src/features/connect/JoinPage';
+import { RegisterInstitutionPage } from '../src/features/careers/RegisterInstitutionPage';
+import { MentorshipsPage } from '../src/features/careers/MentorshipsPage';
+import { PartnershipsPage } from '../src/features/careers/PartnershipsPage';
+import { InvestPage } from '../src/features/careers/InvestPage';
 import { AboutPage } from '../src/features/info/AboutPage';
 import { ApplicationsPage } from '../src/features/accounts/ApplicationsPage';
 import { EventsPage } from '../src/features/benefits/EventsPage';
@@ -35,10 +39,13 @@ import { SiteLayout } from '../src/layout/SiteLayout';
 import { DashboardCatalogue } from '../src/features/dashboard/DashboardCatalogue';
 import { DashboardEvents } from '../src/features/dashboard/DashboardEvents';
 import { ContentDetail } from '../src/features/content/ContentDetail';
+import { DocumentPreviewer } from '../src/features/content/DocumentPreviewer';
 import { MarketplacePage } from '../src/features/content/MarketplacePage';
+import { PublicationsPage } from '../src/features/content/PublicationsPage';
 import { DashboardCertificates } from '../src/features/dashboard/DashboardCertificates';
 import { CertificatePage } from '../src/features/platform/incubation/CertificatePage';
 import { StoriesSection } from '../src/features/home/StoriesSection';
+import { UpdatesSection } from '../src/features/home/UpdatesSection';
 import { UpcomingEventsSection } from '../src/features/home/UpcomingEventsSection';
 import { SessionPage } from '../src/features/resources/SessionPage';
 import { ProfilePage } from '../src/features/dashboard/ProfilePage';
@@ -85,6 +92,10 @@ export async function checkPlatformRendering() {
                   <Route path="/demo" element={<LoginPage />} />
                   <Route path="/join" element={<JoinPage />} />
                   <Route path="/about" element={<AboutPage />} />
+                  <Route path="/careers/institutions" element={<RegisterInstitutionPage />} />
+                  <Route path="/careers/mentorships" element={<MentorshipsPage />} />
+                  <Route path="/careers/partnerships" element={<PartnershipsPage />} />
+                  <Route path="/careers/invest" element={<InvestPage />} />
                   <Route path="/apply" element={<ApplicationsPage />} />
                   <Route path="/events" element={<EventsPage />} />
                   <Route path="/sessions/:sessionId" element={<SessionPage />} />
@@ -200,6 +211,7 @@ export async function checkPlatformRendering() {
   });
   const featuredHtml = render('/opportunities', null, undefined, featuredState);
   assert.ok(featuredHtml.includes('Featured opportunities'));
+  assert.ok(!featuredHtml.includes('opportunity-featured-badge'));
   assert.equal((featuredHtml.match(/class="benefit-card /g) ?? []).length, 2);
   assert.equal((featuredHtml.match(/benefit-featured/g) ?? []).length, 2);
   assert.ok(!featuredHtml.includes('Hidden featured draft'));
@@ -1312,5 +1324,87 @@ export async function checkPlatformRendering() {
     ).includes('HIDDEN:1'),
   );
   assert.equal(createCmsSnapshot(catalog, changed).catalog.items[0]?.status, 'archived');
+
+  // Standalone Careers role pages render perks, application process, dedicated forms, and no tab bar
+  for (const [careerPath, expectedTitle] of [
+    ['/careers/institutions', 'Register Institution'],
+    ['/careers/mentorships', 'Mentorships'],
+    ['/careers/partnerships', 'Partnerships'],
+    ['/careers/invest', 'Invest'],
+  ] as const) {
+    const careerHtml = render(careerPath);
+    assert.ok(careerHtml.includes(expectedTitle), careerPath);
+    assert.ok(careerHtml.includes('careers-perks-grid'), careerPath);
+    assert.ok(careerHtml.includes('careers-process-grid'), careerPath);
+    assert.ok(!careerHtml.includes('careers-nav-tabs'), careerPath);
+    if (careerPath === '/careers/invest') {
+      assert.ok(!careerHtml.includes('Invest with Us'), 'Renamed Invest with Us -> Invest');
+    }
+    count++;
+  }
+
+  // Homepage Publications section, Publications Hub, and same-page DocumentPreviewer
+  const pubCatalog = structuredClone(catalog);
+  pubCatalog.homepage.publicationsTitle = 'Research & Briefs';
+  pubCatalog.homepage.publicationsSubtitle = 'Curated youth enterprise reports.';
+  const samplePub = pubCatalog.items.find((i) => i.kind === 'publication');
+  assert.ok(samplePub);
+  samplePub.downloads = [
+    {
+      label: 'Impact Report 2026 (PDF)',
+      href: '/api/v1/cms/media/550e8400-e29b-41d4-a716-446655440000',
+      availableLocally: true,
+      mimeType: 'application/pdf',
+      fileName: 'impact-2026.pdf',
+      sizeBytes: 245760,
+      mediaUuid: '550e8400-e29b-41d4-a716-446655440000',
+    },
+    {
+      label: 'Policy Brief (DOCX)',
+      href: '/api/v1/cms/media/550e8400-e29b-41d4-a716-446655440001',
+      availableLocally: true,
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      fileName: 'brief.docx',
+      sizeBytes: 51200,
+      mediaUuid: '550e8400-e29b-41d4-a716-446655440001',
+    },
+  ];
+  pubCatalog.homepage.featuredPublications = [samplePub.id];
+
+  const updatesHtml = renderToStaticMarkup(
+    <ContentContext.Provider value={pubCatalog}>
+      <MemoryRouter initialEntries={['/']}>
+        <UpdatesSection />
+      </MemoryRouter>
+    </ContentContext.Provider>,
+  );
+  assert.ok(updatesHtml.includes('Research &amp; Briefs'));
+  assert.ok(updatesHtml.includes('Curated youth enterprise reports.'));
+  assert.ok(updatesHtml.includes('Read &amp; Preview'));
+  assert.ok(updatesHtml.includes('2 docs'));
+
+  const publicationsHubHtml = renderToStaticMarkup(
+    <ContentContext.Provider value={pubCatalog}>
+      <MemoryRouter initialEntries={['/publications']}>
+        <PublicationsPage />
+      </MemoryRouter>
+    </ContentContext.Provider>,
+  );
+  assert.ok(publicationsHubHtml.includes('Research &amp; Briefs'));
+  assert.ok(publicationsHubHtml.includes(samplePub.title));
+  assert.ok(publicationsHubHtml.includes('card-doc-pill'));
+
+  const previewerHtml = renderToStaticMarkup(
+    <DocumentPreviewer downloads={samplePub.downloads} title={samplePub.title} />,
+  );
+  assert.ok(previewerHtml.includes('doc-preview-iframe'));
+  assert.ok(
+    previewerHtml.includes('/api/v1/cms/media/550e8400-e29b-41d4-a716-446655440000?download=1'),
+  );
+  assert.ok(previewerHtml.includes('doc-preview-tabs'));
+  assert.ok(previewerHtml.includes('Impact Report 2026 (PDF)'));
+  assert.ok(previewerHtml.includes('Policy Brief (DOCX)'));
+  count += 3;
+
   return count;
 }

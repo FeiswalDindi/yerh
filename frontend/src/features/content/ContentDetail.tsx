@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Bookmark,
   Check,
-  ExternalLink,
   Heart,
   Linkedin,
   Play,
@@ -36,6 +35,7 @@ import { ArticleComments } from '../discovery/ArticleComments';
 import { DiscoverySidebar } from '../discovery/DiscoverySidebar';
 import { NotFoundPage } from '../info/NotFoundPage';
 import { ContentCard } from './ContentCard';
+import { DocumentPreviewer } from './DocumentPreviewer';
 
 function ArticleBody({ blocks }: { blocks: ContentBlock[] }) {
   const groups: { list: boolean; blocks: ContentBlock[] }[] = [];
@@ -55,7 +55,11 @@ function ArticleBody({ blocks }: { blocks: ContentBlock[] }) {
           </ul>
         ) : (
           group.blocks.map((b, j) =>
-            b.type === 'heading' ? <h2 key={`${i}-${j}`}>{b.text}</h2> : <p key={`${i}-${j}`}>{b.text}</p>,
+            b.type === 'heading' ? (
+              <h2 key={`${i}-${j}`}>{b.text}</h2>
+            ) : (
+              <p key={`${i}-${j}`}>{b.text}</p>
+            ),
           )
         ),
       )}
@@ -220,14 +224,19 @@ export function ContentDetail({ dashboard = false }: { dashboard?: boolean }) {
         className={`container article-layout ${dashboard ? 'dashboard-listing-detail' : 'content-with-sidebar'}`}
       >
         <div>
-          <SmartImage
-            className="article-image"
-            src={item.image || media.team}
-            alt={item.image ? item.imageAlt : 'Young people working together'}
-            priority
-            targetWidth={1200}
-            sizes="(max-width: 900px) 100vw, 820px"
-          />
+          {(item.image || item.kind !== 'publication' || item.downloads.length === 0) && (
+            <SmartImage
+              className="article-image"
+              src={item.image || media.team}
+              alt={item.image ? item.imageAlt : 'Young people working together'}
+              priority
+              targetWidth={1200}
+              sizes="(max-width: 900px) 100vw, 820px"
+            />
+          )}
+          {item.downloads.length > 0 && (
+            <DocumentPreviewer downloads={item.downloads} title={item.title} />
+          )}
           <div className="article-body">
             <ArticleBody blocks={item.blocks} />
             {item.videos.map((href, i) => (
@@ -253,20 +262,7 @@ export function ContentDetail({ dashboard = false }: { dashboard?: boolean }) {
                 <small>Opens LinkedIn in a new tab</small>
               </a>
             )}
-            {item.downloads.map((download, i) => (
-              <a
-                className="download-link"
-                key={i}
-                href={download.href}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ExternalLink size={19} />
-                {download.label}
-                <small>{download.availableLocally ? 'Local document' : 'External document'}</small>
-              </a>
-            ))}
-            {!item.blocks.length && !item.videos.length && (
+            {!item.blocks.length && !item.videos.length && !item.downloads.length && (
               <p>Published in the Youth Entrepreneurship Resource Hub collection.</p>
             )}
             <div className="source-note">

@@ -5,21 +5,28 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  FileText,
   ImagePlus,
   LibraryBig,
   Trash2,
 } from 'lucide-react';
 import { useCatalog } from '../../../../app/useCatalog';
+import { detectDocumentBadge } from '../../../../domain/content';
 import { cmsRepository, type CmsMediaAsset } from '../../../../services/laravel-cms-repository';
 import { PhotoDownloadButton } from '../../../../shared/PhotoFrame';
 import { SmartImage } from '../../../../shared/SmartImage';
 import { collectSiteLibrary } from './site-library';
+
+export const ACCEPTED_DOCUMENT_TYPES =
+  '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.ods,.odp,.csv,.txt,.md,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain';
 
 const uploadedFolderFilters = [
   ['all', 'All folders'],
   ['general', 'General'],
   ['hero', 'Hero'],
   ['editorial', 'Editorial'],
+  ['publications', 'Publications & Documents'],
+  ['opportunities', 'Opportunities'],
   ['team', 'Team'],
   ['partners', 'Partners'],
   ['events', 'Events'],
@@ -182,6 +189,8 @@ export function MediaLibraryView({
                   <option value="general">General</option>
                   <option value="hero">Homepage hero</option>
                   <option value="editorial">Articles &amp; stories</option>
+                  <option value="publications">Publications &amp; documents</option>
+                  <option value="opportunities">Opportunities</option>
                   <option value="team">Team portraits</option>
                   <option value="partners">Partner logos</option>
                   <option value="events">Events</option>
@@ -210,15 +219,17 @@ export function MediaLibraryView({
               <strong>
                 {uploading
                   ? 'Uploading files…'
-                  : 'Drag and drop images or PDFs here, or click to browse'}
+                  : 'Drag and drop images or publication documents here, or click to browse'}
               </strong>
-              <small>JPG, PNG, WebP, GIF, or PDF up to 8 MB</small>
+              <small>
+                JPG, PNG, WebP, GIF, PDF, DOCX, PPTX, XLSX, ODT, CSV, TXT, MD up to 25 MB
+              </small>
               <input
                 type="file"
                 multiple
                 hidden
                 disabled={uploading}
-                accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                accept={`image/jpeg,image/png,image/webp,image/gif,${ACCEPTED_DOCUMENT_TYPES}`}
                 onChange={(e) => {
                   const files = e.target.files;
                   void uploadFiles(files);
@@ -280,6 +291,11 @@ export function MediaLibraryView({
           <div className="cms-media-grid-studio">
             {filteredUploaded.map((asset) => {
               const isPromoted = Boolean(asset.in_site_library);
+              const docBadge = detectDocumentBadge({
+                href: asset.url,
+                mimeType: asset.mime_type,
+                fileName: asset.original_name,
+              });
               return (
                 <article key={asset.id} className="cms-media-tile">
                   {asset.mime_type.startsWith('image/') ? (
@@ -292,8 +308,17 @@ export function MediaLibraryView({
                       <PhotoDownloadButton src={asset.url} label={asset.original_name} compact />
                     </div>
                   ) : (
-                    <div className="cms-thumb-empty" style={{ width: '100%', height: '112px' }}>
-                      PDF Document
+                    <div
+                      className="cms-thumb-empty"
+                      style={{
+                        width: '100%',
+                        height: '112px',
+                        gap: '0.25rem',
+                        alignContent: 'center',
+                      }}
+                    >
+                      <FileText size={24} aria-hidden="true" />
+                      <strong>{docBadge} Document</strong>
                     </div>
                   )}
                   <span className="cms-media-tile-name" title={asset.original_name}>

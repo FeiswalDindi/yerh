@@ -82,9 +82,9 @@ class AppServiceProvider extends ServiceProvider
                 $textBody = $event->message->getTextBody();
 
                 DB::table('sent_emails')->insert([
-                    'to_email' => Str::limit(implode(', ', $toEmails) ?: 'unknown@example.test', 254, ''),
+                    'to_email' => Str::limit(implode(', ', $toEmails) ?: 'noreply@yerh.org', 254, ''),
                     'to_name' => $toNames !== [] ? Str::limit(implode(', ', $toNames), 120, '') : null,
-                    'from_email' => $fromEmail ?: Str::limit((string) config('mail.from.address', 'notifications@example.test'), 254, ''),
+                    'from_email' => $fromEmail ?: Str::limit((string) config('mail.from.address', 'yerhdev@gmail.com'), 254, ''),
                     'subject' => Str::limit((string) ($event->message->getSubject() ?? '(No subject)'), 255, ''),
                     'html_body' => is_string($htmlBody) ? $htmlBody : null,
                     'text_body' => is_string($textBody) ? $textBody : null,

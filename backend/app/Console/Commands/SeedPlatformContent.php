@@ -92,41 +92,23 @@ final class SeedPlatformContent extends Command
                 if ($navChanged) {
                     $current['navigation'] = $cleanedNav;
                 }
-                $pagesChanged = false;
-                if (isset($payload['pages']) && is_array($payload['pages'])) {
-                    $currentPages = is_array($current['pages'] ?? null) ? $current['pages'] : [];
-                    foreach ($payload['pages'] as $pageKey => $pageValue) {
-                        if (str_starts_with((string) $pageKey, '/careers') && ! array_key_exists($pageKey, $currentPages)) {
-                            $currentPages[$pageKey] = $pageValue;
-                            $pagesChanged = true;
-                        }
-                    }
-                    if ($pagesChanged) {
-                        $current['pages'] = $currentPages;
-                    }
-                }
+                $pagesChanged = self::syncCareerPages($current, $payload['pages'] ?? []);
                 if ($navChanged || $pagesChanged) {
                     $updates['published_payload'] = json_encode($current, JSON_THROW_ON_ERROR);
                 }
                 if ($existing->draft_payload !== null) {
                     $draft = json_decode($existing->draft_payload, true, flags: JSON_THROW_ON_ERROR);
-                    if (is_array($draft) && isset($draft['navigation']) && is_array($draft['navigation'])) {
-                        $cleanedDraftNav = self::cleanNavigation($draft['navigation']);
-                        $draftChanged = $cleanedDraftNav !== $draft['navigation'];
-                        if ($draftChanged) {
-                            $draft['navigation'] = $cleanedDraftNav;
+                    if (is_array($draft)) {
+                        $draftChanged = false;
+                        if (isset($draft['navigation']) && is_array($draft['navigation'])) {
+                            $cleanedDraftNav = self::cleanNavigation($draft['navigation']);
+                            if ($cleanedDraftNav !== $draft['navigation']) {
+                                $draft['navigation'] = $cleanedDraftNav;
+                                $draftChanged = true;
+                            }
                         }
-                        if (isset($payload['pages']) && is_array($payload['pages'])) {
-                            $draftPages = is_array($draft['pages'] ?? null) ? $draft['pages'] : [];
-                            foreach ($payload['pages'] as $pageKey => $pageValue) {
-                                if (str_starts_with((string) $pageKey, '/careers') && ! array_key_exists($pageKey, $draftPages)) {
-                                    $draftPages[$pageKey] = $pageValue;
-                                    $draftChanged = true;
-                                }
-                            }
-                            if ($draftChanged) {
-                                $draft['pages'] = $draftPages;
-                            }
+                        if (self::syncCareerPages($draft, $payload['pages'] ?? [])) {
+                            $draftChanged = true;
                         }
                         if ($draftChanged) {
                             $updates['draft_payload'] = json_encode($draft, JSON_THROW_ON_ERROR);
@@ -141,21 +123,109 @@ final class SeedPlatformContent extends Command
             }
 
             if ($section === 'homepage') {
-                $current = json_decode($existing->published_payload, true, flags: JSON_THROW_ON_ERROR);
-                $changed = false;
-                if (isset($current['slides']) && is_array($current['slides'])) {
-                    foreach ($current['slides'] as $idx => $slide) {
-                        if (($slide['href'] ?? null) === '/network') {
-                            $current['slides'][$idx]['href'] = '/forums';
+                $cleanHomepage = static function (?string $raw): ?string {
+                    if ($raw === null) {
+                        return null;
+                    }
+                    $decoded = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+                    if (! is_array($decoded)) {
+                        return null;
+                    }
+                    $changed = false;
+                    if (isset($decoded['slides']) && is_array($decoded['slides'])) {
+                        foreach ($decoded['slides'] as $idx => $slide) {
+                            if (($slide['href'] ?? null) === '/network') {
+                                $decoded['slides'][$idx]['href'] = '/forums';
+                                $changed = true;
+                            }
+                        }
+                    }
+                    $statsNote = (string) ($decoded['statisticsNote'] ?? '');
+                    if (stripos($statsNote, 'Sample figures for development') !== false
+                        || stripos($statsNote, 'not live platform counts') !== false) {
+                        $decoded['useLiveStats'] = true;
+                        $decoded['statisticsNote'] = 'Live YERH platform counts.';
+                        $changed = true;
+                    }
+
+                    return $changed ? json_encode($decoded, JSON_THROW_ON_ERROR) : null;
+                };
+
+                $updates = [];
+                $cleanedPub = $cleanHomepage($existing->published_payload);
+                if ($cleanedPub !== null) {
+                    $updates['published_payload'] = $cleanedPub;
+                }
+                $cleanedDraft = $cleanHomepage($existing->draft_payload);
+                if ($cleanedDraft !== null) {
+                    $updates['draft_payload'] = $cleanedDraft;
+                }
+                if ($updates !== []) {
+                    $updates['updated_at'] = $now;
+                    DB::table('cms_documents')->where('section', 'homepage')->update($updates);
+                    $cmsCleaned++;
+                }
+            }
+
+            if ($section === 'faqs') {
+                $cleanFaqs = static function (?string $raw) use ($encoded): ?string {
+                    if ($raw === null) {
+                        return null;
+                    }
+                    if (preg_match('/What happens to my demo activity|Demo accounts do not make purchases|This development site also lets you|select Demo accounts/i', $raw)) {
+                        return $encoded;
+                    }
+
+                    return null;
+                };
+                $updates = [];
+                $cleanedPub = $cleanFaqs($existing->published_payload);
+                if ($cleanedPub !== null) {
+                    $updates['published_payload'] = $cleanedPub;
+                }
+                $cleanedDraft = $cleanFaqs($existing->draft_payload);
+                if ($cleanedDraft !== null) {
+                    $updates['draft_payload'] = $cleanedDraft;
+                }
+                if ($updates !== []) {
+                    $updates['updated_at'] = $now;
+                    DB::table('cms_documents')->where('section', 'faqs')->update($updates);
+                    $cmsCleaned++;
+                }
+            }
+
+            if ($section === 'entrepreneurship') {
+                $cleanTopics = static function (?string $raw): ?string {
+                    if ($raw === null) {
+                        return null;
+                    }
+                    $decoded = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+                    if (! is_array($decoded)) {
+                        return null;
+                    }
+                    $changed = false;
+                    foreach ($decoded as $idx => $topic) {
+                        $note = (string) ($topic['sourceNote'] ?? '');
+                        if (stripos($note, 'illustrative demo content') !== false) {
+                            $decoded[$idx]['sourceNote'] = 'Practical founder well-being habits from the YERH resource guide. Not a substitute for professional medical or mental-health advice.';
                             $changed = true;
                         }
                     }
+
+                    return $changed ? json_encode($decoded, JSON_THROW_ON_ERROR) : null;
+                };
+                $updates = [];
+                $cleanedPub = $cleanTopics($existing->published_payload);
+                if ($cleanedPub !== null) {
+                    $updates['published_payload'] = $cleanedPub;
                 }
-                if ($changed) {
-                    DB::table('cms_documents')->where('section', 'homepage')->update([
-                        'published_payload' => json_encode($current, JSON_THROW_ON_ERROR),
-                        'updated_at' => $now,
-                    ]);
+                $cleanedDraft = $cleanTopics($existing->draft_payload);
+                if ($cleanedDraft !== null) {
+                    $updates['draft_payload'] = $cleanedDraft;
+                }
+                if ($updates !== []) {
+                    $updates['updated_at'] = $now;
+                    DB::table('cms_documents')->where('section', 'entrepreneurship')->update($updates);
                     $cmsCleaned++;
                 }
             }
@@ -296,11 +366,61 @@ final class SeedPlatformContent extends Command
     }
 
     /**
+     * @param  array<string, mixed>  $doc
+     * @param  array<string, mixed>  $seedPages
+     */
+    private static function syncCareerPages(array &$doc, array $seedPages): bool
+    {
+        $changed = false;
+        $pages = is_array($doc['pages'] ?? null) ? $doc['pages'] : [];
+
+        // Migrate legacy /careers/mentorship CMS key to /careers/mentorships if not yet migrated
+        if (isset($pages['/careers/mentorship']) && ! isset($pages['/careers/mentorships'])) {
+            $migrated = $pages['/careers/mentorship'];
+            if (is_array($migrated) && (($migrated['eyebrow'] ?? '') === 'Careers · Mentorship')) {
+                $migrated['eyebrow'] = 'Mentorships';
+            }
+            $pages['/careers/mentorships'] = $migrated;
+            unset($pages['/careers/mentorship']);
+            $changed = true;
+        }
+
+        // Rename legacy "Invest with Us" eyebrow if still using default text
+        if (isset($pages['/careers/invest']) && is_array($pages['/careers/invest'])) {
+            $eyebrow = (string) ($pages['/careers/invest']['eyebrow'] ?? '');
+            if (stripos($eyebrow, 'Invest with Us') !== false) {
+                $pages['/careers/invest']['eyebrow'] = 'Invest';
+                $changed = true;
+            }
+        }
+
+        foreach ($seedPages as $pageKey => $pageValue) {
+            if (str_starts_with((string) $pageKey, '/careers') && ! array_key_exists($pageKey, $pages)) {
+                $pages[$pageKey] = $pageValue;
+                $changed = true;
+            }
+        }
+
+        if ($changed) {
+            $doc['pages'] = $pages;
+        }
+
+        return $changed;
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $items
      * @return array<int, array<string, mixed>>
      */
-    private static function cleanNavigation(array $items): array
+    private static function cleanNavigation(array $items, int $depth = 0): array
     {
+        $canonicalCareersChildren = [
+            ['id' => 'careers-institutions', 'label' => 'Register Institution', 'href' => '/careers/institutions'],
+            ['id' => 'careers-mentorships', 'label' => 'Mentorships', 'href' => '/careers/mentorships'],
+            ['id' => 'careers-partnerships', 'label' => 'Partnerships', 'href' => '/careers/partnerships'],
+            ['id' => 'careers-invest', 'label' => 'Invest', 'href' => '/careers/invest'],
+        ];
+
         $filtered = [];
         foreach ($items as $item) {
             if (! is_array($item)) {
@@ -313,11 +433,24 @@ final class SeedPlatformContent extends Command
                 || in_array($href, ['/network', '/workshops', '/webinars'], true)) {
                 continue;
             }
+            // Never allow "Careers" inside any secondary sub-navigation
+            if ($depth > 0 && ($id === 'careers' || $href === '/careers')) {
+                continue;
+            }
             if ($id === 'marketplace' || $href === '/marketplace') {
                 $item['label'] = 'Shop';
             }
+            if ($depth === 0 && ($id === 'careers' || $href === '/careers')) {
+                $item['id'] = 'careers';
+                $item['label'] = 'Careers';
+                $item['href'] = '/careers';
+                $item['children'] = $canonicalCareersChildren;
+                $filtered[] = $item;
+
+                continue;
+            }
             if (isset($item['children']) && is_array($item['children'])) {
-                $children = self::cleanNavigation($item['children']);
+                $children = self::cleanNavigation($item['children'], $depth + 1);
                 if ($id === 'resources') {
                     $hasGroups = false;
                     foreach ($children as $child) {
@@ -347,43 +480,44 @@ final class SeedPlatformContent extends Command
                         $children = $nextChildren;
                     }
                 }
-                $item['children'] = $children;
+                if ($children !== []) {
+                    $item['children'] = $children;
+                } else {
+                    unset($item['children']);
+                }
             }
             $filtered[] = $item;
         }
 
-        $hasCareers = false;
-        foreach ($filtered as $item) {
-            if (($item['id'] ?? '') === 'careers' || ($item['href'] ?? '') === '/careers') {
-                $hasCareers = true;
-                break;
-            }
-        }
-        if (! $hasCareers) {
-            $careersEntry = [
-                'id' => 'careers',
-                'label' => 'Careers',
-                'href' => '/careers',
-                'children' => [
-                    ['id' => 'careers-institutions', 'label' => 'Register Your Institution', 'href' => '/careers/institutions'],
-                    ['id' => 'careers-partnerships', 'label' => 'Partnerships', 'href' => '/careers/partnerships'],
-                    ['id' => 'careers-mentorship', 'label' => 'Mentorship', 'href' => '/careers/mentorship'],
-                    ['id' => 'careers-invest', 'label' => 'Invest with Us', 'href' => '/careers/invest'],
-                ],
-            ];
-            $withCareers = [];
-            $insertedCareers = false;
+        if ($depth === 0) {
+            $hasCareers = false;
             foreach ($filtered as $item) {
-                if (! $insertedCareers && (($item['id'] ?? '') === 'contact' || ($item['href'] ?? '') === '/contact')) {
-                    $withCareers[] = $careersEntry;
-                    $insertedCareers = true;
+                if (($item['id'] ?? '') === 'careers' || ($item['href'] ?? '') === '/careers') {
+                    $hasCareers = true;
+                    break;
                 }
-                $withCareers[] = $item;
             }
-            if (! $insertedCareers) {
-                $withCareers[] = $careersEntry;
+            if (! $hasCareers) {
+                $careersEntry = [
+                    'id' => 'careers',
+                    'label' => 'Careers',
+                    'href' => '/careers',
+                    'children' => $canonicalCareersChildren,
+                ];
+                $withCareers = [];
+                $insertedCareers = false;
+                foreach ($filtered as $item) {
+                    if (! $insertedCareers && (($item['id'] ?? '') === 'contact' || ($item['href'] ?? '') === '/contact')) {
+                        $withCareers[] = $careersEntry;
+                        $insertedCareers = true;
+                    }
+                    $withCareers[] = $item;
+                }
+                if (! $insertedCareers) {
+                    $withCareers[] = $careersEntry;
+                }
+                $filtered = $withCareers;
             }
-            $filtered = $withCareers;
         }
 
         return array_values($filtered);

@@ -2,6 +2,8 @@ import { useCookieConsent } from './useCookieConsent';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Cookie, RefreshCw, Shield, Sliders } from 'lucide-react';
+import { useCatalog } from '../../app/useCatalog';
+import { laravelModeEnabled } from '../../config/laravel';
 import { PageIntro } from '../../shared/PageIntro';
 import { usePageTitle } from '../../shared/usePageTitle';
 import {
@@ -11,6 +13,7 @@ import {
 } from '../../services/cookie-consent';
 
 export function CookiePolicyPage() {
+  const { site } = useCatalog();
   usePageTitle('Cookie Policy');
   const consent = useCookieConsent();
   const [error, setError] = useState('');
@@ -122,17 +125,27 @@ export function CookiePolicyPage() {
                     <strong>Essential & Functional</strong>
                   </td>
                   <td>
-                    Required for core navigation, maintaining demo account role simulations, saving
-                    bookmarked resources in your browser, and recording your cookie consent.
+                    {laravelModeEnabled
+                      ? 'Required for secure account sessions, CSRF protection, saving bookmarked resources in your browser, and recording your cookie consent.'
+                      : 'Required for core navigation, maintaining demo account role simulations, saving bookmarked resources in your browser, and recording your cookie consent.'}
                   </td>
                   <td>
-                    <code>yerh_cookie_consent</code>, <code>yerh.demo.v1</code>,{' '}
-                    <code>yerh.saved-items.v1</code>
+                    {laravelModeEnabled ? (
+                      <>
+                        <code>laravel_session</code>, <code>XSRF-TOKEN</code>,{' '}
+                        <code>yerh_cookie_consent</code>, <code>yerh.saved-items.v1</code>
+                      </>
+                    ) : (
+                      <>
+                        <code>yerh_cookie_consent</code>, <code>yerh.demo.v1</code>,{' '}
+                        <code>yerh.saved-items.v1</code>
+                      </>
+                    )}
                   </td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>Multimedia & Embedded Content</strong>
+                    <strong>Multimedia &amp; Embedded Content</strong>
                   </td>
                   <td>
                     Allows you to view YouTube video lessons, webinar recordings, and social feeds
@@ -145,7 +158,7 @@ export function CookiePolicyPage() {
                 </tr>
                 <tr>
                   <td>
-                    <strong>Accessibility & Preferences</strong>
+                    <strong>Accessibility &amp; Preferences</strong>
                   </td>
                   <td>
                     Reads your device’s reduced-motion preference. No theme or layout preference is
@@ -160,10 +173,15 @@ export function CookiePolicyPage() {
                     <strong>Platform Metrics</strong>
                   </td>
                   <td>
-                    No analytics or visit tracking is installed. The sidebar counters are mock
-                    figures, not live measurements.
+                    {laravelModeEnabled
+                      ? 'YERH records aggregate opportunity card and application clicks (without third-party ad trackers) and displays live database counts for mentors, users, and approved ventures.'
+                      : 'No analytics or visit tracking is installed. The sidebar counters are mock figures, not live measurements.'}
                   </td>
-                  <td>Development fixtures only</td>
+                  <td>
+                    {laravelModeEnabled
+                      ? 'First-party aggregate analytics'
+                      : 'Development fixtures only'}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -181,15 +199,18 @@ export function CookiePolicyPage() {
           <p>
             You can modify your browser settings to accept, reject, or delete cookies at any time.
             Please note that disabling cookies or clearing browser storage may impact your ability
-            to retain saved resources and demo simulations.
+            to{' '}
+            {laravelModeEnabled
+              ? 'stay signed in and retain your saved resources.'
+              : 'retain saved resources and demo simulations.'}
           </p>
           <ul className="browser-list">
             <li>
               <strong>Google Chrome:</strong> Settings → Privacy and Security → Third-party cookies
             </li>
             <li>
-              <strong>Mozilla Firefox:</strong> Settings → Privacy & Security → Enhanced Tracking
-              Protection
+              <strong>Mozilla Firefox:</strong> Settings → Privacy &amp; Security → Enhanced
+              Tracking Protection
             </li>
             <li>
               <strong>Apple Safari:</strong> Preferences → Privacy → Manage Website Data
@@ -205,7 +226,7 @@ export function CookiePolicyPage() {
             If you have questions regarding this Cookie Policy or how we handle data on the Youth
             Entrepreneurship Resource Hub, please reach out via our{' '}
             <Link to="/contact">Contact Page</Link> or email us at{' '}
-            <a href="mailto:yerhdev@gmail.com">yerhdev@gmail.com</a>.
+            <a href={`mailto:${site.contact.email}`}>{site.contact.email}</a>.
           </p>
           <p>
             You may also review our <Link to="/privacy">Privacy Policy</Link> and{' '}

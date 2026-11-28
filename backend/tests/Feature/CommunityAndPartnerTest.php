@@ -55,14 +55,26 @@ final class CommunityAndPartnerTest extends TestCase
         $careersChildren = collect($cmsNav)->firstWhere('id', 'careers')['children'] ?? [];
         $this->assertSame([
             '/careers/institutions',
+            '/careers/mentorships',
             '/careers/partnerships',
-            '/careers/mentorship',
             '/careers/invest',
         ], array_column($careersChildren, 'href'));
         $this->assertArrayHasKey('/careers/partnerships', $cmsPages);
         $this->assertArrayHasKey('/careers/institutions', $cmsPages);
-        $this->assertArrayHasKey('/careers/mentorship', $cmsPages);
+        $this->assertArrayHasKey('/careers/mentorships', $cmsPages);
         $this->assertArrayHasKey('/careers/invest', $cmsPages);
+
+        // Seeded production CMS copy contains zero demo/sample placeholders.
+        $this->assertTrue((bool) $cmsResponse->json('data.documents.homepage.useLiveStats'));
+        $this->assertStringNotContainsStringIgnoringCase(
+            'Sample figures for development',
+            (string) $cmsResponse->json('data.documents.homepage.statisticsNote'),
+        );
+        $faqsJson = json_encode($cmsResponse->json('data.documents.faqs'), JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsStringIgnoringCase('Demo accounts', $faqsJson);
+        $this->assertStringNotContainsStringIgnoringCase('What happens to my demo activity', $faqsJson);
+        $topicsJson = json_encode($cmsResponse->json('data.documents.entrepreneurship'), JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsStringIgnoringCase('illustrative demo content', $topicsJson);
 
         // Second run is strictly idempotent.
         $second = SeedPlatformContent::seed();
@@ -533,5 +545,96 @@ final class CommunityAndPartnerTest extends TestCase
         $this->getJson('/api/v1/cms/public')
             ->assertOk()
             ->assertJsonPath('data.documents.homepage.myStoryTitle', 'Founder Spotlights');
+    }
+
+    public function test_navbar_cleanup_strips_nested_careers_and_cms_manages_advertisement_cards(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        // Seed corrupted site document where Careers was nested inside secondary submenus.
+        DB::table('cms_documents')->insert([
+            'section' => 'site',
+            'published_payload' => json_encode([
+                'name' => 'YERH',
+                'navigation' => [
+                    [
+                        'id' => 'home',
+                        'label' => 'Home',
+                        'href' => '/',
+                        'children' => [
+                            ['id' => 'about', 'label' => 'About Us', 'href' => '/about'],
+                            ['id' => 'careers', 'label' => 'Careers', 'href' => '/careers'],
+                        ],
+                    ],
+                    [
+                        'id' => 'resources',
+                        'label' => 'Resources',
+                        'href' => '/resources',
+                        'children' => [
+                            ['id' => 'forums', 'label' => 'Forums', 'href' => '/forums'],
+                            ['id' => 'careers', 'label' => 'Careers', 'href' => '/careers'],
+                        ],
+                    ],
+                    ['id' => 'contact', 'label' => 'Contact Us', 'href' => '/contact'],
+                ],
+                'pages' => [],
+            ], JSON_THROW_ON_ERROR),
+            'published_version' => 1,
+            'published_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        \App\Console\Commands\SeedPlatformContent::seed();
+
+        $site = json_decode((string) DB::table('cms_documents')->where('section', 'site')->value('published_payload'), true, flags: JSON_THROW_ON_ERROR);
+        $topIds = array_column($site['navigation'], 'id');
+        $this->assertSame(1, count(array_filter($topIds, fn ($id) => $id === 'careers')));
+
+        // Verify NO secondary submenu contains Careers
+        foreach ($site['navigation'] as $branch) {
+            foreach ($branch['children'] ?? [] as $child) {
+                $this->assertNotSame('careers', $child['id'] ?? null);
+                $this->assertNotSame('/careers', $child['href'] ?? null);
+            }
+        }
+
+        // Verify Careers children match the 4 standalone pages including "Invest"
+        $careers = collect($site['navigation'])->firstWhere('id', 'careers');
+        $this->assertSame(
+            ['Register Institution', 'Mentorships', 'Partnerships', 'Invest'],
+            array_column($careers['children'], 'label'),
+        );
+
+        // Admin updates & publishes the Advertisement card via CMS sidebar section
+        $this->actingAs($admin)->postJson('/api/v1/workspace/cms/sidebar/publish', [
+            'payload' => [
+                'featuredIds' => [],
+                'featuredCourseIds' => [],
+                'popularity' => [],
+                'popularitySource' => 'Live reader likes on YERH.',
+                'comments' => [],
+                'advertisements' => [
+                    [
+                        'id' => 'cohort-promo',
+                        'badge' => 'Sponsored',
+                        'title' => 'Cohort 2026 Applications Open',
+                        'text' => 'Apply now to launch your venture with YERH mentors.',
+                        'action' => 'Apply today',
+                        'href' => '/opportunities',
+                        'image' => '/media/be-part-of-the-team-3382b8d1.webp',
+                        'imageAlt' => 'Founders collaborating',
+                        'openInNewTab' => false,
+                        'archived' => false,
+                    ],
+                ],
+            ],
+            'summary' => 'Updated Homepage Advertisement card',
+        ])->assertOk();
+
+        $this->getJson('/api/v1/cms/public')
+            ->assertOk()
+            ->assertJsonPath('data.documents.sidebar.advertisements.0.title', 'Cohort 2026 Applications Open')
+            ->assertJsonPath('data.documents.sidebar.advertisements.0.badge', 'Sponsored');
     }
 }

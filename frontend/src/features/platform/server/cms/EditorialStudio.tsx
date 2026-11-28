@@ -1,27 +1,50 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  FolderOpen,
+  Link2,
   Plus,
   RotateCcw,
   Save,
   Trash2,
   UploadCloud,
 } from 'lucide-react';
-import type { ContentBlock, ContentItem } from '../../../../domain/content';
-import type { CmsMediaAsset } from '../../../../services/laravel-cms-repository';
+import {
+  detectDocumentBadge,
+  formatDocumentSize,
+  type ContentBlock,
+  type ContentDownload,
+  type ContentItem,
+} from '../../../../domain/content';
+import { cmsRepository, type CmsMediaAsset } from '../../../../services/laravel-cms-repository';
 import {
   editorialRepository,
   type EditorialRecord,
 } from '../../../../services/laravel-editorial-repository';
 import { ContentCard } from '../../../content/ContentCard';
+import { DocumentPreviewer } from '../../../content/DocumentPreviewer';
 import { PhotoFrame } from '../../../../shared/PhotoFrame';
 import { StatusIndicator } from '../../../../shared/StatusIndicator';
-import { ImageField } from './MediaPickerModal';
+import { ACCEPTED_DOCUMENT_TYPES } from './MediaLibraryView';
+import { ImageField, MediaPickerModal } from './MediaPickerModal';
 
-const kinds = { article: 'Article', story: 'Success Story', publication: 'Report' } as const;
+const kinds = {
+  article: 'Article',
+  story: 'Success Story',
+  publication: 'Publication / Report',
+} as const;
+
+export type EditorialStudioIntent = {
+  recordId?: number;
+  createKind?: 'article' | 'story' | 'publication';
+};
 
 type DraftState = {
   id?: number;
@@ -39,34 +62,56 @@ type DraftState = {
   displayLine1: string;
   displayLine2: string;
   blocks: ContentBlock[];
-  downloads: { label: string; href: string; availableLocally: boolean }[];
+  downloads: ContentDownload[];
 };
 
-function toDraft(record?: EditorialRecord | null): DraftState {
+function labelFromFilename(filename: string): string {
+  const withoutExt = filename.replace(/\.[^.]+$/, '');
+  const clean = withoutExt.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return clean ? clean.slice(0, 140) : 'Publication document';
+}
+
+function assetToDownload(asset: CmsMediaAsset): ContentDownload {
+  return {
+    label: (asset.alt_text || '').trim() || labelFromFilename(asset.original_name),
+    href: asset.url,
+    availableLocally: true,
+    mimeType: asset.mime_type,
+    fileName: asset.original_name,
+    sizeBytes: asset.size_bytes,
+    mediaUuid: asset.uuid,
+  };
+}
+
+function toDraft(
+  record?: EditorialRecord | null,
+  createKind: 'article' | 'story' | 'publication' = 'article',
+): DraftState {
   if (!record) {
     return {
-      kind: 'article',
+      kind: createKind,
       title: '',
-      category: 'Entrepreneurship',
+      category: createKind === 'publication' ? 'Publications' : 'Entrepreneurship',
       excerpt: '',
       image: '',
       imageAlt: '',
       status: 'draft',
-      featured: false,
+      featured: createKind === 'publication',
       videos: [''],
       linkedinUrl: '',
       storyGroups: ['Entrepreneur'],
       displayLine1: '',
       displayLine2: '',
-      blocks: [{ type: 'paragraph', text: '' }],
+      blocks: createKind === 'publication' ? [] : [{ type: 'paragraph', text: '' }],
       downloads: [],
     };
   }
   const c = record.content;
+  const resolvedKind = (c.kind === 'story' || c.kind === 'publication' ? c.kind : 'article') as
+    'article' | 'story' | 'publication';
   return {
     id: record.id,
-    kind: (c.kind === 'story' || c.kind === 'publication' ? c.kind : 'article') as
-      'article' | 'story' | 'publication',
+    kind: resolvedKind,
     title: c.title,
     category: c.category,
     excerpt: c.excerpt,
@@ -76,12 +121,15 @@ function toDraft(record?: EditorialRecord | null): DraftState {
     featured: record.featured,
     videos: c.videos && c.videos.length > 0 ? [...c.videos] : [''],
     linkedinUrl: c.linkedinUrl ?? '',
-    storyGroups:
-      c.storyGroups && c.storyGroups.length > 0 ? [...c.storyGroups] : ['Entrepreneur'],
+    storyGroups: c.storyGroups && c.storyGroups.length > 0 ? [...c.storyGroups] : ['Entrepreneur'],
     displayLine1: c.displayLines?.line1 ?? '',
     displayLine2: c.displayLines?.line2 ?? '',
-    blocks: c.blocks.length ? c.blocks : [{ type: 'paragraph', text: '' }],
-    downloads: c.downloads ?? [],
+    blocks: c.blocks.length
+      ? c.blocks
+      : resolvedKind === 'publication' && (c.downloads?.length ?? 0) > 0
+        ? []
+        : [{ type: 'paragraph', text: '' }],
+    downloads: (c.downloads ?? []).map((dl) => ({ ...dl })),
   };
 }
 
@@ -99,11 +147,15 @@ export function EditorialStudio({
   onUploaded,
   showPreview,
   viewport,
+  initialIntent,
+  onConsumedIntent,
 }: {
   media: CmsMediaAsset[];
   onUploaded: (asset: CmsMediaAsset) => void;
   showPreview: boolean;
   viewport: 'desktop' | 'tablet' | 'mobile';
+  initialIntent?: EditorialStudioIntent | null;
+  onConsumedIntent?: () => void;
 }) {
   const [records, setRecords] = useState<EditorialRecord[] | null>(null);
   const [filterKind, setFilterKind] = useState<string>('all');
@@ -113,6 +165,10 @@ export function EditorialStudio({
   const [previewMode, setPreviewMode] = useState<'article' | 'card'>('article');
   const [postsOpen, setPostsOpen] = useState(false);
   const [blocksOpen, setBlocksOpen] = useState(false);
+  const [docPickerOpen, setDocPickerOpen] = useState(false);
+  const [inlineDocPreview, setInlineDocPreview] = useState(false);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [draggingDoc, setDraggingDoc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -130,7 +186,7 @@ export function EditorialStudio({
           setDraft(next);
           setBaseline(JSON.stringify(next));
         }
-      } else if (list.length && !draft.id && !draft.title) {
+      } else if (list.length && !draft.id && !draft.title && !initialIntent) {
         const next = toDraft(list[0]);
         setDraft(next);
         setBaseline(JSON.stringify(next));
@@ -145,13 +201,107 @@ export function EditorialStudio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!initialIntent) return;
+    if (initialIntent.createKind) {
+      const fresh = toDraft(null, initialIntent.createKind);
+      setDraft(fresh);
+      setBaseline(JSON.stringify(fresh));
+      setFilterKind(initialIntent.createKind);
+      setNotice('');
+      setError('');
+      setInlineDocPreview(false);
+      onConsumedIntent?.();
+      return;
+    }
+    if (initialIntent.recordId && records) {
+      const found = records.find((item) => item.id === initialIntent.recordId);
+      if (found) {
+        const next = toDraft(found);
+        setDraft(next);
+        setBaseline(JSON.stringify(next));
+        setFilterKind(found.content.kind);
+        setNotice('');
+        setError('');
+        setInlineDocPreview(found.content.kind === 'publication' && next.downloads.length > 0);
+      }
+      onConsumedIntent?.();
+    }
+  }, [initialIntent, records, onConsumedIntent]);
+
+  async function uploadDocuments(files: FileList | null) {
+    if (!files?.length) return;
+    setUploadingDoc(true);
+    setError('');
+    setNotice('');
+    try {
+      const added: ContentDownload[] = [];
+      for (const file of Array.from(files)) {
+        const defaultLabel = labelFromFilename(file.name);
+        const asset = await cmsRepository.uploadMedia(file, defaultLabel, 'publications');
+        onUploaded(asset);
+        added.push(assetToDownload(asset));
+      }
+      const firstAdded = added[0];
+      if (firstAdded) {
+        setDraft((cur) => ({
+          ...cur,
+          title: cur.title.trim() ? cur.title : firstAdded.label,
+          downloads: [...cur.downloads, ...added],
+        }));
+        setInlineDocPreview(true);
+        setNotice(
+          added.length === 1
+            ? `Uploaded "${firstAdded.fileName ?? firstAdded.label}". Preview is ready below — click Save or Publish live.`
+            : `Uploaded ${added.length} documents. Click Save or Publish live to update the site.`,
+        );
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not upload document.');
+    } finally {
+      setUploadingDoc(false);
+    }
+  }
+
+  function handleDocDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setDraggingDoc(false);
+    void uploadDocuments(event.dataTransfer.files);
+  }
+
   async function saveWithStatus(targetStatus: DraftState['status']) {
     if (formRef.current && !formRef.current.reportValidity()) return;
-    if (draft.blocks.some((b) => !b.text.trim())) {
+    const validDownloads = draft.downloads
+      .map((d) => ({
+        ...d,
+        label: d.label.trim(),
+        href: d.href.trim(),
+      }))
+      .filter((d) => d.label && d.href);
+    const cleanedBlocks = draft.blocks
+      .map((b) => ({ type: b.type, text: b.text.trim() }))
+      .filter((b) => b.text.length > 0);
+
+    const hasIncompleteBlocks =
+      draft.kind !== 'publication' && draft.blocks.some((b) => !b.text.trim());
+    if (hasIncompleteBlocks) {
       setBlocksOpen(true);
       setError('Please complete all body blocks or remove empty blocks before saving.');
       return;
     }
+    if (
+      cleanedBlocks.length === 0 &&
+      !(draft.kind === 'publication' && validDownloads.length > 0)
+    ) {
+      setBlocksOpen(true);
+      setError(
+        draft.kind === 'publication'
+          ? 'Upload at least one publication document or add a body block before saving.'
+          : 'Please add at least one body block before saving.',
+      );
+      return;
+    }
+
     setBusy(true);
     setError('');
     setNotice('');
@@ -168,7 +318,7 @@ export function EditorialStudio({
           image: draft.image.trim() || null,
           imageAlt: draft.imageAlt.trim(),
           status: targetStatus,
-          featured: draft.kind === 'story' ? draft.featured : false,
+          featured: draft.kind === 'story' || draft.kind === 'publication' ? draft.featured : false,
           videos: cleanedVideos,
           linkedinUrl: draft.linkedinUrl.trim() || null,
           ...(draft.kind === 'story'
@@ -177,8 +327,8 @@ export function EditorialStudio({
                 displayLines: { line1: cleanedLine1, line2: cleanedLine2 },
               }
             : {}),
-          blocks: draft.blocks.map((b) => ({ type: b.type, text: b.text.trim() })),
-          downloads: draft.downloads.filter((d) => d.label.trim() && d.href.trim()),
+          blocks: cleanedBlocks,
+          downloads: validDownloads,
         },
         draft.id,
       )) as { data: { id: number } };
@@ -230,18 +380,20 @@ export function EditorialStudio({
         .includes(query.trim().toLowerCase()),
   );
 
+  const validPreviewDownloads = draft.downloads.filter((d) => d.href.trim());
   const previewItem: ContentItem = {
     id: draft.id ? `preview-${draft.id}` : 'preview-new',
     slug: 'preview-post',
     kind: draft.kind,
     title: draft.title || 'Untitled post',
-    category: draft.category || 'Entrepreneurship',
+    category:
+      draft.category || (draft.kind === 'publication' ? 'Publications' : 'Entrepreneurship'),
     excerpt: draft.excerpt || 'Your summary appears here.',
     image: draft.image || null,
     imageAlt: draft.imageAlt || draft.title,
     publishedAt: new Date().toISOString().slice(0, 10),
-    blocks: draft.blocks,
-    downloads: draft.downloads,
+    blocks: draft.blocks.filter((b) => b.text.trim()),
+    downloads: validPreviewDownloads,
     videos: draft.videos.map((v) => v.trim()).filter(Boolean),
     linkedinUrl: draft.linkedinUrl.trim() || undefined,
     storyGroups: draft.kind === 'story' ? draft.storyGroups : undefined,
@@ -257,13 +409,224 @@ export function EditorialStudio({
 
   const showPostsList = postsOpen || query.trim().length > 0 || filterKind !== 'all';
 
+  const documentsCard = (
+    <div className="cms-item-card">
+      <div className="cms-item-toolbar">
+        <div>
+          <strong style={{ fontSize: '0.9rem' }}>
+            {draft.kind === 'publication'
+              ? `Publication documents & inline preview (${draft.downloads.length})`
+              : `Attached documents (${draft.downloads.length})`}
+          </strong>
+          <p className="cms-helper-text">
+            Upload a PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX), CSV, or text file. The first
+            document automatically previews inline on the publication page.
+          </p>
+        </div>
+        <div className="cms-icon-row">
+          <button type="button" className="cms-icon-btn" onClick={() => setDocPickerOpen(true)}>
+            <FolderOpen size={13} /> Media library
+          </button>
+          <button
+            type="button"
+            className="cms-icon-btn"
+            onClick={() =>
+              setDraft({
+                ...draft,
+                downloads: [
+                  ...draft.downloads,
+                  {
+                    label: draft.title.trim() || 'Read the publication',
+                    href: 'https://',
+                    availableLocally: false,
+                  },
+                ],
+              })
+            }
+          >
+            <Link2 size={13} /> Add external URL
+          </button>
+          {validPreviewDownloads.length > 0 && (
+            <button
+              type="button"
+              className={`cms-icon-btn${inlineDocPreview ? ' is-active' : ''}`}
+              onClick={() => setInlineDocPreview((v) => !v)}
+            >
+              {inlineDocPreview ? <EyeOff size={13} /> : <Eye size={13} />}
+              {inlineDocPreview ? 'Hide inline preview' : 'Preview document'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <label
+        className={`cms-media-dropzone${draggingDoc ? ' is-dragging' : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDraggingDoc(true);
+        }}
+        onDragLeave={() => setDraggingDoc(false)}
+        onDrop={handleDocDrop}
+      >
+        <FileText size={22} aria-hidden="true" />
+        <strong>
+          {uploadingDoc
+            ? 'Uploading document…'
+            : 'Drag & drop a publication document here, or click to upload'}
+        </strong>
+        <small>PDF, DOCX, PPTX, XLSX, ODT, CSV, TXT, or MD up to 25 MB</small>
+        <input
+          type="file"
+          multiple
+          hidden
+          disabled={uploadingDoc}
+          accept={ACCEPTED_DOCUMENT_TYPES}
+          onChange={(e) => {
+            void uploadDocuments(e.target.files);
+            e.target.value = '';
+          }}
+        />
+      </label>
+
+      {draft.downloads.length > 0 && (
+        <div className="cms-accordion-list">
+          {draft.downloads.map((doc, idx) => {
+            const docBadge = detectDocumentBadge(doc);
+            const sizeLabel = formatDocumentSize(doc.sizeBytes);
+            return (
+              <div className="cms-accordion-item" key={`${doc.href}-${idx}`}>
+                <div className="cms-accordion-row">
+                  <div className="cms-accordion-main">
+                    <span className="cms-source-badge is-uploaded">{docBadge}</span>
+                    <div className="cms-accordion-text">
+                      <strong>
+                        {idx === 0 ? 'Primary · ' : ''}
+                        {doc.label || doc.fileName || 'Untitled document'}
+                      </strong>
+                      <small>
+                        {doc.fileName || doc.href}
+                        {sizeLabel ? ` · ${sizeLabel}` : ''}
+                        {' · '}
+                        {doc.availableLocally ? 'Hosted on YERH' : 'External link'}
+                      </small>
+                    </div>
+                  </div>
+                  <div className="cms-icon-row">
+                    {doc.href.trim() && (
+                      <a
+                        className="cms-icon-btn"
+                        href={doc.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink size={12} /> Open
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="cms-icon-btn"
+                      aria-label={`Move ${doc.label} up`}
+                      disabled={idx === 0}
+                      onClick={() =>
+                        setDraft({ ...draft, downloads: move(draft.downloads, idx, idx - 1) })
+                      }
+                    >
+                      <ArrowUp size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="cms-icon-btn"
+                      aria-label={`Move ${doc.label} down`}
+                      disabled={idx >= draft.downloads.length - 1}
+                      onClick={() =>
+                        setDraft({ ...draft, downloads: move(draft.downloads, idx, idx + 1) })
+                      }
+                    >
+                      <ArrowDown size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="cms-icon-btn is-danger"
+                      aria-label={`Remove ${doc.label}`}
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          downloads: draft.downloads.filter((_, i) => i !== idx),
+                        })
+                      }
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+                <div className="cms-accordion-body">
+                  <div className="cms-field-grid">
+                    <label className="cms-field-label">
+                      Document title / button label
+                      <input
+                        required
+                        maxLength={140}
+                        value={doc.label}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            downloads: draft.downloads.map((item, i) =>
+                              i === idx ? { ...item, label: e.target.value } : item,
+                            ),
+                          })
+                        }
+                        placeholder="e.g. COPYEK Final Report (PDF)"
+                      />
+                    </label>
+                    <label className="cms-field-label">
+                      Document URL
+                      <input
+                        required
+                        maxLength={500}
+                        value={doc.href}
+                        onChange={(e) => {
+                          const nextHref = e.target.value;
+                          setDraft({
+                            ...draft,
+                            downloads: draft.downloads.map((item, i) =>
+                              i === idx
+                                ? {
+                                    ...item,
+                                    href: nextHref,
+                                    availableLocally: nextHref.trim().startsWith('/'),
+                                  }
+                                : item,
+                            ),
+                          });
+                        }}
+                        placeholder="/api/v1/cms/media/... or https://..."
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {inlineDocPreview && validPreviewDownloads.length > 0 && (
+        <DocumentPreviewer
+          downloads={validPreviewDownloads}
+          title={draft.title || 'Publication preview'}
+          compact
+        />
+      )}
+    </div>
+  );
+
   return (
     <div className={`cms-studio-split${showPreview ? '' : ' is-preview-hidden'}`}>
       <div className="cms-editor-stack">
         <section className="cms-card">
           <div className="cms-card-header">
             <div>
-              <h2>Posts ({records?.length ?? 0})</h2>
+              <h2>Posts &amp; Publications ({records?.length ?? 0})</h2>
               {!showPostsList && (
                 <p className="cms-helper-text">
                   Editing: <strong>{draft.title || 'New post'}</strong>
@@ -289,13 +652,31 @@ export function EditorialStudio({
               </button>
               <button
                 type="button"
-                className="button button-small"
+                className="cms-icon-btn"
                 onClick={() => {
-                  const blank = toDraft();
+                  const blank = toDraft(null, 'publication');
                   setDraft(blank);
                   setBaseline(JSON.stringify(blank));
                   setNotice('');
                   setError('');
+                  setInlineDocPreview(false);
+                }}
+              >
+                <FileText size={14} /> New publication
+              </button>
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => {
+                  const blank = toDraft(
+                    null,
+                    filterKind === 'story' || filterKind === 'publication' ? filterKind : 'article',
+                  );
+                  setDraft(blank);
+                  setBaseline(JSON.stringify(blank));
+                  setNotice('');
+                  setError('');
+                  setInlineDocPreview(false);
                 }}
               >
                 <Plus size={14} /> New post
@@ -310,7 +691,7 @@ export function EditorialStudio({
                   ['all', 'All'],
                   ['article', 'Articles'],
                   ['story', 'Stories'],
-                  ['publication', 'Reports'],
+                  ['publication', 'Publications'],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -326,7 +707,7 @@ export function EditorialStudio({
             </div>
             <input
               type="search"
-              placeholder="Search posts…"
+              placeholder="Search posts & publications…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -347,6 +728,9 @@ export function EditorialStudio({
                     setNotice('');
                     setError('');
                     setPostsOpen(false);
+                    setInlineDocPreview(
+                      entry.content.kind === 'publication' && next.downloads.length > 0,
+                    );
                   }}
                 >
                   <div>
@@ -355,6 +739,12 @@ export function EditorialStudio({
                       {kinds[entry.content.kind as keyof typeof kinds] ?? entry.content.kind} ·{' '}
                       {entry.content.category}
                       {entry.content.kind === 'story' && entry.featured ? ' · On My Story' : ''}
+                      {entry.content.kind === 'publication' && entry.featured
+                        ? ' · On Homepage'
+                        : ''}
+                      {(entry.content.downloads?.length ?? 0) > 0
+                        ? ` · ${entry.content.downloads.length} ${entry.content.downloads.length === 1 ? 'document' : 'documents'}`
+                        : ''}
                     </div>
                   </div>
                   <StatusIndicator status={entry.status} />
@@ -374,7 +764,11 @@ export function EditorialStudio({
         >
           <div className="cms-card-header">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem' }}>
-              <h2>{draft.id ? `Editing: ${draft.title}` : 'Create new post'}</h2>
+              <h2>
+                {draft.id
+                  ? `Editing: ${draft.title}`
+                  : `Create new ${kinds[draft.kind].toLowerCase()}`}
+              </h2>
               <StatusIndicator status={draft.status} />
             </div>
             {draft.id && (
@@ -406,12 +800,18 @@ export function EditorialStudio({
                 Type
                 <select
                   value={draft.kind}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextKind = e.target.value as 'article' | 'story' | 'publication';
                     setDraft({
                       ...draft,
-                      kind: e.target.value as 'article' | 'story' | 'publication',
-                    })
-                  }
+                      kind: nextKind,
+                      category:
+                        nextKind === 'publication' && draft.category === 'Entrepreneurship'
+                          ? 'Publications'
+                          : draft.category,
+                      featured: nextKind === 'publication' ? true : draft.featured,
+                    });
+                  }}
                 >
                   {Object.entries(kinds).map(([key, label]) => (
                     <option key={key} value={key}>
@@ -469,6 +869,25 @@ export function EditorialStudio({
               onChange={(e) => setDraft({ ...draft, excerpt: e.target.value })}
             />
           </label>
+
+          {draft.kind === 'publication' && (
+            <div className="cms-item-card">
+              <strong style={{ fontSize: '0.88rem' }}>
+                Homepage &amp; Publications page visibility
+              </strong>
+              <label className="inline-checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.featured}
+                  onChange={(e) => setDraft({ ...draft, featured: e.target.checked })}
+                />{' '}
+                Feature this publication on the front homepage (Updates / Publications) and
+                highlight at the top of the Publications page
+              </label>
+            </div>
+          )}
+
+          {draft.kind === 'publication' && documentsCard}
 
           <div className="cms-item-card">
             <div className="cms-item-toolbar">
@@ -548,7 +967,9 @@ export function EditorialStudio({
 
           {draft.kind === 'story' && (
             <div className="cms-item-card">
-              <strong style={{ fontSize: '0.88rem' }}>Homepage &ldquo;My Story&rdquo; display</strong>
+              <strong style={{ fontSize: '0.88rem' }}>
+                Homepage &ldquo;My Story&rdquo; display
+              </strong>
               <label className="inline-checkbox">
                 <input
                   type="checkbox"
@@ -600,20 +1021,27 @@ export function EditorialStudio({
             </div>
           )}
 
+          {draft.kind !== 'publication' && documentsCard}
+
           <ImageField
-            label="Cover image"
+            label={draft.kind === 'publication' ? 'Optional cover image' : 'Cover image'}
             value={draft.image}
             onChange={(image) => setDraft({ ...draft, image })}
             alt={draft.imageAlt}
             onAltChange={(imageAlt) => setDraft({ ...draft, imageAlt })}
-            folder="editorial"
+            folder={draft.kind === 'publication' ? 'publications' : 'editorial'}
             media={media}
             onUploaded={onUploaded}
           />
 
           <div className="cms-collapsible-panel">
             <div className="cms-card-header">
-              <h3>Body blocks ({draft.blocks.length})</h3>
+              <h3>
+                Body blocks ({draft.blocks.length})
+                {draft.kind === 'publication' && validPreviewDownloads.length > 0
+                  ? ' · optional'
+                  : ''}
+              </h3>
               <div className="cms-icon-row">
                 <button
                   type="button"
@@ -689,8 +1117,10 @@ export function EditorialStudio({
                       .join(' · ');
                     return (
                       <span>
-                        <strong>{summary || '0 blocks'}</strong> · Click Expand to edit article
-                        sections and paragraphs.
+                        <strong>{summary || '0 blocks'}</strong> ·{' '}
+                        {draft.kind === 'publication' && validPreviewDownloads.length > 0
+                          ? 'Optional executive summary or key takeaways shown beneath the document preview.'
+                          : 'Click Expand to edit article sections and paragraphs.'}
                       </span>
                     );
                   })()}
@@ -739,7 +1169,8 @@ export function EditorialStudio({
                       >
                         <ArrowDown size={13} />
                       </button>
-                      {draft.blocks.length > 1 && (
+                      {(draft.blocks.length > 1 ||
+                        (draft.kind === 'publication' && validPreviewDownloads.length > 0)) && (
                         <button
                           type="button"
                           className="cms-icon-btn is-danger"
@@ -756,7 +1187,7 @@ export function EditorialStudio({
                     </div>
                   </div>
                   <textarea
-                    required
+                    required={draft.kind !== 'publication' || validPreviewDownloads.length === 0}
                     maxLength={12000}
                     rows={block.type === 'paragraph' ? 4 : 2}
                     value={block.text}
@@ -868,6 +1299,13 @@ export function EditorialStudio({
                         targetWidth={800}
                       />
                     )}
+                    {previewItem.downloads.length > 0 && (
+                      <DocumentPreviewer
+                        downloads={previewItem.downloads}
+                        title={previewItem.title}
+                        compact
+                      />
+                    )}
                     {previewItem.blocks.map((b, idx) =>
                       b.type === 'heading' ? (
                         <h2 key={idx}>{b.text || 'Heading'}</h2>
@@ -885,6 +1323,27 @@ export function EditorialStudio({
             </div>
           </div>
         </aside>
+      )}
+
+      {docPickerOpen && (
+        <MediaPickerModal
+          media={media}
+          folder="publications"
+          mode="document"
+          onUploaded={onUploaded}
+          onSelect={() => setDocPickerOpen(false)}
+          onSelectAsset={(asset) => {
+            const attached = assetToDownload(asset);
+            setDraft((cur) => ({
+              ...cur,
+              title: cur.title.trim() ? cur.title : attached.label,
+              downloads: [...cur.downloads, attached],
+            }));
+            setInlineDocPreview(true);
+            setDocPickerOpen(false);
+          }}
+          onClose={() => setDocPickerOpen(false)}
+        />
       )}
     </div>
   );

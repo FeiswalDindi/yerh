@@ -41,13 +41,9 @@ export function OpportunityCard({
       </Link>
       <div>
         <div className="tag-list">
-          {o.featured && (
-            <span className="opportunity-featured-badge">
-              <Star size={12} aria-hidden="true" /> Featured
-            </span>
-          )}
           <span>{scheduled ? 'Opening soon' : closed ? 'Closed' : 'Open'}</span>
           <span>{o.type}</span>
+          {o.sectors[0] && <span>{o.sectors[0]}</span>}
         </div>
         <p className="eyebrow">
           {o.organiser} · {o.category}
@@ -71,7 +67,7 @@ export function OpportunityCard({
           </span>
         </div>
         <Link className="text-link" to={detail}>
-          View opportunity <ArrowUpRight size={15} />
+          View &amp; apply <ArrowUpRight size={15} />
         </Link>
       </div>
     </article>
@@ -241,7 +237,7 @@ export function OpportunityDetail({ dashboard = false }: { dashboard?: boolean }
   const { slug } = useParams();
   const { search } = useLocation();
   const { state, account, execute } = useDemo();
-  const [compose, setCompose] = useState(false);
+  const [compose, setCompose] = useState(true);
   const opportunity = state.platform.opportunities.find(
     (o) => (o.slug === slug || o.id === slug) && ['published', 'closed'].includes(o.status),
   );

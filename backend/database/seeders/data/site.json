@@ -148,8 +148,13 @@
             "children": [
                 {
                     "id": "careers-institutions",
-                    "label": "Register Your Institution",
+                    "label": "Register Institution",
                     "href": "/careers/institutions"
+                },
+                {
+                    "id": "careers-mentorships",
+                    "label": "Mentorships",
+                    "href": "/careers/mentorships"
                 },
                 {
                     "id": "careers-partnerships",
@@ -157,13 +162,8 @@
                     "href": "/careers/partnerships"
                 },
                 {
-                    "id": "careers-mentorship",
-                    "label": "Mentorship",
-                    "href": "/careers/mentorship"
-                },
-                {
                     "id": "careers-invest",
-                    "label": "Invest with Us",
+                    "label": "Invest",
                     "href": "/careers/invest"
                 }
             ]
@@ -191,7 +191,7 @@
             ]
         },
         "/careers/institutions": {
-            "eyebrow": "Careers · Register Your Institution",
+            "eyebrow": "Register Institution",
             "title": "Onboard your high school, university, or innovation hub.",
             "description": "Bring structured entrepreneurship learning, verified student affiliation, cohort tracking, and Moodle classroom integration to your campus or hub.",
             "sections": [
@@ -210,7 +210,7 @@
             ]
         },
         "/careers/partnerships": {
-            "eyebrow": "Careers · Partnerships",
+            "eyebrow": "Partnerships",
             "title": "Partner with YERH to accelerate young founders.",
             "description": "Co-host transformative events, sponsor ecosystem programmes, propose training themes, and connect directly with emerging youth-led enterprises.",
             "sections": [
@@ -228,8 +228,8 @@
                 }
             ]
         },
-        "/careers/mentorship": {
-            "eyebrow": "Careers · Mentorship",
+        "/careers/mentorships": {
+            "eyebrow": "Mentorships",
             "title": "Guide the next generation of Kenyan founders.",
             "description": "Share your operational wisdom, coach incubated ventures through structured stages, and build measurable entrepreneurial capability.",
             "sections": [
@@ -248,7 +248,7 @@
             ]
         },
         "/careers/invest": {
-            "eyebrow": "Careers · Invest with Us",
+            "eyebrow": "Invest",
             "title": "Back vetted, incubation-ready youth enterprises.",
             "description": "Partner with YERH to discover high-potential ventures completing structured milestones, market testing, and compliance readiness.",
             "sections": [

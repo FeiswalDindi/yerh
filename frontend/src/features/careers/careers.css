@@ -1,13 +1,3 @@
-.careers-nav-tabs {
-  margin-bottom: 1.75rem;
-}
-
-.careers-nav-tabs a.is-active {
-  background: var(--yerh-navy);
-  color: #ffffff;
-  border-color: var(--yerh-navy);
-}
-
 .careers-pillars-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -30,7 +20,8 @@
   flex-wrap: wrap;
 }
 
-.careers-pillar-icon {
+.careers-pillar-icon,
+.careers-perk-icon {
   display: grid;
   place-items: center;
   width: 44px;
@@ -38,6 +29,7 @@
   border-radius: 10px;
   background: var(--yerh-gold-light);
   color: var(--yerh-navy);
+  flex-shrink: 0;
 }
 
 .careers-pillar-card h2 {
@@ -83,7 +75,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
-  margin-bottom: 2rem;
+  margin-bottom: 2.25rem;
 }
 
 .careers-type-card {
@@ -107,6 +99,8 @@
   line-height: 1.5;
 }
 
+.careers-perks,
+.careers-process,
 .careers-advantages {
   margin-bottom: 2.5rem;
 }
@@ -117,6 +111,74 @@
 
 .careers-section-head h2 {
   margin: 0.25rem 0 0;
+}
+
+.careers-perks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1rem;
+}
+
+.careers-perk-card {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+
+.careers-perk-card h3 {
+  margin: 0;
+  font-size: 1.04rem;
+  color: var(--yerh-navy);
+}
+
+.careers-perk-card p {
+  margin: 0;
+  color: var(--yerh-muted);
+  line-height: 1.55;
+  font-size: 0.92rem;
+}
+
+.careers-process-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+}
+
+.careers-process-step {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  border-left: 3px solid var(--yerh-navy);
+}
+
+.careers-process-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--yerh-navy);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.careers-process-step h3 {
+  margin: 0.15rem 0 0;
+  font-size: 1rem;
+  color: var(--yerh-navy);
+}
+
+.careers-process-step p {
+  margin: 0;
+  color: var(--yerh-muted);
+  line-height: 1.55;
+  font-size: 0.9rem;
 }
 
 .careers-advantages-grid {

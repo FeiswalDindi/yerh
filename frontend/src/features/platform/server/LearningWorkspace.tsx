@@ -24,6 +24,7 @@ import {
 } from '../../../services/laravel-learning-repository';
 import { PageIntro } from '../../../shared/PageIntro';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
+import { usePageTitle } from '../../../shared/usePageTitle';
 import { youtubeEmbedUrl } from '../../../domain/media';
 import { AccountLink } from '../../accounts/AccountLink';
 import {
@@ -110,6 +111,13 @@ function FounderPathwayCard() {
 function CourseCatalogue() {
   const { pathname } = useLocation();
   const dashboard = pathname.startsWith('/dashboard/');
+  usePageTitle(dashboard ? 'Courses' : 'YERH LMS — Online Entrepreneurship Courses', {
+    description:
+      'Access the YERH LMS (Youth Entrepreneurship Resource Hub Learning Management System) for self-paced Moodle entrepreneurship courses, incubation pathways, and verified certificates.',
+    keywords:
+      'YERH LMS, Youth Entrepreneurship Resource Hub LMS, YERH Courses, Moodle Kenya, Entrepreneurship Training',
+    canonicalPath: dashboard ? undefined : '/learn',
+  });
   const session = useLaravelSession();
   const { records, error } = useWorkspaceRecords(learningRepository.catalogue);
   const founder = session?.profile?.role === 'entrepreneur';
@@ -362,6 +370,10 @@ function CoursePage({ slug }: { slug: string }) {
   const canLearn = profile?.email_verified && ['guest', 'entrepreneur'].includes(profile.role);
   const load = useCallback((signal: AbortSignal) => learningRepository.show(slug, signal), [slug]);
   const { records, error, reload } = useWorkspaceRecords(load);
+  usePageTitle(records?.course.title ? `${records.course.title} — YERH LMS` : 'YERH LMS Course', {
+    description: records?.course.description,
+    canonicalPath: dashboard ? undefined : `/learn/${encodeURIComponent(slug)}`,
+  });
   const accountId = profile?.id;
 
   const isConfirmed = records?.enrolment?.payment_status === 'confirmed';

@@ -114,10 +114,10 @@ export const SYSTEM_PAGE_REGISTRY: SystemPageEntry[] = [
   },
   {
     path: '/careers/institutions',
-    label: 'Register Your Institution (High Schools, Universities & Hubs)',
+    label: 'Register Institution (High Schools, Universities & Hubs)',
     category: 'careers',
     defaultPage: {
-      eyebrow: 'Careers · Register Your Institution',
+      eyebrow: 'Register Institution',
       title: 'Onboard your high school, university, or innovation hub.',
       description:
         'Bring structured entrepreneurship learning, verified student affiliation, cohort tracking, and Moodle classroom integration to your campus or hub.',
@@ -138,36 +138,11 @@ export const SYSTEM_PAGE_REGISTRY: SystemPageEntry[] = [
     },
   },
   {
-    path: '/careers/partnerships',
-    label: 'Partnerships',
+    path: '/careers/mentorships',
+    label: 'Mentorships',
     category: 'careers',
     defaultPage: {
-      eyebrow: 'Careers · Partnerships',
-      title: 'Partner with YERH to accelerate young founders.',
-      description:
-        'Co-host transformative events, sponsor ecosystem programmes, propose training themes, and connect directly with emerging youth-led enterprises.',
-      sections: [
-        {
-          title: 'Host Events, Clinics & Bootcamps',
-          body: 'Approved partners receive a dedicated Partner Dashboard to organize virtual or physical events, manage presenter lineups, and view verified attendee registrations.',
-        },
-        {
-          title: 'Propose Training & Ecosystem Initiatives',
-          body: 'Submit course proposals to our platform administrators, sponsor cohort challenges, and bridge market access gaps alongside Kenya’s youth enterprise community.',
-        },
-        {
-          title: 'Visibility Across the Hub',
-          body: 'Partner organizations are featured across our live homepage partner strip, event catalogues, and institutional outreach channels.',
-        },
-      ],
-    },
-  },
-  {
-    path: '/careers/mentorship',
-    label: 'Mentorship',
-    category: 'careers',
-    defaultPage: {
-      eyebrow: 'Careers · Mentorship',
+      eyebrow: 'Mentorships',
       title: 'Guide the next generation of Kenyan founders.',
       description:
         'Share your operational wisdom, coach incubated ventures through structured stages, and build measurable entrepreneurial capability.',
@@ -188,14 +163,39 @@ export const SYSTEM_PAGE_REGISTRY: SystemPageEntry[] = [
     },
   },
   {
-    path: '/careers/invest',
-    label: 'Invest with Us',
+    path: '/careers/partnerships',
+    label: 'Partnerships',
     category: 'careers',
     defaultPage: {
-      eyebrow: 'Careers · Invest with Us',
+      eyebrow: 'Partnerships',
+      title: 'Partner with YERH to accelerate young founders.',
+      description:
+        'Co-host transformative events, sponsor ecosystem programmes, propose training themes, and connect directly with emerging youth-led enterprises.',
+      sections: [
+        {
+          title: 'Host Events, Clinics & Bootcamps',
+          body: 'Approved partners receive a dedicated Partner Dashboard to organize virtual or physical events, manage presenter lineups, and view verified attendee registrations.',
+        },
+        {
+          title: 'Propose Training & Ecosystem Initiatives',
+          body: 'Submit course proposals to our platform administrators, sponsor cohort challenges, and bridge market access gaps alongside Kenya’s youth enterprise community.',
+        },
+        {
+          title: 'Visibility Across the Hub',
+          body: 'Partner organizations are featured across our live homepage partner strip, event catalogues, and institutional outreach channels.',
+        },
+      ],
+    },
+  },
+  {
+    path: '/careers/invest',
+    label: 'Invest',
+    category: 'careers',
+    defaultPage: {
+      eyebrow: 'Invest',
       title: 'Back vetted, incubation-ready youth enterprises.',
       description:
-        'Partner with YERH to discover high-potential ventures completing structured milestones, market testing, and compliance readiness.',
+        'Discover high-potential Kenyan ventures completing structured incubation milestones, mentor assessments, and market validation on YERH.',
       sections: [
         {
           title: 'Pipeline of Incubation-Vetted Founders',

@@ -11,6 +11,7 @@ Route::get('/v1/status', fn () => response()->json(['status' => 'ok']));
 
 Route::prefix('v1/cms')->middleware('throttle:120,1')->group(function () {
     Route::get('/public', [CmsController::class, 'publicPayload']);
+    Route::get('/media/{uuid}/preview', [CmsMediaController::class, 'preview'])->whereUuid('uuid');
     Route::get('/media/{uuid}', [CmsMediaController::class, 'show'])->whereUuid('uuid');
 });
 

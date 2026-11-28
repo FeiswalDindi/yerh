@@ -17,6 +17,7 @@ import { ContentContext, useCatalog } from '../../../../app/useCatalog';
 import type { Catalog } from '../../../../domain/content';
 import { coerceNullStrings } from '../../../../domain/cms-sanitize';
 import type { Faq, HomepageContent } from '../../../../domain/hub';
+import type { SidebarData } from '../../../../domain/sidebar';
 import {
   normalizeHomeSidebarOrder,
   type SiteContent,
@@ -33,6 +34,7 @@ import { Footer } from '../../../../layout/Footer';
 import { FeatureCarousel } from '../../../home/FeatureCarousel';
 import { HomeSidebar } from '../../../home/HomeSidebar';
 import { PartnerStrip } from '../../../home/PartnerStrip';
+import { UpdatesSection } from '../../../home/UpdatesSection';
 import { TeamSection } from '../../../info/TeamSection';
 import { RecordsFeedback } from '../WorkspaceActions';
 import { SmartImage } from '../../../../shared/SmartImage';
@@ -40,7 +42,7 @@ import { StatusIndicator } from '../../../../shared/StatusIndicator';
 import type { CardActions } from './CardActionBar';
 import { getDefaultManagedPage, lookupManagedPage, normalizePagePath } from './cms-page-registry';
 import { FaqsEditor, PartnersEditor, TeamEditor } from './CollectionsEditors';
-import { EditorialStudio } from './EditorialStudio';
+import { EditorialStudio, type EditorialStudioIntent } from './EditorialStudio';
 import { HomepageEditor } from './HomepageEditor';
 import { MediaLibraryView } from './MediaLibraryView';
 import { PagesHeroEditor } from './PagesHeroEditor';
@@ -71,7 +73,7 @@ const studioTabs: { id: StudioTab; label: string }[] = [
   { id: 'site', label: 'Site & Contact' },
   { id: 'homepage', label: 'Homepage' },
   { id: 'pages', label: 'Pages & Heroes' },
-  { id: 'editorial', label: 'Articles, Stories & Reports' },
+  { id: 'editorial', label: 'Articles, Stories & Publications' },
   { id: 'faqs', label: 'FAQs' },
   { id: 'team', label: 'Team' },
   { id: 'partners', label: 'Partners' },
@@ -86,6 +88,7 @@ function hydrateDrafts(base: Catalog, workspace: CmsWorkspaceData): Record<CmsSe
   };
   const mergedSite = pick('site', base.site) as Partial<SiteContent>;
   const mergedHome = pick('homepage', base.homepage) as Partial<HomepageContent>;
+  const mergedSidebar = pick('sidebar', base.sidebar) as Partial<SidebarData>;
   const defaultTeam: TeamContent = base.team ?? {
     title: 'Our Team',
     intro: '',
@@ -105,7 +108,17 @@ function hydrateDrafts(base: Catalog, workspace: CmsWorkspaceData): Record<CmsSe
     homepage: {
       ...base.homepage,
       ...mergedHome,
+      featuredPublications: Array.isArray(mergedHome.featuredPublications)
+        ? mergedHome.featuredPublications
+        : (base.homepage.featuredPublications ?? []),
       socialVideo: { ...base.homepage.socialVideo, ...(mergedHome.socialVideo ?? {}) },
+    },
+    sidebar: {
+      ...base.sidebar,
+      ...mergedSidebar,
+      advertisements: Array.isArray(mergedSidebar.advertisements)
+        ? mergedSidebar.advertisements
+        : base.sidebar.advertisements,
     },
     faqs: pick('faqs', base.faqs),
     team: {
@@ -120,6 +133,7 @@ function cloneSections(docs: Record<CmsSectionKey, unknown>): Record<CmsSectionK
   return {
     site: structuredClone(docs.site),
     homepage: structuredClone(docs.homepage),
+    sidebar: structuredClone(docs.sidebar),
     faqs: structuredClone(docs.faqs),
     team: structuredClone(docs.team),
     partners: structuredClone(docs.partners),
@@ -133,6 +147,7 @@ export function VisualCmsStudio() {
   const [drafts, setDrafts] = useState<Record<CmsSectionKey, unknown> | null>(null);
   const [baselineDocs, setBaselineDocs] = useState<Record<CmsSectionKey, unknown> | null>(null);
   const [activeTab, setActiveTab] = useState<StudioTab>('homepage');
+  const [editorialIntent, setEditorialIntent] = useState<EditorialStudioIntent | null>(null);
   const [selectedSlide, setSelectedSlide] = useState(0);
   const [selectedPagePath, setSelectedPagePath] = useState('/about');
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
@@ -253,6 +268,8 @@ export function VisualCmsStudio() {
   const siteBaseline = baselineDocs.site as SiteContent;
   const homeDraft = drafts.homepage as HomepageContent;
   const homeBaseline = baselineDocs.homepage as HomepageContent;
+  const sidebarDraft = drafts.sidebar as SidebarData;
+  const sidebarBaseline = baselineDocs.sidebar as SidebarData;
   const faqsDraft = drafts.faqs as Faq[];
   const faqsBaseline = baselineDocs.faqs as Faq[];
   const teamDraft = drafts.team as TeamContent;
@@ -278,10 +295,12 @@ export function VisualCmsStudio() {
       JSON.stringify(normalizeHomeSidebarOrder(siteDraft.homeSidebarOrder)) !==
         JSON.stringify(publishedSidebarOrder)),
   );
+  const isSidebarDirty = isSectionDirty('sidebar');
+  const sidebarServerDraft = Boolean(workspace.sections.sidebar?.has_draft);
 
-  const homepageTabDirty = isSectionDirty('homepage') || isHomeSectionsDirty;
+  const homepageTabDirty = isSectionDirty('homepage') || isHomeSectionsDirty || isSidebarDirty;
   const homepageTabServerDraft = Boolean(
-    workspace.sections.homepage?.has_draft || homeSectionsServerDraft,
+    workspace.sections.homepage?.has_draft || homeSectionsServerDraft || sidebarServerDraft,
   );
 
   const sectionState = activeSection ? workspace.sections[activeSection] : null;
@@ -303,6 +322,9 @@ export function VisualCmsStudio() {
     if (isHomeSectionsDirty || homeSectionsServerDraft) {
       out.push('site');
     }
+    if (isSidebarDirty || sidebarServerDraft) {
+      out.push('sidebar');
+    }
     return out.length ? out : ['homepage'];
   }
 
@@ -313,6 +335,7 @@ export function VisualCmsStudio() {
         ? ([
             ...(isSectionDirty('homepage') ? (['homepage'] as const) : []),
             ...(isHomeSectionsDirty ? (['site'] as const) : []),
+            ...(isSidebarDirty ? (['sidebar'] as const) : []),
           ] as CmsSectionKey[])
         : [activeSection];
     await saveSections(targets.length ? targets : [activeSection]);
@@ -328,13 +351,14 @@ export function VisualCmsStudio() {
     if (!activeSection || !baselineDocs || !workspace) return;
     if (activeTab === 'homepage') {
       const homeHasServer = Boolean(workspace.sections.homepage?.has_draft);
-      if (!homeHasServer && !homeSectionsServerDraft) {
+      if (!homeHasServer && !homeSectionsServerDraft && !sidebarServerDraft) {
         if (!window.confirm('Discard your unsaved Homepage changes?')) return;
         setDrafts((current) =>
           current
             ? {
                 ...current,
                 homepage: structuredClone(homeBaseline),
+                sidebar: structuredClone(sidebarBaseline),
                 site: {
                   ...siteDraft,
                   homeSections: structuredClone(siteBaseline.homeSections),
@@ -353,6 +377,7 @@ export function VisualCmsStudio() {
       setError('');
       try {
         if (homeHasServer) await cmsRepository.discardDraft('homepage');
+        if (sidebarServerDraft) await cmsRepository.discardDraft('sidebar');
         if (homeSectionsServerDraft && !isSectionDirty('site')) {
           await cmsRepository.discardDraft('site');
         } else if (homeSectionsServerDraft) {
@@ -599,6 +624,8 @@ export function VisualCmsStudio() {
           onUploaded={(asset) => setMedia((prev) => [asset, ...prev])}
           showPreview={showPreview}
           viewport={viewport}
+          initialIntent={editorialIntent}
+          onConsumedIntent={() => setEditorialIntent(null)}
         />
       ) : activeTab === 'media' ? (
         <MediaLibraryView
@@ -624,6 +651,7 @@ export function VisualCmsStudio() {
               <option value="all">All sections</option>
               <option value="site">Site &amp; Pages</option>
               <option value="homepage">Homepage</option>
+              <option value="sidebar">Advertisements &amp; Sidebar</option>
               <option value="faqs">FAQs</option>
               <option value="team">Team</option>
               <option value="partners">Partners</option>
@@ -695,16 +723,27 @@ export function VisualCmsStudio() {
               <HomepageEditor
                 homepage={homeDraft}
                 site={siteDraft}
+                sidebar={sidebarDraft}
                 baselineHomepage={homeBaseline}
                 baselineSite={siteBaseline}
+                baselineSidebar={sidebarBaseline}
                 liveStats={workspace.liveStats}
                 selectedSlide={selectedSlide}
                 onSelectSlide={setSelectedSlide}
                 onChangeHomepage={(next) => updateSection('homepage', next)}
                 onChangeSite={(next) => updateSection('site', next)}
+                onChangeSidebar={(next) => updateSection('sidebar', next)}
                 media={media}
                 onUploaded={(asset) => setMedia((prev) => [asset, ...prev])}
                 cardActions={cardActions}
+                onOpenEditorial={(intent) => {
+                  setEditorialIntent(intent);
+                  setActiveTab('editorial');
+                }}
+                onOpenPageEditor={(path) => {
+                  setSelectedPagePath(path);
+                  setActiveTab('pages');
+                }}
               />
             )}
             {activeTab === 'pages' && (
@@ -832,10 +871,20 @@ export function VisualCmsStudio() {
                             {previewCatalog.site.homeSections.updates !== false ? 'On' : 'Off'} ·
                             Sidebar News:{' '}
                             {previewCatalog.site.homeSections.blogs !== false ? 'On' : 'Off'} ·
-                            Partners:{' '}
+                            Advertisement:{' '}
+                            {previewCatalog.site.homeSections.advertisement !== false
+                              ? 'On'
+                              : 'Off'}{' '}
+                            · Partners:{' '}
                             {previewCatalog.site.homeSections.partners !== false ? 'On' : 'Off'}
                           </p>
                         </div>
+                        {previewCatalog.site.homeSections.updates !== false && (
+                          <div className="profile-panel">
+                            <span className="eyebrow">Homepage Publications / Updates preview</span>
+                            <UpdatesSection />
+                          </div>
+                        )}
                         <div className="profile-panel">
                           <span className="eyebrow">Homepage sidebar order preview</span>
                           <HomeSidebar />

@@ -10,7 +10,7 @@ final class YerhEditorialCatalogueSeeder extends Seeder
 {
     public function run(): void
     {
-        $directory = base_path('../frontend/src/mocks/data/');
+        $directory = database_path('seeders/data').DIRECTORY_SEPARATOR;
         foreach (['blogs', 'stories', 'reports'] as $collection) {
             $records = collect(File::json($directory.$collection.'.json'))
                 ->reject(fn ($record) => str_starts_with($record['source']['path'], 'local-demo'))

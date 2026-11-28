@@ -1,13 +1,8 @@
 import { apiUrl, laravelRequest } from './laravel-api';
 
-export type CmsSectionKey = 'site' | 'homepage' | 'faqs' | 'team' | 'partners';
+export type CmsSectionKey = 'site' | 'homepage' | 'sidebar' | 'faqs' | 'team' | 'partners';
 
-export type CmsPublicSectionKey =
-  | CmsSectionKey
-  | 'terms'
-  | 'entrepreneurship'
-  | 'lessons'
-  | 'sidebar';
+export type CmsPublicSectionKey = CmsSectionKey | 'terms' | 'entrepreneurship' | 'lessons';
 
 export interface CmsLiveStats {
   mentors: number;
@@ -58,6 +53,46 @@ export interface CmsMediaAsset {
   uploaded_by?: string | null;
   created_at?: string;
 }
+
+export interface CmsDocumentPreviewBase {
+  uuid: string;
+  filename: string;
+  extension: string;
+  mimeType: string;
+  sizeBytes: number;
+  embedUrl: string;
+  downloadUrl: string;
+}
+
+export type CmsDocumentPreviewBlock =
+  | { type: 'heading' | 'paragraph' | 'list-item'; text: string }
+  | { type: 'table'; rows: string[][] };
+
+export type CmsDocumentPreview =
+  | (CmsDocumentPreviewBase & { kind: 'pdf' })
+  | (CmsDocumentPreviewBase & { kind: 'image' })
+  | (CmsDocumentPreviewBase & {
+      kind: 'document';
+      blocks: CmsDocumentPreviewBlock[];
+      truncated?: boolean;
+    })
+  | (CmsDocumentPreviewBase & {
+      kind: 'slides';
+      slides: { number: number; title: string; lines: string[] }[];
+      truncated?: boolean;
+    })
+  | (CmsDocumentPreviewBase & {
+      kind: 'spreadsheet';
+      sheets: { name: string; rows: string[][] }[];
+      truncated?: boolean;
+    })
+  | (CmsDocumentPreviewBase & {
+      kind: 'text';
+      format?: 'markdown' | 'plain';
+      text: string;
+      truncated?: boolean;
+    })
+  | (CmsDocumentPreviewBase & { kind: 'download'; message: string });
 
 export interface CmsPublicPayload {
   documents: Partial<Record<CmsPublicSectionKey, unknown>>;
@@ -153,5 +188,14 @@ export const cmsRepository = {
 
   mediaUrl(uuid: string): string {
     return apiUrl(`/cms/media/${uuid}`);
+  },
+
+  async mediaPreview(uuid: string, signal?: AbortSignal): Promise<CmsDocumentPreview> {
+    return (
+      await laravelRequest<{ data: CmsDocumentPreview }>(
+        `/cms/media/${encodeURIComponent(uuid)}/preview`,
+        { signal },
+      )
+    ).data;
   },
 };

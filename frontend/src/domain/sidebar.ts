@@ -1,21 +1,26 @@
 import { contentPath, type ContentItem, type ContentKind } from './content.ts';
 import type { DemoState, Thread } from './demo';
 
+export interface AdvertisementItem {
+  id: string;
+  badge?: string;
+  title: string;
+  text: string;
+  action: string;
+  href: string;
+  image: string | null;
+  imageAlt: string;
+  openInNewTab?: boolean;
+  archived?: boolean;
+}
+
 export interface SidebarData {
   featuredIds: string[];
   featuredCourseIds: string[];
   popularity: { contentId: string; likes: number }[];
   popularitySource: string;
   comments: { id: string; contentId: string; authorId: string; body: string; createdAt: string }[];
-  advertisements: {
-    id: string;
-    title: string;
-    text: string;
-    action: string;
-    href: string;
-    image: string | null;
-    imageAlt: string;
-  }[];
+  advertisements: AdvertisementItem[];
 }
 
 export function readingRecommendations(

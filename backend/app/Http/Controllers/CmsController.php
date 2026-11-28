@@ -197,14 +197,26 @@ final class CmsController extends Controller
 
             if ($section === 'homepage') {
                 $publishedHomepage = json_decode($encoded, true, flags: JSON_THROW_ON_ERROR);
-                if (is_array($publishedHomepage) && array_key_exists('featuredStories', $publishedHomepage) && is_array($publishedHomepage['featuredStories'])) {
-                    $featuredIds = array_values(array_filter(array_map('strval', $publishedHomepage['featuredStories'])));
-                    DB::table('editorial_content')->where('kind', 'story')->update(['featured' => false]);
-                    if ($featuredIds !== []) {
-                        DB::table('editorial_content')
-                            ->where('kind', 'story')
-                            ->whereIn('content_id', $featuredIds)
-                            ->update(['featured' => true]);
+                if (is_array($publishedHomepage)) {
+                    if (array_key_exists('featuredStories', $publishedHomepage) && is_array($publishedHomepage['featuredStories'])) {
+                        $featuredIds = array_values(array_filter(array_map('strval', $publishedHomepage['featuredStories'])));
+                        DB::table('editorial_content')->where('kind', 'story')->update(['featured' => false]);
+                        if ($featuredIds !== []) {
+                            DB::table('editorial_content')
+                                ->where('kind', 'story')
+                                ->whereIn('content_id', $featuredIds)
+                                ->update(['featured' => true]);
+                        }
+                    }
+                    if (array_key_exists('featuredPublications', $publishedHomepage) && is_array($publishedHomepage['featuredPublications'])) {
+                        $featuredPubIds = array_values(array_filter(array_map('strval', $publishedHomepage['featuredPublications'])));
+                        DB::table('editorial_content')->where('kind', 'publication')->update(['featured' => false]);
+                        if ($featuredPubIds !== []) {
+                            DB::table('editorial_content')
+                                ->where('kind', 'publication')
+                                ->whereIn('content_id', $featuredPubIds)
+                                ->update(['featured' => true]);
+                        }
                     }
                 }
             }

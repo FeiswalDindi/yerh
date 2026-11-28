@@ -15,10 +15,20 @@ export function apiUrl(path: string): string {
 
 export async function laravelRequest<T>(
   path: string,
-  { method = 'GET', data, signal }: { method?: string; data?: object; signal?: AbortSignal } = {},
+  {
+    method = 'GET',
+    data,
+    signal,
+    keepalive,
+  }: { method?: string; data?: object; signal?: AbortSignal; keepalive?: boolean } = {},
 ): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' });
-  const options = { credentials: 'same-origin', cache: 'no-store', signal } as const;
+  const options = {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+    ...(keepalive ? { keepalive: true } : {}),
+  } as const;
 
   async function send(url: string, init?: RequestInit) {
     let response: Response;

@@ -14,7 +14,12 @@ export const editorialRepository = {
   async publicFeed(signal?: AbortSignal) {
     return (
       await laravelRequest<{
-        data: { items: ContentItem[]; featured: string[]; hidden: string[] };
+        data: {
+          items: ContentItem[];
+          featured: string[];
+          featuredPublications?: string[];
+          hidden: string[];
+        };
       }>('/editorial', { signal })
     ).data;
   },

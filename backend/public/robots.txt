@@ -1,2 +1,15 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /dashboard
+Disallow: /account
+Disallow: /api/
+Disallow: /login
+Disallow: /register
+Disallow: /reset-password
+Disallow: /moodle/
+Disallow: /demo
+Disallow: /local-account
+Disallow: /saved
+Disallow: /search
+
+Sitemap: /sitemap.xml

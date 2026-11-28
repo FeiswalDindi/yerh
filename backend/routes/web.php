@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\EditorialContentController;
 use App\Http\Controllers\FrontendController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\WorkspaceNotificationController;
 use App\Http\Middleware\RecordWorkspaceActivity;
 use App\Http\Middleware\VerifiedWorkspaceAccount;
@@ -49,6 +50,22 @@ Route::get('/media/{file}', fn (string $file) => redirect('/ui/media/'.$file, 30
     ]);
 Route::redirect('/yerh-loader.css', '/ui/yerh-loader.css');
 Route::redirect('/favicon.svg', '/ui/favicon.svg');
+
+// SEO endpoints & canonical redirects (stateless, no session/CSRF overhead)
+$statelessMiddleware = [
+    EncryptCookies::class,
+    AddQueuedCookiesToResponse::class,
+    StartSession::class,
+    ShareErrorsFromSession::class,
+    ValidateCsrfToken::class,
+    RecordWorkspaceActivity::class,
+];
+Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->withoutMiddleware($statelessMiddleware);
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->withoutMiddleware($statelessMiddleware);
+Route::permanentRedirect('/lms', '/learn')->withoutMiddleware($statelessMiddleware);
+Route::permanentRedirect('/yerh-lms', '/learn')->withoutMiddleware($statelessMiddleware);
+Route::permanentRedirect('/careers/mentorship', '/careers/mentorships')->withoutMiddleware($statelessMiddleware);
+
 Route::get('/login', FrontendController::class)->name('login');
 
 Route::get('/{path?}', FrontendController::class)

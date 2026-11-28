@@ -1,6 +1,6 @@
-import { ArrowUpRight, Bookmark, Check } from 'lucide-react';
+import { ArrowUpRight, Bookmark, Check, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { contentPath, type ContentItem } from '../../domain/content';
+import { contentPath, detectDocumentBadge, type ContentItem } from '../../domain/content';
 import { useCatalog } from '../../app/useCatalog';
 import { SmartImage } from '../../shared/SmartImage';
 import { useSavedItems } from '../../shared/useSavedItems';
@@ -10,6 +10,8 @@ export function ContentCard({ item, portrait = false }: { item: ContentItem; por
   const { media } = useCatalog();
   const { ids, toggle } = useSavedItems();
   const saved = ids.includes(item.id);
+  const firstDoc = item.downloads?.[0];
+  const docBadge = firstDoc ? detectDocumentBadge(firstDoc) : '';
   return (
     <article className={`content-card ${portrait ? 'portrait-card' : ''}`}>
       <div className="card-media">
@@ -21,6 +23,12 @@ export function ContentCard({ item, portrait = false }: { item: ContentItem; por
             sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 380px"
           />
         </Link>
+        {firstDoc && (
+          <span className="card-doc-pill">
+            <FileText size={11} aria-hidden="true" />
+            {item.downloads.length > 1 ? `${item.downloads.length} docs` : docBadge}
+          </span>
+        )}
         <span className="image-tag">{item.category}</span>
         <button
           className="save-button"
@@ -49,7 +57,9 @@ export function ContentCard({ item, portrait = false }: { item: ContentItem; por
             ? 'Read their story'
             : item.kind === 'business'
               ? 'Meet the business'
-              : 'Explore more'}
+              : firstDoc
+                ? 'Read & preview'
+                : 'Explore more'}
           <ArrowUpRight size={14} />
         </Link>
       </div>

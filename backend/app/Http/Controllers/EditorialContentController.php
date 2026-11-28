@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class EditorialContentController extends Controller
 {
@@ -19,10 +20,11 @@ final class EditorialContentController extends Controller
             $published = DB::table('editorial_content')->where('status', 'published')->latest('updated_at')->get();
             $items = $published->map(fn ($record) => json_decode($record->payload, true, flags: JSON_THROW_ON_ERROR))->values()->all();
             $featured = $published->where('kind', 'story')->where('featured', true)->pluck('content_id')->values()->all();
+            $featuredPublications = $published->where('kind', 'publication')->where('featured', true)->pluck('content_id')->values()->all();
             $hidden = DB::table('editorial_content')->whereIn('status', ['draft', 'archived'])
                 ->where('payload->source->path', '!=', 'laravel-editorial')->pluck('content_id')->values()->all();
 
-            return compact('items', 'featured', 'hidden');
+            return compact('items', 'featured', 'featuredPublications', 'hidden');
         });
 
         $commentCounts = DB::table('editorial_comments')
@@ -72,13 +74,17 @@ final class EditorialContentController extends Controller
             'imageAlt' => ['nullable', 'string', 'max:240'],
             'status' => ['required', 'in:draft,published,archived'],
             'featured' => ['required', 'boolean'],
-            'blocks' => ['required', 'array', 'min:1', 'max:100'],
+            'blocks' => ['present', 'array', 'max:100'],
             'blocks.*.type' => ['required', 'in:heading,paragraph,list-item'],
             'blocks.*.text' => ['required', 'string', 'max:12000'],
             'downloads' => ['sometimes', 'array', 'max:20'],
             'downloads.*.label' => ['required', 'string', 'max:140'],
             'downloads.*.href' => ['required', 'string', 'max:500', 'regex:/^(\/|https?:\/\/)/i'],
             'downloads.*.availableLocally' => ['sometimes', 'boolean'],
+            'downloads.*.mimeType' => ['nullable', 'string', 'max:140'],
+            'downloads.*.fileName' => ['nullable', 'string', 'max:180'],
+            'downloads.*.sizeBytes' => ['nullable', 'integer', 'min:0'],
+            'downloads.*.mediaUuid' => ['nullable', 'uuid'],
             'videos' => ['sometimes', 'array', 'max:10'],
             'videos.*' => ['required', 'url:http,https', 'max:500'],
             'linkedinUrl' => ['nullable', 'url:http,https', 'max:500'],
@@ -88,6 +94,12 @@ final class EditorialContentController extends Controller
             'displayLines.line1' => ['nullable', 'string', 'max:120'],
             'displayLines.line2' => ['nullable', 'string', 'max:160'],
         ]);
+        $hasDownloads = ! empty($data['downloads']);
+        if (count($data['blocks']) === 0 && ! ($data['kind'] === 'publication' && $hasDownloads)) {
+            throw ValidationException::withMessages([
+                'blocks' => 'Add at least one body block or attach a publication document before saving.',
+            ]);
+        }
         [$id, $homepageSynced] = DB::transaction(function () use ($request, $data, $id) {
             $query = DB::table('editorial_content')->where('id', $id);
             $previous = $id === null ? null : ($query->lockForUpdate()->first() ?? abort(404));
@@ -114,11 +126,29 @@ final class EditorialContentController extends Controller
                 $updates['imageAlt'] = trim((string) ($data['imageAlt'] ?? ''));
             }
             if (array_key_exists('downloads', $data)) {
-                $updates['downloads'] = array_values(array_map(fn ($dl) => [
-                    'label' => $dl['label'],
-                    'href' => $dl['href'],
-                    'availableLocally' => (bool) ($dl['availableLocally'] ?? str_starts_with($dl['href'], '/')),
-                ], $data['downloads']));
+                $updates['downloads'] = array_values(array_map(static function (array $dl): array {
+                    $entry = [
+                        'label' => trim((string) $dl['label']),
+                        'href' => trim((string) $dl['href']),
+                        'availableLocally' => (bool) ($dl['availableLocally'] ?? str_starts_with(trim((string) $dl['href']), '/')),
+                    ];
+                    if (! empty($dl['mimeType'])) {
+                        $entry['mimeType'] = trim((string) $dl['mimeType']);
+                    }
+                    if (! empty($dl['fileName'])) {
+                        $entry['fileName'] = trim((string) $dl['fileName']);
+                    }
+                    if (isset($dl['sizeBytes']) && is_numeric($dl['sizeBytes'])) {
+                        $entry['sizeBytes'] = (int) $dl['sizeBytes'];
+                    }
+                    if (! empty($dl['mediaUuid'])) {
+                        $entry['mediaUuid'] = trim((string) $dl['mediaUuid']);
+                    } elseif (preg_match('#^/api/v1/cms/media/([0-9a-f-]{36})$#i', $entry['href'], $m)) {
+                        $entry['mediaUuid'] = strtolower($m[1]);
+                    }
+
+                    return $entry;
+                }, $data['downloads']));
             }
             if (array_key_exists('videos', $data)) {
                 $updates['videos'] = array_values($data['videos']);
@@ -148,10 +178,10 @@ final class EditorialContentController extends Controller
             }
             $payload = array_replace($payload, $updates);
             unset($payload['status']);
-            $isFeaturedStory = $kind === 'story' && (bool) $data['featured'];
+            $isFeatured = in_array($kind, ['story', 'publication'], true) && (bool) $data['featured'];
             $values = [
                 'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
-                'status' => $data['status'], 'featured' => $isFeaturedStory,
+                'status' => $data['status'], 'featured' => $isFeatured,
                 'updated_at' => now(), 'editor_id' => $request->user()->id,
             ];
             if ($previous) {
@@ -164,8 +194,11 @@ final class EditorialContentController extends Controller
 
             $synced = false;
             if ($kind === 'story') {
-                $shouldFeature = $isFeaturedStory && $data['status'] === 'published';
-                $synced = $this->syncHomepageFeaturedStory($contentId, $shouldFeature);
+                $shouldFeature = $isFeatured && $data['status'] === 'published';
+                $synced = $this->syncHomepageFeaturedList('featuredStories', $contentId, $shouldFeature);
+            } elseif ($kind === 'publication') {
+                $shouldFeature = $isFeatured && $data['status'] === 'published';
+                $synced = $this->syncHomepageFeaturedList('featuredPublications', $contentId, $shouldFeature);
             }
 
             return [$id, $synced];
@@ -179,14 +212,14 @@ final class EditorialContentController extends Controller
         return response()->json(['data' => ['id' => $id]]);
     }
 
-    private function syncHomepageFeaturedStory(string $contentId, bool $featured): bool
+    private function syncHomepageFeaturedList(string $field, string $contentId, bool $featured): bool
     {
         $homepage = DB::table('cms_documents')->where('section', 'homepage')->lockForUpdate()->first();
         if (! $homepage) {
             return false;
         }
 
-        $syncPayload = static function (?string $raw) use ($contentId, $featured): ?string {
+        $syncPayload = static function (?string $raw) use ($field, $contentId, $featured): ?string {
             if (! $raw) {
                 return null;
             }
@@ -194,17 +227,18 @@ final class EditorialContentController extends Controller
             if (! is_array($decoded)) {
                 return null;
             }
+            $existing = is_array($decoded[$field] ?? null) ? $decoded[$field] : [];
             $list = array_values(array_filter(
-                array_map('strval', is_array($decoded['featuredStories'] ?? null) ? $decoded['featuredStories'] : []),
+                array_map('strval', $existing),
                 fn (string $id) => $id !== '' && $id !== $contentId,
             ));
             if ($featured) {
                 array_unshift($list, $contentId);
             }
-            if ($list === ($decoded['featuredStories'] ?? [])) {
+            if ($list === $existing) {
                 return null;
             }
-            $decoded['featuredStories'] = $list;
+            $decoded[$field] = $list;
 
             return json_encode($decoded, JSON_THROW_ON_ERROR);
         };
@@ -232,9 +266,25 @@ final class EditorialContentController extends Controller
     public function destroy(Request $request, int $id): Response
     {
         abort_unless(in_array($request->user()->role, ['admin', 'content_manager'], true), 403);
-        $deleted = DB::table('editorial_content')->where('id', $id)->delete();
-        abort_unless($deleted === 1, 404);
+        $homepageSynced = DB::transaction(function () use ($id): bool {
+            $record = DB::table('editorial_content')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($record !== null, 404);
+            DB::table('editorial_content')->where('id', $id)->delete();
+
+            if ($record->kind === 'story') {
+                return $this->syncHomepageFeaturedList('featuredStories', (string) $record->content_id, false);
+            }
+            if ($record->kind === 'publication') {
+                return $this->syncHomepageFeaturedList('featuredPublications', (string) $record->content_id, false);
+            }
+
+            return false;
+        });
+
         Cache::forget(self::CACHE_KEY);
+        if ($homepageSynced) {
+            Cache::forget('yerh.cms.public.v2');
+        }
 
         return response()->noContent();
     }

@@ -105,24 +105,25 @@
             "href": "https://www.britishcouncil.co.ke/programmes/education/innovation-african-universities/co-production-entrepreneurship"
         }
     ],
+    "useLiveStats": true,
     "statistics": [
         {
             "label": "Mentors",
-            "value": "12",
+            "value": "0",
             "tone": "mentors"
         },
         {
-            "label": "Website Visits",
-            "value": "17,746",
+            "label": "Registered Users",
+            "value": "0",
             "tone": "visits"
         },
         {
-            "label": "Registered Users",
-            "value": "2,546",
+            "label": "Approved Ventures",
+            "value": "0",
             "tone": "users"
         }
     ],
-    "statisticsNote": "Sample figures for development; not live platform counts.",
+    "statisticsNote": "Live YERH platform counts.",
     "socialVideo": {
         "url": "https://www.youtube.com/watch?v=MXLhGTEyZGc",
         "title": "LEVERAGING ICT FOR GROWTH"

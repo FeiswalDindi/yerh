@@ -1,10 +1,12 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FolderOpen, ImagePlus, Upload } from 'lucide-react';
+import { FileText, FolderOpen, ImagePlus, Upload } from 'lucide-react';
 import { useCatalog } from '../../../../app/useCatalog';
+import { detectDocumentBadge } from '../../../../domain/content';
 import { CloseButton } from '../../../../shared/CloseButton';
 import { PhotoDownloadButton } from '../../../../shared/PhotoFrame';
 import { SmartImage } from '../../../../shared/SmartImage';
 import { cmsRepository, type CmsMediaAsset } from '../../../../services/laravel-cms-repository';
+import { ACCEPTED_DOCUMENT_TYPES } from './MediaLibraryView';
 import { collectSiteLibrary } from './site-library';
 
 export function ImageField({
@@ -142,14 +144,18 @@ export function ImageField({
 export function MediaPickerModal({
   media,
   folder = 'general',
+  mode = 'all',
   onUploaded,
   onSelect,
+  onSelectAsset,
   onClose,
 }: {
   media: CmsMediaAsset[];
   folder?: string;
+  mode?: 'all' | 'image' | 'document';
   onUploaded: (asset: CmsMediaAsset) => void;
   onSelect: (url: string, alt?: string) => void;
+  onSelectAsset?: (asset: CmsMediaAsset) => void;
   onClose: () => void;
 }) {
   const titleId = useId();
@@ -169,12 +175,23 @@ export function MediaPickerModal({
 
   const siteLibraryItems = useMemo(() => collectSiteLibrary(catalog, media), [catalog, media]);
 
+  const filteredMedia = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return media.filter((m) => {
+      if (mode === 'document' && m.mime_type.startsWith('image/')) return false;
+      if (mode === 'image' && !m.mime_type.startsWith('image/')) return false;
+      if (!q) return true;
+      return [m.original_name, m.alt_text, m.folder].join(' ').toLowerCase().includes(q);
+    });
+  }, [media, mode, query]);
+
   async function handleFile(file: File) {
     setUploading(true);
     setError('');
     try {
       const asset = await cmsRepository.uploadMedia(file, '', folder, addToSiteOnUpload);
       onUploaded(asset);
+      onSelectAsset?.(asset);
       onSelect(asset.url, asset.alt_text);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Upload failed.');
@@ -194,7 +211,7 @@ export function MediaPickerModal({
       }}
     >
       <header className="workspace-dialog-heading">
-        <h2 id={titleId}>Choose media</h2>
+        <h2 id={titleId}>{mode === 'document' ? 'Choose or upload a document' : 'Choose media'}</h2>
         <CloseButton aria-label="Close media picker" iconSize={19} onClick={onClose} />
       </header>
       <div className="workspace-dialog-body" style={{ display: 'grid', gap: '0.85rem' }}>
@@ -207,17 +224,21 @@ export function MediaPickerModal({
               aria-selected={tab === 'uploaded'}
               onClick={() => setTab('uploaded')}
             >
-              Uploaded media ({media.length})
+              {mode === 'document'
+                ? `Uploaded documents (${filteredMedia.length})`
+                : `Uploaded media (${filteredMedia.length})`}
             </button>
-            <button
-              type="button"
-              role="tab"
-              className="cms-subtab-btn"
-              aria-selected={tab === 'builtin'}
-              onClick={() => setTab('builtin')}
-            >
-              Site library ({siteLibraryItems.length})
-            </button>
+            {mode !== 'document' && (
+              <button
+                type="button"
+                role="tab"
+                className="cms-subtab-btn"
+                aria-selected={tab === 'builtin'}
+                onClick={() => setTab('builtin')}
+              >
+                Site library ({siteLibraryItems.length})
+              </button>
+            )}
           </div>
           <input
             type="search"
@@ -229,14 +250,32 @@ export function MediaPickerModal({
         </div>
 
         <label className="cms-media-dropzone">
-          <ImagePlus size={22} aria-hidden="true" />
-          <strong>{uploading ? 'Uploading file…' : 'Upload a new image or PDF'}</strong>
-          <small>JPG, PNG, WebP, GIF, or PDF up to 8 MB</small>
+          {mode === 'document' ? (
+            <FileText size={22} aria-hidden="true" />
+          ) : (
+            <ImagePlus size={22} aria-hidden="true" />
+          )}
+          <strong>
+            {uploading
+              ? 'Uploading file…'
+              : mode === 'document'
+                ? 'Upload a new publication document'
+                : 'Upload a new image or document'}
+          </strong>
+          <small>
+            {mode === 'document'
+              ? 'PDF, DOCX, PPTX, XLSX, ODT, CSV, TXT, MD up to 25 MB'
+              : 'JPG, PNG, WebP, GIF, PDF, DOCX, PPTX, XLSX, CSV, TXT up to 25 MB'}
+          </small>
           <input
             type="file"
             hidden
             disabled={uploading}
-            accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+            accept={
+              mode === 'document'
+                ? ACCEPTED_DOCUMENT_TYPES
+                : `image/jpeg,image/png,image/webp,image/gif,${ACCEPTED_DOCUMENT_TYPES}`
+            }
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = '';
@@ -245,14 +284,16 @@ export function MediaPickerModal({
           />
         </label>
 
-        <label className="inline-checkbox">
-          <input
-            type="checkbox"
-            checked={addToSiteOnUpload}
-            onChange={(e) => setAddToSiteOnUpload(e.target.checked)}
-          />{' '}
-          Also add uploaded file to Site Library
-        </label>
+        {mode !== 'document' && (
+          <label className="inline-checkbox">
+            <input
+              type="checkbox"
+              checked={addToSiteOnUpload}
+              onChange={(e) => setAddToSiteOnUpload(e.target.checked)}
+            />{' '}
+            Also add uploaded file to Site Library
+          </label>
+        )}
 
         {error && (
           <p role="alert" className="form-error">
@@ -262,20 +303,23 @@ export function MediaPickerModal({
 
         {tab === 'uploaded' ? (
           <div className="cms-media-grid-studio">
-            {media
-              .filter((m) =>
-                [m.original_name, m.alt_text, m.folder]
-                  .join(' ')
-                  .toLowerCase()
-                  .includes(query.trim().toLowerCase()),
-              )
-              .map((asset) => (
+            {filteredMedia.map((asset) => {
+              const docBadge = detectDocumentBadge({
+                href: asset.url,
+                mimeType: asset.mime_type,
+                fileName: asset.original_name,
+              });
+              const pick = () => {
+                onSelectAsset?.(asset);
+                onSelect(asset.url, asset.alt_text);
+              };
+              return (
                 <div key={asset.id} className="cms-media-tile cms-media-tile-selectable">
                   <div className="cms-media-thumb-wrap">
                     <button
                       type="button"
                       className="cms-media-select-btn"
-                      onClick={() => onSelect(asset.url, asset.alt_text)}
+                      onClick={pick}
                       aria-label={`Select ${asset.original_name}`}
                     >
                       {asset.mime_type.startsWith('image/') ? (
@@ -285,8 +329,17 @@ export function MediaPickerModal({
                           targetWidth={320}
                         />
                       ) : (
-                        <div className="cms-thumb-empty" style={{ width: '100%', height: '112px' }}>
-                          PDF Document
+                        <div
+                          className="cms-thumb-empty"
+                          style={{
+                            width: '100%',
+                            height: '112px',
+                            gap: '0.25rem',
+                            alignContent: 'center',
+                          }}
+                        >
+                          <FileText size={24} aria-hidden="true" />
+                          <strong>{docBadge} Document</strong>
                         </div>
                       )}
                     </button>
@@ -294,21 +347,22 @@ export function MediaPickerModal({
                       <PhotoDownloadButton src={asset.url} label={asset.original_name} compact />
                     )}
                   </div>
-                  <button
-                    type="button"
-                    className="cms-media-meta-btn"
-                    onClick={() => onSelect(asset.url, asset.alt_text)}
-                  >
+                  <button type="button" className="cms-media-meta-btn" onClick={pick}>
                     <span className="cms-media-tile-name">{asset.original_name}</span>
                     <small>
-                      {asset.folder}
+                      {asset.folder} · {Math.max(1, Math.round(asset.size_bytes / 1024))} KB
                       {asset.in_site_library ? ' · In Site Library' : ''}
                     </small>
                   </button>
                 </div>
-              ))}
-            {media.length === 0 && (
-              <p>No uploaded assets yet. Upload a file above to get started.</p>
+              );
+            })}
+            {filteredMedia.length === 0 && (
+              <p>
+                {mode === 'document'
+                  ? 'No uploaded documents yet. Upload a PDF, DOCX, PPTX, or XLSX file above.'
+                  : 'No uploaded assets yet. Upload a file above to get started.'}
+              </p>
             )}
           </div>
         ) : (

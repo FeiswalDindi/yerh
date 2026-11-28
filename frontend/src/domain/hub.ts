@@ -60,6 +60,11 @@ export interface HomepageContent {
   useLiveStats?: boolean;
   myStoryTitle?: string;
   myStorySubtitle?: string;
+  publicationsTitle?: string;
+  publicationsSubtitle?: string;
+  publicationsBadge?: string;
+  publicationsInitialCount?: number;
+  featuredPublications?: string[];
   socialVideo: { url: string; title: string };
   featuredStories: string[];
   featuredBusinesses: string[];

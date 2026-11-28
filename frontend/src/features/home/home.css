@@ -701,6 +701,14 @@
   gap: 10px;
 }
 
+.update-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .update-badge-pill {
   background: #06b6d4;
   color: white;
@@ -711,6 +719,31 @@
   border-radius: 3px;
   width: fit-content;
   letter-spacing: 0.5px;
+}
+
+.update-doc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  background: #f1f5f9;
+  border: 1px solid var(--yerh-border);
+  color: var(--yerh-navy);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.update-excerpt {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--yerh-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .update-date {
@@ -962,6 +995,78 @@
   color: #94a3b8;
 }
 
+/* Homepage Sidebar Advertisement Card */
+.sidebar-widget.widget-advertisement {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.home-ad-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.home-ad-card {
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--yerh-navy-surface, #11203e);
+  color: #ffffff;
+  border: 1px solid rgba(25, 44, 87, 0.25);
+  box-shadow: 0 6px 18px rgba(17, 32, 62, 0.12);
+}
+
+.home-ad-media {
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.home-ad-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.home-ad-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-ad-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e4ce6f;
+}
+
+.home-ad-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  color: #ffffff;
+}
+
+.home-ad-text {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #e1e5ee;
+}
+
+.home-ad-cta {
+  width: 100%;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-size: 12.5px;
+}
+
 /* Partners Infinite Marquee */
 .partner-marquee-container {
   overflow: hidden;
@@ -1112,7 +1217,9 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.28s ease, filter 0.28s ease;
+  transition:
+    transform 0.28s ease,
+    filter 0.28s ease;
   filter: brightness(0.86);
 }
 
@@ -1134,7 +1241,9 @@
   display: grid;
   place-items: center;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
-  transition: transform 0.2s ease, background-color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .youtube-preview-trigger:hover .youtube-preview-play {

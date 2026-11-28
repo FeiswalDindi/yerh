@@ -145,6 +145,20 @@ const InstitutionOnboardingPage = lazy(() =>
 const CareersPage = lazy(() =>
   import('../features/careers/CareersPage').then((m) => ({ default: m.CareersPage })),
 );
+const RegisterInstitutionPage = lazy(() =>
+  import('../features/careers/RegisterInstitutionPage').then((m) => ({
+    default: m.RegisterInstitutionPage,
+  })),
+);
+const MentorshipsPage = lazy(() =>
+  import('../features/careers/MentorshipsPage').then((m) => ({ default: m.MentorshipsPage })),
+);
+const PartnershipsPage = lazy(() =>
+  import('../features/careers/PartnershipsPage').then((m) => ({ default: m.PartnershipsPage })),
+);
+const InvestPage = lazy(() =>
+  import('../features/careers/InvestPage').then((m) => ({ default: m.InvestPage })),
+);
 const ApplicationsPage = lazy(() =>
   import('../features/accounts/ApplicationsPage').then((m) => ({ default: m.ApplicationsPage })),
 );
@@ -354,6 +368,8 @@ function siteRoutes(): RouteObject[] {
           ),
         },
         { path: 'learn', element: laravelModeEnabled ? <LearningWorkspace /> : <LearningPage /> },
+        { path: 'lms', element: <Navigate to="/learn" replace /> },
+        { path: 'yerh-lms', element: <Navigate to="/learn" replace /> },
         {
           path: 'learn/:courseId',
           element: laravelModeEnabled ? <LearningWorkspace /> : <LearningPage />,
@@ -385,7 +401,9 @@ function siteRoutes(): RouteObject[] {
           : []),
         {
           path: 'account/certificates',
-          element: (
+          element: laravelModeEnabled ? (
+            <Navigate to="/account" replace />
+          ) : (
             <RequireDemo>
               <DashboardCertificates publicAccount />
             </RequireDemo>
@@ -452,13 +470,14 @@ function siteRoutes(): RouteObject[] {
         { path: 'join', element: <JoinPage /> },
         { path: 'institutions/apply', element: <InstitutionOnboardingPage /> },
         { path: 'careers', element: <CareersPage /> },
-        { path: 'careers/institutions', element: <CareersPage /> },
-        { path: 'careers/partnerships', element: <CareersPage /> },
-        { path: 'careers/mentorship', element: <CareersPage /> },
-        { path: 'careers/invest', element: <CareersPage /> },
+        { path: 'careers/institutions', element: <RegisterInstitutionPage /> },
+        { path: 'careers/mentorships', element: <MentorshipsPage /> },
+        { path: 'careers/mentorship', element: <Navigate to="/careers/mentorships" replace /> },
+        { path: 'careers/partnerships', element: <PartnershipsPage /> },
+        { path: 'careers/invest', element: <InvestPage /> },
         { path: 'register', element: <AccountEntryRedirect mode="register" /> },
         { path: 'login', element: <AccountEntryRedirect /> },
-        { path: 'demo', element: <DemoLoginPage /> },
+        ...(laravelModeEnabled ? [] : [{ path: 'demo', element: <DemoLoginPage /> }]),
         ...(import.meta.env?.VITE_ENABLE_LOCAL_LARAVEL_AUTH === 'true'
           ? [{ path: 'local-account', element: <LocalLaravelAccountPage /> }]
           : []),

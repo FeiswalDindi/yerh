@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\DocumentPreviewService;
 use App\Services\ImageOptimizer;
+use DateTimeImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -64,7 +66,12 @@ final class CmsMediaController extends Controller
         $data = $request->validate([
             'file' => $isPartner
                 ? ['required', 'file', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120']
-                : ['required', 'file', 'mimes:jpeg,jpg,png,webp,gif,pdf', 'max:8192'],
+                : [
+                    'required',
+                    'file',
+                    'mimes:jpeg,jpg,png,webp,gif,pdf,doc,docx,ppt,pptx,xls,xlsx,odt,ods,odp,csv,txt,md',
+                    'max:25600',
+                ],
             'alt_text' => ['nullable', 'string', 'max:240'],
             'folder' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_-]+$/i'],
             'in_site_library' => ['nullable', 'boolean'],
@@ -77,9 +84,10 @@ final class CmsMediaController extends Controller
 
         $uuid = (string) Str::uuid();
         $originalName = mb_substr($file->getClientOriginalName(), 0, 180);
-        $mimeType = (string) ($file->getMimeType() ?: 'application/octet-stream');
+        $mimeType = $this->resolveSafeMimeType($originalName, (string) ($file->getMimeType() ?: 'application/octet-stream'));
         $sizeBytes = (int) $file->getSize();
-        $dimensions = $optimizer->inspectDimensions(Storage::disk($disk)->path($path));
+        $isImage = str_starts_with($mimeType, 'image/');
+        $dimensions = $isImage ? $optimizer->inspectDimensions(Storage::disk($disk)->path($path)) : null;
         $width = $dimensions['width'] ?? null;
         $height = $dimensions['height'] ?? null;
         $folder = $isPartner
@@ -110,10 +118,12 @@ final class CmsMediaController extends Controller
             throw $exception;
         }
 
-        try {
-            $optimizer->prepareVariant($disk, $path, 'cms-'.$uuid, null, true);
-        } catch (Throwable) {
-            // Defer WebP conversion to request time if eager pre-warming fails.
+        if ($isImage) {
+            try {
+                $optimizer->prepareVariant($disk, $path, 'cms-'.$uuid, null, true);
+            } catch (Throwable) {
+                // Defer WebP conversion to request time if eager pre-warming fails.
+            }
         }
 
         return response()->json([
@@ -180,7 +190,7 @@ final class CmsMediaController extends Controller
 
     public function show(Request $request, string $uuid, ImageOptimizer $optimizer): SymfonyResponse
     {
-        $record = DB::table('cms_media')->where('uuid', $uuid)->first(['disk', 'path', 'original_name']) ?? abort(404);
+        $record = DB::table('cms_media')->where('uuid', $uuid)->first(['disk', 'path', 'original_name', 'mime_type']) ?? abort(404);
         abort_unless(Storage::disk($record->disk)->exists($record->path), 404);
 
         if ($request->boolean('download')) {
@@ -188,6 +198,28 @@ final class CmsMediaController extends Controller
                 'X-Content-Type-Options' => 'nosniff',
                 'Cache-Control' => 'public, max-age=31536000, immutable',
             ]);
+        }
+
+        $safeMime = $this->resolveSafeMimeType((string) $record->original_name, (string) ($record->mime_type ?: 'application/octet-stream'));
+        if (! str_starts_with($safeMime, 'image/')) {
+            $absolutePath = Storage::disk($record->disk)->path($record->path);
+            clearstatcache(true, $absolutePath);
+            $mtime = @filemtime($absolutePath) ?: time();
+            $size = @filesize($absolutePath) ?: 0;
+            $safeFilename = preg_replace('/["\\\\\r\n]+/', '', basename((string) $record->original_name)) ?: 'document';
+
+            $response = response()->file($absolutePath, [
+                'Content-Type' => $safeMime === 'text/plain' ? 'text/plain; charset=UTF-8' : $safeMime,
+                'Content-Disposition' => 'inline; filename="'.$safeFilename.'"',
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Frame-Options' => 'SAMEORIGIN',
+                'Cache-Control' => 'public, max-age=31536000, immutable',
+            ]);
+            $response->setEtag(sha1($absolutePath.'|'.$mtime.'|'.$size));
+            $response->setLastModified((new DateTimeImmutable)->setTimestamp($mtime));
+            $response->isNotModified($request);
+
+            return $response;
         }
 
         $preferWebp = str_contains(strtolower((string) $request->header('Accept', '')), 'image/webp');
@@ -200,6 +232,58 @@ final class CmsMediaController extends Controller
             $variant['mime'],
             true,
         );
+    }
+
+    public function preview(string $uuid, DocumentPreviewService $previewService): JsonResponse
+    {
+        $record = DB::table('cms_media')
+            ->where('uuid', $uuid)
+            ->first(['disk', 'path', 'original_name', 'mime_type', 'size_bytes']) ?? abort(404);
+        abort_unless(Storage::disk($record->disk)->exists($record->path), 404);
+
+        $safeMime = $this->resolveSafeMimeType((string) $record->original_name, (string) ($record->mime_type ?: 'application/octet-stream'));
+        $payload = $previewService->extract(
+            Storage::disk($record->disk)->path($record->path),
+            $uuid,
+            (string) $record->original_name,
+            $safeMime,
+            (int) $record->size_bytes,
+        );
+
+        return response()
+            ->json(['data' => $payload])
+            ->header('Cache-Control', 'public, max-age=300');
+    }
+
+    private function resolveSafeMimeType(string $originalName, string $detected): string
+    {
+        $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        $byExtension = match ($ext) {
+            'pdf' => 'application/pdf',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'doc' => 'application/msword',
+            'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'ppt' => 'application/vnd.ms-powerpoint',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'xls' => 'application/vnd.ms-excel',
+            'odt' => 'application/vnd.oasis.opendocument.text',
+            'ods' => 'application/vnd.oasis.opendocument.spreadsheet',
+            'odp' => 'application/vnd.oasis.opendocument.presentation',
+            'csv' => 'text/csv',
+            'txt', 'md', 'markdown' => 'text/plain',
+            default => null,
+        };
+
+        if ($byExtension !== null) {
+            return $byExtension;
+        }
+
+        $lower = strtolower($detected);
+        if (str_contains($lower, 'html') || str_contains($lower, 'javascript') || str_contains($lower, 'svg')) {
+            return 'application/octet-stream';
+        }
+
+        return $detected !== '' ? $detected : 'application/octet-stream';
     }
 
     private function requireEditor(Request $request): void

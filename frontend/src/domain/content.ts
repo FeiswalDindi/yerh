@@ -7,6 +7,15 @@ export interface ContentBlock {
   type: 'heading' | 'paragraph' | 'list-item';
   text: string;
 }
+export interface ContentDownload {
+  label: string;
+  href: string;
+  availableLocally: boolean;
+  mimeType?: string;
+  fileName?: string;
+  sizeBytes?: number;
+  mediaUuid?: string;
+}
 export interface ContentItem {
   id: string;
   slug: string;
@@ -26,7 +35,7 @@ export interface ContentItem {
   rating?: number;
   commentCount?: number;
   blocks: ContentBlock[];
-  downloads: { label: string; href: string; availableLocally: boolean }[];
+  downloads: ContentDownload[];
   videos: string[];
   linkedinUrl?: string;
   source: { path: string; url: string; sha256: string };
@@ -79,4 +88,53 @@ export function filterContent(
         `${item.title} ${item.excerpt} ${item.category}`.toLocaleLowerCase().includes(term),
       ),
   );
+}
+
+const CMS_MEDIA_UUID_RE = /^\/api\/v1\/cms\/media\/([0-9a-f-]{36})(?:[?#].*)?$/i;
+
+export function extractMediaUuid(
+  download: Pick<ContentDownload, 'href' | 'mediaUuid'>,
+): string | null {
+  if (download.mediaUuid && /^[0-9a-f-]{36}$/i.test(download.mediaUuid)) {
+    return download.mediaUuid.toLowerCase();
+  }
+  const match = CMS_MEDIA_UUID_RE.exec((download.href ?? '').trim());
+  return match?.[1]?.toLowerCase() ?? null;
+}
+
+export function detectDocumentBadge(
+  download: Pick<ContentDownload, 'href' | 'mimeType' | 'fileName'>,
+): string {
+  const name = (download.fileName || download.href || '').split('?')[0]?.toLowerCase() ?? '';
+  const mime = (download.mimeType || '').toLowerCase();
+  if (mime === 'application/pdf' || name.endsWith('.pdf')) return 'PDF';
+  if (mime.includes('wordprocessingml') || name.endsWith('.docx')) return 'DOCX';
+  if (mime === 'application/msword' || name.endsWith('.doc')) return 'DOC';
+  if (mime.includes('presentationml') || name.endsWith('.pptx')) return 'PPTX';
+  if (mime === 'application/vnd.ms-powerpoint' || name.endsWith('.ppt')) return 'PPT';
+  if (mime.includes('spreadsheetml') || name.endsWith('.xlsx')) return 'XLSX';
+  if (mime === 'application/vnd.ms-excel' || name.endsWith('.xls')) return 'XLS';
+  if (mime.includes('opendocument.text') || name.endsWith('.odt')) return 'ODT';
+  if (mime.includes('opendocument.spreadsheet') || name.endsWith('.ods')) return 'ODS';
+  if (mime.includes('opendocument.presentation') || name.endsWith('.odp')) return 'ODP';
+  if (mime === 'text/csv' || name.endsWith('.csv')) return 'CSV';
+  if (name.endsWith('.md') || name.endsWith('.markdown')) return 'MD';
+  if (mime.startsWith('text/plain') || name.endsWith('.txt')) return 'TXT';
+  if (mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(name)) return 'IMG';
+  return 'DOC';
+}
+
+export function formatDocumentSize(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function documentDownloadHref(
+  download: Pick<ContentDownload, 'href' | 'mediaUuid'>,
+): string {
+  const uuid = extractMediaUuid(download);
+  if (uuid) return `/api/v1/cms/media/${uuid}?download=1`;
+  return download.href;
 }

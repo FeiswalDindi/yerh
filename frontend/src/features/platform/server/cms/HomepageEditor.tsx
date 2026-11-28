@@ -7,20 +7,33 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  ExternalLink,
+  FileText,
   ImagePlus,
   Plus,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useCatalog } from '../../../../app/useCatalog';
 import { laravelModeEnabled } from '../../../../config/laravel';
+import {
+  detectDocumentBadge,
+  formatDocumentSize,
+  type ContentDownload,
+} from '../../../../domain/content';
 import type { HeroSlide, HeroSlideTheme, HomepageContent } from '../../../../domain/hub';
+import type { AdvertisementItem, SidebarData } from '../../../../domain/sidebar';
 import {
   DEFAULT_HOME_SIDEBAR_ORDER,
   normalizeHomeSidebarOrder,
   type HomeSidebarWidgetKey,
   type SiteContent,
 } from '../../../../domain/site';
-import type { CmsLiveStats, CmsMediaAsset } from '../../../../services/laravel-cms-repository';
+import {
+  cmsRepository,
+  type CmsLiveStats,
+  type CmsMediaAsset,
+} from '../../../../services/laravel-cms-repository';
 import {
   editorialRepository,
   type EditorialRecord,
@@ -28,20 +41,25 @@ import {
 import { SmartImage } from '../../../../shared/SmartImage';
 import { StatusIndicator } from '../../../../shared/StatusIndicator';
 import { CardActionBar, type CardActions } from './CardActionBar';
+import type { EditorialStudioIntent } from './EditorialStudio';
+import { ACCEPTED_DOCUMENT_TYPES } from './MediaLibraryView';
 import { ImageField } from './MediaPickerModal';
 import { collectSiteLibrary } from './site-library';
 
 const quickRoutes = [
-  ['/entrepreneurship/startups', 'Startups pathway'],
-  ['/learn', 'Courses catalogue'],
+  ['/learn', 'YERH LMS / Courses'],
   ['/opportunities', 'Opportunities'],
   ['/events', 'Events'],
   ['/marketplace', 'Shop'],
+  ['/entrepreneurship/startups', 'Startups pathway'],
   ['/forums', 'Forums'],
-  ['/network', 'YERH Network'],
+  ['/groups', 'Groups'],
   ['/publications/stories', 'Success stories'],
   ['/resources', 'Resources'],
-  ['/institutions/apply', 'Partner institution onboarding'],
+  ['/careers/institutions', 'Register Institution'],
+  ['/careers/mentorships', 'Mentorships'],
+  ['/careers/partnerships', 'Partnerships'],
+  ['/careers/invest', 'Invest'],
   ['/about', 'About Us'],
   ['/contact', 'Contact Us'],
 ];
@@ -59,6 +77,11 @@ const sidebarWidgetMeta: Record<
     label: 'Important Links',
     description: 'Quick navigation buttons managed below.',
     sectionKey: 'links',
+  },
+  advertisement: {
+    label: 'Advertisement Card',
+    description: 'Promotional / sponsored callout cards managed below.',
+    sectionKey: 'advertisement',
   },
   partners: {
     label: 'Our Partners',
@@ -89,35 +112,48 @@ function moveItem<T>(list: T[], from: number, to: number): T[] {
 export function HomepageEditor({
   homepage,
   site,
+  sidebar,
   baselineHomepage,
   baselineSite,
+  baselineSidebar,
   liveStats,
   selectedSlide,
   onSelectSlide,
   onChangeHomepage,
   onChangeSite,
+  onChangeSidebar,
   media,
   onUploaded,
   cardActions,
+  onOpenEditorial,
+  onOpenPageEditor,
 }: {
   homepage: HomepageContent;
   site: SiteContent;
+  sidebar: SidebarData;
   baselineHomepage?: HomepageContent;
   baselineSite?: SiteContent;
+  baselineSidebar?: SidebarData;
   liveStats: CmsLiveStats | null;
   selectedSlide: number;
   onSelectSlide: (index: number) => void;
   onChangeHomepage: (next: HomepageContent) => void;
   onChangeSite: (next: SiteContent) => void;
+  onChangeSidebar: (next: SidebarData) => void;
   media: CmsMediaAsset[];
   onUploaded: (asset: CmsMediaAsset) => void;
   cardActions?: CardActions;
+  onOpenEditorial?: (intent: EditorialStudioIntent) => void;
+  onOpenPageEditor?: (path: string) => void;
 }) {
   const catalog = useCatalog();
   const [slidesCardOpen, setSlidesCardOpen] = useState(false);
   const [slideListOpen, setSlideListOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [adsOpen, setAdsOpen] = useState(false);
+  const [selectedAdIndex, setSelectedAdIndex] = useState(0);
   const [myStoryOpen, setMyStoryOpen] = useState(false);
+  const [publicationsOpen, setPublicationsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [linksOpen, setLinksOpen] = useState(false);
   const [slideSearch, setSlideSearch] = useState('');
@@ -125,6 +161,7 @@ export function HomepageEditor({
   const [pickerStripSource, setPickerStripSource] = useState<'all' | 'uploaded' | 'site'>('all');
 
   const [storyRecords, setStoryRecords] = useState<EditorialRecord[] | null>(null);
+  const [publicationRecords, setPublicationRecords] = useState<EditorialRecord[] | null>(null);
   const [editingStoryId, setEditingStoryId] = useState<number | null>(null);
   const [storyLinksForm, setStoryLinksForm] = useState<{
     videoUrl: string;
@@ -137,24 +174,39 @@ export function HomepageEditor({
   const [storySaveNote, setStorySaveNote] = useState('');
   const [storySaveError, setStorySaveError] = useState('');
 
+  const [editingPubId, setEditingPubId] = useState<number | null>(null);
+  const [pubQuickForm, setPubQuickForm] = useState<{
+    title: string;
+    category: string;
+    excerpt: string;
+    downloads: ContentDownload[];
+  }>({ title: '', category: 'Publications', excerpt: '', downloads: [] });
+  const [pubSaving, setPubSaving] = useState(false);
+  const [pubUploading, setPubUploading] = useState(false);
+  const [pubSaveNote, setPubSaveNote] = useState('');
+  const [pubSaveError, setPubSaveError] = useState('');
+
   useEffect(() => {
     if (!laravelModeEnabled) return;
     let active = true;
     const controller = new AbortController();
-    const fetchStories = () => {
+    const fetchEditorial = () => {
       void editorialRepository
         .entries(controller.signal)
         .then((list) => {
-          if (active) setStoryRecords(list.filter((entry) => entry.content.kind === 'story'));
+          if (active) {
+            setStoryRecords(list.filter((entry) => entry.content.kind === 'story'));
+            setPublicationRecords(list.filter((entry) => entry.content.kind === 'publication'));
+          }
         })
         .catch(() => {});
     };
-    fetchStories();
-    window.addEventListener('yerh:editorial-updated', fetchStories);
+    fetchEditorial();
+    window.addEventListener('yerh:editorial-updated', fetchEditorial);
     return () => {
       active = false;
       controller.abort();
-      window.removeEventListener('yerh:editorial-updated', fetchStories);
+      window.removeEventListener('yerh:editorial-updated', fetchEditorial);
     };
   }, []);
 
@@ -169,6 +221,24 @@ export function HomepageEditor({
         myStoryTitle: baselineHomepage.myStoryTitle ?? '',
         myStorySubtitle: baselineHomepage.myStorySubtitle ?? '',
         featuredStories: baselineHomepage.featuredStories,
+      }),
+  );
+
+  const publicationsDirty = Boolean(
+    baselineHomepage &&
+    JSON.stringify({
+      publicationsTitle: homepage.publicationsTitle ?? '',
+      publicationsSubtitle: homepage.publicationsSubtitle ?? '',
+      publicationsBadge: homepage.publicationsBadge ?? '',
+      publicationsInitialCount: homepage.publicationsInitialCount ?? 2,
+      featuredPublications: homepage.featuredPublications ?? [],
+    }) !==
+      JSON.stringify({
+        publicationsTitle: baselineHomepage.publicationsTitle ?? '',
+        publicationsSubtitle: baselineHomepage.publicationsSubtitle ?? '',
+        publicationsBadge: baselineHomepage.publicationsBadge ?? '',
+        publicationsInitialCount: baselineHomepage.publicationsInitialCount ?? 2,
+        featuredPublications: baselineHomepage.featuredPublications ?? [],
       }),
   );
 
@@ -285,6 +355,41 @@ export function HomepageEditor({
         importantLinks: baselineHomepage.importantLinks,
       }),
   );
+
+  const ads = sidebar.advertisements;
+  const activeAdsCount = ads.filter((a) => !a.archived).length;
+  const archivedAdsCount = ads.length - activeAdsCount;
+  const effectiveAdIndex = ads.length > 0 ? Math.min(selectedAdIndex, ads.length - 1) : -1;
+  const activeAd = effectiveAdIndex >= 0 ? ads[effectiveAdIndex] : undefined;
+  const adsDirty = Boolean(
+    baselineSidebar && JSON.stringify(ads) !== JSON.stringify(baselineSidebar.advertisements),
+  );
+
+  function updateAd(index: number, patch: Partial<AdvertisementItem>) {
+    onChangeSidebar({
+      ...sidebar,
+      advertisements: ads.map((ad, i) => (i === index ? { ...ad, ...patch } : ad)),
+    });
+  }
+
+  function addAd() {
+    const fresh: AdvertisementItem = {
+      id: `ad-${Date.now().toString(36)}`,
+      badge: 'Hub promotion',
+      title: 'Promote your programme or announcement',
+      text: 'Highlight an upcoming cohort, featured course, or partner campaign across the platform.',
+      action: 'Learn more',
+      href: '/learn',
+      image: '/media/be-part-of-the-team-3382b8d1.webp',
+      imageAlt: 'YERH promotional feature',
+      openInNewTab: false,
+      archived: false,
+    };
+    const next = [...ads, fresh];
+    onChangeSidebar({ ...sidebar, advertisements: next });
+    setAdsOpen(true);
+    setSelectedAdIndex(next.length - 1);
+  }
 
   function updateSlide(index: number, patch: Partial<HeroSlide>) {
     onChangeHomepage({
@@ -936,12 +1041,283 @@ export function HomepageEditor({
         />
       </section>
 
-      <section className={`cms-card${myStoryDirty ? ' is-dirty' : ''}`}>
+      <section className={`cms-card${adsDirty ? ' is-dirty' : ''}`}>
         <div className="cms-card-header">
           <div>
             <h2>
-              My Story section ({homepage.featuredStories.length} featured)
+              Advertisement card ({activeAdsCount} live · {archivedAdsCount} archived)
             </h2>
+            {!adsOpen && (
+              <p className="cms-helper-text">
+                {site.homeSections.advertisement === false
+                  ? 'Hidden on Homepage sidebar · '
+                  : 'Visible on Homepage & discovery sidebars · '}
+                {activeAd?.title || 'No advertisement configured yet'}
+              </p>
+            )}
+          </div>
+          <div className="cms-icon-row">
+            <button type="button" className="button button-small" onClick={addAd}>
+              <Plus size={14} /> Add ad card
+            </button>
+            <button
+              type="button"
+              className="cms-icon-btn"
+              aria-expanded={adsOpen}
+              onClick={() => setAdsOpen((v) => !v)}
+            >
+              {adsOpen ? (
+                <>
+                  <ChevronUp size={14} /> Collapse
+                </>
+              ) : (
+                <>
+                  <ChevronDown size={14} /> Manage
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {adsOpen && (
+          <>
+            <label className="inline-checkbox">
+              <input
+                type="checkbox"
+                checked={site.homeSections.advertisement !== false}
+                onChange={(e) =>
+                  onChangeSite({
+                    ...site,
+                    homeSections: { ...site.homeSections, advertisement: e.target.checked },
+                  })
+                }
+              />{' '}
+              Display Advertisement card on the Homepage sidebar (save/publish Homepage sections
+              above to persist visibility changes)
+            </label>
+
+            {ads.length === 0 ? (
+              <p className="cms-helper-text">
+                No advertisement cards yet. Click <strong>Add ad card</strong> above to create a
+                promotional or sponsored card for the Homepage and discovery sidebars.
+              </p>
+            ) : (
+              <>
+                {ads.length > 1 && (
+                  <div className="cms-page-selector" role="group" aria-label="Select advertisement">
+                    {ads.map((ad, idx) => (
+                      <button
+                        key={ad.id || idx}
+                        type="button"
+                        className={`cms-page-chip${ad.archived ? ' is-archived' : ''}`}
+                        aria-pressed={effectiveAdIndex === idx}
+                        onClick={() => setSelectedAdIndex(idx)}
+                      >
+                        <span>
+                          Ad {idx + 1}: {ad.title || 'Untitled'}
+                        </span>
+                        {ad.archived && <span className="cms-page-chip-tag">(Archived)</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {activeAd && effectiveAdIndex >= 0 && (
+                  <div className="cms-item-card is-selected">
+                    <div className="cms-item-toolbar">
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: '0.55rem',
+                        }}
+                      >
+                        <strong>Editing Advertisement {effectiveAdIndex + 1}</strong>
+                        <StatusIndicator
+                          status={activeAd.archived ? 'archived' : 'published'}
+                          label={activeAd.archived ? 'Archived (hidden)' : 'Live on site'}
+                          size={15}
+                        />
+                      </div>
+                      <div className="cms-icon-row">
+                        <button
+                          type="button"
+                          className="cms-icon-btn"
+                          disabled={effectiveAdIndex === 0}
+                          onClick={() => {
+                            onChangeSidebar({
+                              ...sidebar,
+                              advertisements: moveItem(ads, effectiveAdIndex, effectiveAdIndex - 1),
+                            });
+                            setSelectedAdIndex(effectiveAdIndex - 1);
+                          }}
+                        >
+                          <ArrowUp size={13} /> Move up
+                        </button>
+                        <button
+                          type="button"
+                          className="cms-icon-btn"
+                          disabled={effectiveAdIndex >= ads.length - 1}
+                          onClick={() => {
+                            onChangeSidebar({
+                              ...sidebar,
+                              advertisements: moveItem(ads, effectiveAdIndex, effectiveAdIndex + 1),
+                            });
+                            setSelectedAdIndex(effectiveAdIndex + 1);
+                          }}
+                        >
+                          <ArrowDown size={13} /> Move down
+                        </button>
+                        <button
+                          type="button"
+                          className="cms-icon-btn"
+                          onClick={() => {
+                            const copy: AdvertisementItem = {
+                              ...activeAd,
+                              id: `ad-${Date.now().toString(36)}`,
+                              title: `${activeAd.title} (Copy)`,
+                              archived: false,
+                            };
+                            const next = [...ads, copy];
+                            onChangeSidebar({ ...sidebar, advertisements: next });
+                            setSelectedAdIndex(next.length - 1);
+                          }}
+                        >
+                          <Copy size={13} /> Duplicate
+                        </button>
+                        <button
+                          type="button"
+                          className={`cms-icon-btn${activeAd.archived ? ' is-active' : ''}`}
+                          onClick={() =>
+                            updateAd(effectiveAdIndex, { archived: !activeAd.archived })
+                          }
+                        >
+                          {activeAd.archived ? (
+                            <>
+                              <ArchiveRestore size={13} /> Restore
+                            </>
+                          ) : (
+                            <>
+                              <Archive size={13} /> Archive
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          className="cms-icon-btn is-danger"
+                          onClick={() => {
+                            const next = ads.filter((_, i) => i !== effectiveAdIndex);
+                            onChangeSidebar({ ...sidebar, advertisements: next });
+                            setSelectedAdIndex(Math.max(0, effectiveAdIndex - 1));
+                          }}
+                        >
+                          <Trash2 size={13} /> Remove
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="cms-field-grid">
+                      <label className="cms-field-label">
+                        Badge / label
+                        <input
+                          value={activeAd.badge ?? ''}
+                          maxLength={60}
+                          placeholder="Hub promotion"
+                          onChange={(e) => updateAd(effectiveAdIndex, { badge: e.target.value })}
+                        />
+                      </label>
+                      <label className="cms-field-label">
+                        Card headline
+                        <input
+                          value={activeAd.title}
+                          maxLength={120}
+                          onChange={(e) => updateAd(effectiveAdIndex, { title: e.target.value })}
+                        />
+                      </label>
+                      <label className="cms-field-label">
+                        Button text
+                        <input
+                          value={activeAd.action}
+                          maxLength={60}
+                          onChange={(e) => updateAd(effectiveAdIndex, { action: e.target.value })}
+                        />
+                      </label>
+                      <label className="cms-field-label">
+                        Destination URL
+                        <input
+                          list="cms-route-presets"
+                          value={activeAd.href}
+                          maxLength={300}
+                          placeholder="/learn or https://..."
+                          onChange={(e) => updateAd(effectiveAdIndex, { href: e.target.value })}
+                        />
+                      </label>
+                      <label className="cms-field-label">
+                        Link behavior
+                        <select
+                          value={activeAd.openInNewTab ? 'new' : 'same'}
+                          onChange={(e) =>
+                            updateAd(effectiveAdIndex, { openInNewTab: e.target.value === 'new' })
+                          }
+                        >
+                          <option value="same">Same page (internal links)</option>
+                          <option value="new">Open in new tab</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <label className="cms-field-label">
+                      Card description
+                      <textarea
+                        value={activeAd.text}
+                        maxLength={320}
+                        rows={3}
+                        onChange={(e) => updateAd(effectiveAdIndex, { text: e.target.value })}
+                      />
+                    </label>
+
+                    <ImageField
+                      label="Advertisement banner image"
+                      value={activeAd.image ?? ''}
+                      onChange={(url) => updateAd(effectiveAdIndex, { image: url || null })}
+                      alt={activeAd.imageAlt}
+                      onAltChange={(imageAlt) => updateAd(effectiveAdIndex, { imageAlt })}
+                      folder="ads"
+                      media={media}
+                      onUploaded={onUploaded}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+
+        <CardActionBar
+          dirty={adsDirty}
+          section="sidebar"
+          actions={cardActions}
+          summaryHint="Updated Advertisement card"
+          showWhenServerDraft
+          onDiscard={
+            baselineSidebar
+              ? () => {
+                  onChangeSidebar({
+                    ...sidebar,
+                    advertisements: structuredClone(baselineSidebar.advertisements),
+                  });
+                  setSelectedAdIndex(0);
+                }
+              : undefined
+          }
+        />
+      </section>
+
+      <section className={`cms-card${myStoryDirty ? ' is-dirty' : ''}`}>
+        <div className="cms-card-header">
+          <div>
+            <h2>My Story section ({homepage.featuredStories.length} featured)</h2>
             {!myStoryOpen && (
               <p className="cms-helper-text">
                 Heading: <strong>{homepage.myStoryTitle?.trim() || 'My Story'}</strong> · Choose
@@ -976,9 +1352,7 @@ export function HomepageEditor({
                   value={homepage.myStoryTitle ?? ''}
                   maxLength={80}
                   placeholder="My Story"
-                  onChange={(e) =>
-                    onChangeHomepage({ ...homepage, myStoryTitle: e.target.value })
-                  }
+                  onChange={(e) => onChangeHomepage({ ...homepage, myStoryTitle: e.target.value })}
                 />
               </label>
               <label className="cms-field-label">
@@ -1014,12 +1388,8 @@ export function HomepageEditor({
             ) : (
               (() => {
                 const publishedStories = storyRecords.filter((r) => r.status === 'published');
-                const byContentId = new Map(
-                  publishedStories.map((r) => [r.content.id, r]),
-                );
-                const featuredIds = homepage.featuredStories.filter((id) =>
-                  byContentId.has(id),
-                );
+                const byContentId = new Map(publishedStories.map((r) => [r.content.id, r]));
+                const featuredIds = homepage.featuredStories.filter((id) => byContentId.has(id));
                 const availableStories = publishedStories.filter(
                   (r) => !featuredIds.includes(r.content.id),
                 );
@@ -1071,7 +1441,9 @@ export function HomepageEditor({
                           line1: storyLinksForm.line1.trim(),
                           line2: storyLinksForm.line2.trim(),
                         },
-                        blocks: c.blocks.length ? c.blocks : [{ type: 'paragraph', text: c.excerpt }],
+                        blocks: c.blocks.length
+                          ? c.blocks
+                          : [{ type: 'paragraph', text: c.excerpt }],
                         downloads: c.downloads ?? [],
                       },
                       record.id,
@@ -1350,6 +1722,593 @@ export function HomepageEditor({
                     myStoryTitle: baselineHomepage.myStoryTitle,
                     myStorySubtitle: baselineHomepage.myStorySubtitle,
                     featuredStories: structuredClone(baselineHomepage.featuredStories),
+                  })
+              : undefined
+          }
+        />
+      </section>
+
+      <section className={`cms-card${publicationsDirty ? ' is-dirty' : ''}`}>
+        <div className="cms-card-header">
+          <div>
+            <h2>
+              Publications &amp; Updates section ({(homepage.featuredPublications ?? []).length}{' '}
+              featured)
+            </h2>
+            {!publicationsOpen && (
+              <p className="cms-helper-text">
+                Heading: <strong>{homepage.publicationsTitle?.trim() || 'Updates'}</strong> · Curate
+                homepage publications, upload previewable documents, or edit the /publications page.
+              </p>
+            )}
+          </div>
+          <div className="cms-icon-row">
+            {onOpenEditorial && (
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => onOpenEditorial({ createKind: 'publication' })}
+              >
+                <Plus size={14} /> New publication
+              </button>
+            )}
+            {onOpenPageEditor && (
+              <button
+                type="button"
+                className="cms-icon-btn"
+                onClick={() => onOpenPageEditor('/publications')}
+              >
+                <FileText size={13} /> Edit /publications page
+              </button>
+            )}
+            <button
+              type="button"
+              className="cms-icon-btn"
+              aria-expanded={publicationsOpen}
+              onClick={() => setPublicationsOpen((v) => !v)}
+            >
+              {publicationsOpen ? (
+                <>
+                  <ChevronUp size={14} /> Collapse
+                </>
+              ) : (
+                <>
+                  <ChevronDown size={14} /> Configure
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {publicationsOpen && (
+          <>
+            <div className="cms-field-grid">
+              <label className="cms-field-label">
+                Section heading
+                <input
+                  value={homepage.publicationsTitle ?? ''}
+                  maxLength={80}
+                  placeholder="Updates"
+                  onChange={(e) =>
+                    onChangeHomepage({ ...homepage, publicationsTitle: e.target.value })
+                  }
+                />
+              </label>
+              <label className="cms-field-label">
+                Optional subtitle
+                <input
+                  value={homepage.publicationsSubtitle ?? ''}
+                  maxLength={200}
+                  placeholder="Research reports, advocacy briefs, and programme updates"
+                  onChange={(e) =>
+                    onChangeHomepage({ ...homepage, publicationsSubtitle: e.target.value })
+                  }
+                />
+              </label>
+              <label className="cms-field-label">
+                Default card badge
+                <input
+                  value={homepage.publicationsBadge ?? ''}
+                  maxLength={40}
+                  placeholder="Publications"
+                  onChange={(e) =>
+                    onChangeHomepage({ ...homepage, publicationsBadge: e.target.value })
+                  }
+                />
+              </label>
+              <label className="cms-field-label">
+                Initial cards shown before &ldquo;Load More&rdquo;
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={homepage.publicationsInitialCount ?? 2}
+                  onChange={(e) =>
+                    onChangeHomepage({
+                      ...homepage,
+                      publicationsInitialCount: Math.max(
+                        1,
+                        Math.min(12, Number(e.target.value) || 2),
+                      ),
+                    })
+                  }
+                />
+              </label>
+            </div>
+
+            {pubSaveError && (
+              <p role="alert" className="form-error">
+                {pubSaveError}
+              </p>
+            )}
+            {pubSaveNote && (
+              <p role="status" className="form-success">
+                {pubSaveNote}
+              </p>
+            )}
+
+            {!laravelModeEnabled ? (
+              <p className="cms-helper-text">
+                Homepage publications and uploaded documents are managed on the live database
+                server.
+              </p>
+            ) : !publicationRecords ? (
+              <p className="cms-helper-text">Loading published publications…</p>
+            ) : (
+              (() => {
+                const publishedPubs = publicationRecords.filter((r) => r.status === 'published');
+                const byContentId = new Map(publishedPubs.map((r) => [r.content.id, r]));
+                const featuredPubIds = (homepage.featuredPublications ?? []).filter((id) =>
+                  byContentId.has(id),
+                );
+                const availablePubs = publishedPubs.filter(
+                  (r) => !featuredPubIds.includes(r.content.id),
+                );
+
+                const openPubQuickEditor = (record: EditorialRecord) => {
+                  if (editingPubId === record.id) {
+                    setEditingPubId(null);
+                    return;
+                  }
+                  setPubSaveError('');
+                  setPubSaveNote('');
+                  setEditingPubId(record.id);
+                  setPubQuickForm({
+                    title: record.content.title,
+                    category: record.content.category,
+                    excerpt: record.content.excerpt,
+                    downloads: (record.content.downloads ?? []).map((dl) => ({ ...dl })),
+                  });
+                };
+
+                const uploadQuickDoc = async (file: File) => {
+                  setPubUploading(true);
+                  setPubSaveError('');
+                  try {
+                    const cleanLabel =
+                      file.name
+                        .replace(/\.[^.]+$/, '')
+                        .replace(/[-_]+/g, ' ')
+                        .trim() || 'Publication document';
+                    const asset = await cmsRepository.uploadMedia(file, cleanLabel, 'publications');
+                    onUploaded(asset);
+                    const attached: ContentDownload = {
+                      label: cleanLabel.slice(0, 140),
+                      href: asset.url,
+                      availableLocally: true,
+                      mimeType: asset.mime_type,
+                      fileName: asset.original_name,
+                      sizeBytes: asset.size_bytes,
+                      mediaUuid: asset.uuid,
+                    };
+                    setPubQuickForm((cur) => ({
+                      ...cur,
+                      downloads: [...cur.downloads, attached],
+                    }));
+                  } catch (cause) {
+                    setPubSaveError(
+                      cause instanceof Error ? cause.message : 'Document upload failed.',
+                    );
+                  } finally {
+                    setPubUploading(false);
+                  }
+                };
+
+                const savePubQuick = async (record: EditorialRecord) => {
+                  setPubSaving(true);
+                  setPubSaveError('');
+                  setPubSaveNote('');
+                  try {
+                    const c = record.content;
+                    const validDownloads = pubQuickForm.downloads.filter(
+                      (d) => d.label.trim() && d.href.trim(),
+                    );
+                    await editorialRepository.save(
+                      {
+                        kind: 'publication',
+                        title: pubQuickForm.title.trim() || c.title,
+                        category: pubQuickForm.category.trim() || c.category || 'Publications',
+                        excerpt: pubQuickForm.excerpt.trim() || c.excerpt,
+                        image: c.image,
+                        imageAlt: c.imageAlt,
+                        status: record.status,
+                        featured: featuredPubIds.includes(c.id) || record.featured,
+                        videos: c.videos ?? [],
+                        linkedinUrl: c.linkedinUrl ?? null,
+                        blocks: c.blocks,
+                        downloads: validDownloads,
+                      },
+                      record.id,
+                    );
+                    const fresh = await editorialRepository.entries();
+                    setPublicationRecords(fresh.filter((e) => e.content.kind === 'publication'));
+                    setEditingPubId(null);
+                    setPubSaveNote(
+                      `Saved "${pubQuickForm.title.trim() || c.title}" and updated its documents live.`,
+                    );
+                    window.dispatchEvent(new Event('yerh:editorial-updated'));
+                  } catch (cause) {
+                    setPubSaveError(
+                      cause instanceof Error ? cause.message : 'Could not save publication.',
+                    );
+                  } finally {
+                    setPubSaving(false);
+                  }
+                };
+
+                const renderPubQuickEditor = (record: EditorialRecord) =>
+                  editingPubId === record.id && (
+                    <div className="cms-item-card" style={{ marginTop: '0.5rem' }}>
+                      <div className="cms-field-grid">
+                        <label className="cms-field-label">
+                          Publication title
+                          <input
+                            maxLength={160}
+                            value={pubQuickForm.title}
+                            onChange={(e) =>
+                              setPubQuickForm((cur) => ({ ...cur, title: e.target.value }))
+                            }
+                          />
+                        </label>
+                        <label className="cms-field-label">
+                          Category badge
+                          <input
+                            maxLength={80}
+                            value={pubQuickForm.category}
+                            onChange={(e) =>
+                              setPubQuickForm((cur) => ({ ...cur, category: e.target.value }))
+                            }
+                          />
+                        </label>
+                      </div>
+                      <label className="cms-field-label">
+                        Summary / excerpt
+                        <textarea
+                          rows={2}
+                          maxLength={500}
+                          value={pubQuickForm.excerpt}
+                          onChange={(e) =>
+                            setPubQuickForm((cur) => ({ ...cur, excerpt: e.target.value }))
+                          }
+                        />
+                      </label>
+                      <div className="cms-item-toolbar">
+                        <strong style={{ fontSize: '0.84rem' }}>
+                          Attached previewable documents ({pubQuickForm.downloads.length})
+                        </strong>
+                        <label className="cms-icon-btn" style={{ cursor: 'pointer' }}>
+                          <Upload size={13} />
+                          {pubUploading ? 'Uploading…' : 'Upload document (PDF/DOCX/PPTX/XLSX)'}
+                          <input
+                            type="file"
+                            hidden
+                            disabled={pubUploading}
+                            accept={ACCEPTED_DOCUMENT_TYPES}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (file) void uploadQuickDoc(file);
+                            }}
+                          />
+                        </label>
+                      </div>
+                      {pubQuickForm.downloads.map((dl, dIdx) => (
+                        <div className="cms-inline-row" key={`${dl.href}-${dIdx}`}>
+                          <label className="cms-field-label">
+                            Label ({detectDocumentBadge(dl)}
+                            {dl.sizeBytes ? ` · ${formatDocumentSize(dl.sizeBytes)}` : ''})
+                            <input
+                              value={dl.label}
+                              maxLength={140}
+                              onChange={(e) =>
+                                setPubQuickForm((cur) => ({
+                                  ...cur,
+                                  downloads: cur.downloads.map((item, i) =>
+                                    i === dIdx ? { ...item, label: e.target.value } : item,
+                                  ),
+                                }))
+                              }
+                            />
+                          </label>
+                          <label className="cms-field-label">
+                            Document URL
+                            <input
+                              value={dl.href}
+                              maxLength={500}
+                              onChange={(e) =>
+                                setPubQuickForm((cur) => ({
+                                  ...cur,
+                                  downloads: cur.downloads.map((item, i) =>
+                                    i === dIdx
+                                      ? {
+                                          ...item,
+                                          href: e.target.value,
+                                          availableLocally: e.target.value.trim().startsWith('/'),
+                                        }
+                                      : item,
+                                  ),
+                                }))
+                              }
+                            />
+                          </label>
+                          <div className="cms-icon-row">
+                            <a
+                              className="cms-icon-btn"
+                              href={dl.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <ExternalLink size={12} />
+                            </a>
+                            <button
+                              type="button"
+                              className="cms-icon-btn is-danger"
+                              onClick={() =>
+                                setPubQuickForm((cur) => ({
+                                  ...cur,
+                                  downloads: cur.downloads.filter((_, i) => i !== dIdx),
+                                }))
+                              }
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="cms-icon-row">
+                        <button
+                          type="button"
+                          className="button button-small"
+                          disabled={pubSaving || pubUploading}
+                          onClick={() => void savePubQuick(record)}
+                        >
+                          {pubSaving ? 'Saving…' : 'Save publication'}
+                        </button>
+                        {onOpenEditorial && (
+                          <button
+                            type="button"
+                            className="cms-icon-btn"
+                            onClick={() => onOpenEditorial({ recordId: record.id })}
+                          >
+                            Open full editor
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="cms-icon-btn"
+                          disabled={pubSaving}
+                          onClick={() => setEditingPubId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  );
+
+                return (
+                  <div className="cms-editor-stack">
+                    <div className="cms-item-toolbar">
+                      <strong style={{ fontSize: '0.88rem' }}>
+                        Featured on homepage ({featuredPubIds.length})
+                      </strong>
+                    </div>
+                    {featuredPubIds.length === 0 ? (
+                      <p className="cms-helper-text">
+                        No publications pinned yet — the homepage currently displays the latest
+                        published reports automatically. Add publications below to control the exact
+                        order shown on both the homepage and /publications.
+                      </p>
+                    ) : (
+                      <div className="cms-accordion-list">
+                        {featuredPubIds.map((contentId, index) => {
+                          const record = byContentId.get(contentId)!;
+                          const c = record.content;
+                          const docCount = c.downloads?.length ?? 0;
+                          const firstDoc = c.downloads?.[0];
+                          return (
+                            <div className="cms-accordion-item" key={contentId}>
+                              <div className="cms-accordion-row">
+                                <div className="cms-accordion-main">
+                                  <div className="cms-accordion-text">
+                                    <strong>
+                                      #{index + 1} · {c.title}
+                                    </strong>
+                                    <small>
+                                      {c.category} ·{' '}
+                                      {firstDoc
+                                        ? `${docCount} ${docCount === 1 ? 'document' : 'documents'} (${detectDocumentBadge(firstDoc)})`
+                                        : 'No document attached yet'}
+                                    </small>
+                                  </div>
+                                </div>
+                                <div className="cms-icon-row">
+                                  <button
+                                    type="button"
+                                    className="cms-icon-btn"
+                                    onClick={() => openPubQuickEditor(record)}
+                                  >
+                                    {editingPubId === record.id
+                                      ? 'Close editor'
+                                      : 'Quick edit / upload doc'}
+                                  </button>
+                                  {onOpenEditorial && (
+                                    <button
+                                      type="button"
+                                      className="cms-icon-btn"
+                                      onClick={() => onOpenEditorial({ recordId: record.id })}
+                                    >
+                                      Full editor
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="cms-icon-btn"
+                                    aria-label={`Move ${c.title} up`}
+                                    disabled={index === 0}
+                                    onClick={() =>
+                                      onChangeHomepage({
+                                        ...homepage,
+                                        featuredPublications: moveItem(
+                                          featuredPubIds,
+                                          index,
+                                          index - 1,
+                                        ),
+                                      })
+                                    }
+                                  >
+                                    <ArrowUp size={13} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="cms-icon-btn"
+                                    aria-label={`Move ${c.title} down`}
+                                    disabled={index >= featuredPubIds.length - 1}
+                                    onClick={() =>
+                                      onChangeHomepage({
+                                        ...homepage,
+                                        featuredPublications: moveItem(
+                                          featuredPubIds,
+                                          index,
+                                          index + 1,
+                                        ),
+                                      })
+                                    }
+                                  >
+                                    <ArrowDown size={13} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="cms-icon-btn is-danger"
+                                    onClick={() =>
+                                      onChangeHomepage({
+                                        ...homepage,
+                                        featuredPublications: featuredPubIds.filter(
+                                          (id) => id !== contentId,
+                                        ),
+                                      })
+                                    }
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              </div>
+                              {renderPubQuickEditor(record)}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {availablePubs.length > 0 && (
+                      <>
+                        <div className="cms-item-toolbar">
+                          <strong style={{ fontSize: '0.88rem' }}>
+                            Other published publications ({availablePubs.length})
+                          </strong>
+                        </div>
+                        <div className="cms-accordion-list">
+                          {availablePubs.map((record) => {
+                            const c = record.content;
+                            const docCount = c.downloads?.length ?? 0;
+                            const firstDoc = c.downloads?.[0];
+                            return (
+                              <div className="cms-accordion-item" key={record.id}>
+                                <div className="cms-accordion-row">
+                                  <div className="cms-accordion-main">
+                                    <div className="cms-accordion-text">
+                                      <strong>{c.title}</strong>
+                                      <small>
+                                        {c.category} ·{' '}
+                                        {firstDoc
+                                          ? `${docCount} ${docCount === 1 ? 'document' : 'documents'} (${detectDocumentBadge(firstDoc)})`
+                                          : 'No document attached yet'}
+                                      </small>
+                                    </div>
+                                  </div>
+                                  <div className="cms-icon-row">
+                                    <button
+                                      type="button"
+                                      className="cms-icon-btn"
+                                      onClick={() => openPubQuickEditor(record)}
+                                    >
+                                      {editingPubId === record.id
+                                        ? 'Close editor'
+                                        : 'Quick edit / upload doc'}
+                                    </button>
+                                    {onOpenEditorial && (
+                                      <button
+                                        type="button"
+                                        className="cms-icon-btn"
+                                        onClick={() => onOpenEditorial({ recordId: record.id })}
+                                      >
+                                        Full editor
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="button button-small"
+                                      onClick={() =>
+                                        onChangeHomepage({
+                                          ...homepage,
+                                          featuredPublications: [...featuredPubIds, c.id],
+                                        })
+                                      }
+                                    >
+                                      <Plus size={13} /> Feature on homepage
+                                    </button>
+                                  </div>
+                                </div>
+                                {renderPubQuickEditor(record)}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })()
+            )}
+          </>
+        )}
+
+        <CardActionBar
+          dirty={publicationsDirty}
+          section="homepage"
+          actions={cardActions}
+          summaryHint="Updated homepage Publications section"
+          onDiscard={
+            baselineHomepage
+              ? () =>
+                  onChangeHomepage({
+                    ...homepage,
+                    publicationsTitle: baselineHomepage.publicationsTitle,
+                    publicationsSubtitle: baselineHomepage.publicationsSubtitle,
+                    publicationsBadge: baselineHomepage.publicationsBadge,
+                    publicationsInitialCount: baselineHomepage.publicationsInitialCount,
+                    featuredPublications: structuredClone(
+                      baselineHomepage.featuredPublications ?? [],
+                    ),
                   })
               : undefined
           }
