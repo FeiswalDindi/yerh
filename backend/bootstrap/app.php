@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->trustProxies(at: '*');
         $middleware->appendToGroup('web', \App\Http\Middleware\RecordWorkspaceActivity::class);
         $middleware->convertEmptyStringsToNull(except: [
             fn (Request $request): bool => $request->is('api/v1/workspace/cms/*')

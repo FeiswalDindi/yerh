@@ -1,0 +1,307 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template core/loginform
+
+    Moodle template for the login page.
+
+    Context variables required for this template:
+    * autofocusform: Auto focus on form ?,
+    * canloginasguest - Is guest login allowed?,
+    * canloginbyemail - Is login by email allowed?,
+    * cansignup - Signup allowed?,
+    * showloginform - Hide the standard login form if it not necessary (only OAuth2 for example)
+    * error - Any errors in the form?,
+    * errortitle - Optional bold heading shown above the error message (credential failures only),
+    * hasauthinstructions - Flag, set to true when auth_instructions is configured,
+    * info - Info notification to display,
+    * forgotpasswordurl - Forgot password url,
+    * hasidentityproviders - Flag, set to true to hide identity providers,
+    * identityproviders - List of identity providers,
+    * instructions - Instructions,
+    * loginurl - Login url,
+    * signupurl - Signup url,
+    * logourl - Flag, logo url,
+    * sitename - Name of site.,
+    * logintoken - Random token to protect login request.,
+    * maintenance - Maintenance message,
+    * hasoauth2client - Flag, set when this login form is part of an OAuth2 authorization flow,
+    * client - The requesting OAuth2 client, if hasoauth2client is true
+      * name - The client's name,
+      * description - The client's description, as formatted HTML.
+
+    Example context (json):
+    {
+        "autofocusform": false,
+        "canloginasguest": "1",
+        "canloginbyemail": false,
+        "cansignup": true,
+        "showloginform": true,
+        "error": "",
+        "errortitle": "",
+        "hasauthinstructions": false,
+        "info": "",
+        "forgotpasswordurl": "http://localhost/stable_master/login/forgot_password.php",
+        "hasidentityproviders": false,
+        "identityproviders": [],
+        "instructions": "For full access to this site, you first need to create an account.",
+        "loginurl": "http://localhost/stable_master/login/index.php",
+        "signupurl": "http://localhost/stable_master/login/signup.php",
+        "logourl": false,
+        "sitename": "Beer & Chips",
+        "logintoken": "randomstring",
+        "maintenance": "For full access to this site, you need to login in as an admin.",
+        "languagemenu": "Choose language",
+        "togglepassword": true,
+        "smallscreensonly": true,
+        "hasoauth2client": false
+    }
+}}
+
+<div class="loginform yerh-moodle-form-inner">
+    <div id="loginlogo" class="yerh-moodle-brand-wrap">
+        <img
+            id="logoimage"
+            src="/local/yerhsso/pix/yerh-logo-224.webp"
+            class="yerh-moodle-circular-logo"
+            width="64"
+            height="64"
+            alt="{{sitename}}"
+        />
+    </div>
+    <h1 class="h2 yerh-moodle-title">Sign in to YERH Learning</h1>
+    <p class="text-muted yerh-moodle-subtitle">Use your YERH account email and password.</p>
+    <div class="yerh-moodle-sso-wrap">
+        <a class="btn yerh-moodle-google-btn w-100" href="https://feiso.me/api/v1/auth/google/redirect?mode=login&amp;redirect=%2Fmoodle%2Flaunch">
+            <span class="yerh-moodle-google-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                    <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#fbbc05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#ea4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+            </span>
+            <span>Continue with Google</span>
+        </a>
+        <a class="btn yerh-moodle-sso-btn w-100" href="https://feiso.me/moodle/launch">
+            Continue from YERH Hub
+        </a>
+        <div class="login-separator yerh-moodle-sep">or sign in directly</div>
+    </div>
+    {{#hasoauth2client}}
+        <h2 class="login-heading">{{#str}}oauth2:confirmscopes:clientaccesstitle, moodle, {
+            "clientname": {{#quote}}{{client.name}}{{/quote}},
+            "clientdescription": {{#quote}}{{client.description}}{{/quote}},
+            "sitename": {{#quote}}{{sitename}}{{/quote}}
+        }{{/str}}</h2>
+        {{> core/oauth2/client_description}}
+    {{/hasoauth2client}}
+    {{#maintenance}}
+        <div class="alert alert-danger login-maintenance">
+            {{{maintenance}}}
+        </div>
+    {{/maintenance}}
+    {{#error}}
+        <div class="alert alert-danger" id="loginerrormessage" role="alert">
+            {{#errortitle}}<strong class="d-block mb-1">{{errortitle}}</strong>{{/errortitle}}
+            {{error}}
+        </div>
+    {{/error}}
+    {{#info}}
+        <div class="alert alert-info" id="logininfomessage" role="status">{{info}}</div>
+    {{/info}}
+    {{#showloginform}}
+        <form class="login-form" action="{{loginurl}}" method="post" id="login">
+            <input id="anchor" type="hidden" name="anchor" value="">
+            <script>document.getElementById('anchor').value = location.hash;</script>
+            <input type="hidden" name="logintoken" value="{{logintoken}}">
+            <div class="login-form-username mb-2">
+                <label for="username" class="form-label">
+                    {{^canloginbyemail}}
+                        {{#str}} username {{/str}}
+                    {{/canloginbyemail}}
+                    {{#canloginbyemail}}
+                        {{#str}} usernameemail {{/str}}
+                    {{/canloginbyemail}}
+                </label>
+                <div class="login-input-wrapper">
+                    <span class="login-input-icon">
+                        {{#canloginbyemail}}{{#pix}}i/email, core{{/pix}}{{/canloginbyemail}}
+                        {{^canloginbyemail}}{{#pix}}i/user, core{{/pix}}{{/canloginbyemail}}
+                    </span>
+                    <input
+                        type="text"
+                        name="username"
+                        id="username"
+                        class="form-control"
+                        value="{{username}}"
+                        placeholder="{{^canloginbyemail}}{{#str}}enterusername{{/str}}{{/canloginbyemail}}{{#canloginbyemail}}{{#str}}loginenterusernameoremail{{/str}}{{/canloginbyemail}}"
+                        autocomplete="username"
+                    >
+                </div>
+            </div>
+            <div class="login-form-password mb-2">
+                <label for="password" class="form-label">{{#str}} password {{/str}}</label>
+                <div class="login-input-wrapper">
+                    <span class="login-input-icon">
+                        {{#pix}}i/lock, core{{/pix}}
+                    </span>
+                    <input
+                        type="password"
+                        name="password"
+                        id="password"
+                        value=""
+                        class="form-control"
+                        placeholder="{{#str}}loginenterpassword{{/str}}"
+                        autocomplete="current-password"
+                    >
+                </div>
+            </div>
+            <div class="text-end mb-2">
+                <a href="{{forgotpasswordurl}}">{{#str}}loginforgotpassword{{/str}}</a>
+            </div>
+            {{#recaptcha}}
+                <div class="login-form-recaptcha mb-2">
+                    {{{recaptcha}}}
+                </div>
+            {{/recaptcha}}
+            <div class="login-form-submit mb-2">
+                <button class="btn btn-primary w-100" type="submit" id="loginbtn">{{#str}}login{{/str}}</button>
+            </div>
+        </form>
+    {{/showloginform}}
+    {{#hasauthinstructions}}
+        <div class="d-lg-none small mb-3">
+            {{{instructions}}}
+        </div>
+    {{/hasauthinstructions}}
+    {{^hasauthinstructions}}
+        {{#cansignup}}
+            <div class="text-center small mb-3">
+                {{#instructions}}
+                    <span class="text-muted me-1">{{{instructions}}}</span>
+                {{/instructions}}
+                <a href="{{signupurl}}">{{#str}}loginstartsignup{{/str}}</a>
+            </div>
+        {{/cansignup}}
+        {{^cansignup}}
+            {{#instructions}}
+                <p class="small mb-3">{{{instructions}}}</p>
+            {{/instructions}}
+        {{/cansignup}}
+    {{/hasauthinstructions}}
+    {{#hasauthinstructions}}
+        {{#cansignup}}
+            <div class="text-center small mb-3">
+                <a href="{{signupurl}}">{{#str}}loginstartsignup{{/str}}</a>
+            </div>
+        {{/cansignup}}
+    {{/hasauthinstructions}}
+    {{#hasidentityproviders}}
+        <div class="login-separator my-5">{{#str}}loginseparatoror{{/str}}</div>
+    {{/hasidentityproviders}}
+    {{^hasidentityproviders}}
+        {{#canloginasguest}}
+            <div class="login-separator my-5">{{#str}}loginseparatoror{{/str}}</div>
+        {{/canloginasguest}}
+    {{/hasidentityproviders}}
+    {{#hasidentityproviders}}
+        <div class="login-identityproviders">
+            {{#identityproviders}}
+                <a class="btn login-identityprovider-btn btn-outline-secondary mb-3" href="{{url}}">
+                    {{#iconurl}}
+                        <img src="{{iconurl}}" alt="" width="24" height="24"/>
+                    {{/iconurl}}
+                    {{#str}}loginwith, core, {{name}}{{/str}}
+                </a>
+            {{/identityproviders}}
+        </div>
+    {{/hasidentityproviders}}
+    {{#canloginasguest}}
+        <form action="{{loginurl}}" method="post" id="guestlogin" class="mb-4">
+            <input type="hidden" name="logintoken" value="{{logintoken}}">
+            <input type="hidden" name="username" value="guest" />
+            <input type="hidden" name="password" value="guest" />
+            <button class="btn btn-outline-secondary login-identityprovider-btn" type="submit" id="loginguestbtn"><i class="fa fa-user me-2" aria-hidden="true"></i>{{#str}}loginasguest{{/str}}</button>
+        </form>
+    {{/canloginasguest}}
+    {{#languagemenu}}
+        <div class="login-languagemenu d-flex justify-content-center my-5">
+            {{>core/action_menu}}
+        </div>
+    {{/languagemenu}}
+    <div class="login-cookiesnotice text-center">
+        <button type="button" class="btn btn-link p-0" {{!
+        }} data-modal="alert"{{!
+        }} data-modal-title-str='["cookiesenabled", "core"]' {{!
+        }} data-modal-content-str='["cookiesenabled_help_html", "core"]'{{!
+        }}>{{#str}}cookiesnotice{{/str}}</button>
+    </div>
+</div>
+
+{{#js}}
+    {{^error}}
+        {{#autofocusform}}
+            require(['core_form/events'], function(FormEvent) {
+                function autoFocus() {
+                    const userNameField = document.getElementById('username');
+                    const passwordField = document.getElementById('password');
+                    if (userNameField && userNameField.value.length == 0) {
+                        userNameField.focus();
+                    } else if (passwordField) {
+                        passwordField.focus();
+                    }
+                }
+                autoFocus();
+                window.addEventListener(FormEvent.eventTypes.fieldStructureChanged, autoFocus);
+            });
+        {{/autofocusform}}
+    {{/error}}
+    require(['core/pending'], function(Pending) {
+        const errorMessageDiv = document.getElementById('loginerrormessage');
+        const infoMessageDiv = document.getElementById('logininfomessage');
+        const errorMessage = errorMessageDiv?.textContent.trim();
+        const infoMessage = infoMessageDiv?.textContent.trim();
+        if (errorMessage || infoMessage) {
+            const pendingJS = new Pending('login-move-focus');
+            const usernameField = document.getElementById('username');
+            setTimeout(function() {
+                if (errorMessage && usernameField) {
+                    usernameField.focus();
+                }
+                if (errorMessage) {
+                    errorMessageDiv.innerHTML += "&nbsp;";
+                }
+                if (infoMessage) {
+                    infoMessageDiv.innerHTML += "&nbsp;";
+                }
+                pendingJS.resolve();
+            }, 500);
+        }
+    });
+    {{#togglepassword}}
+        require(['core/togglesensitive'], function(ToggleSensitive) {
+            ToggleSensitive.init("password", {{smallscreensonly}});
+        });
+    {{/togglepassword}}
+    require(['core_form/submit'], function(Submit) {
+        Submit.init("loginbtn");
+        {{#canloginasguest}}
+            Submit.init("loginguestbtn");
+        {{/canloginasguest}}
+    });
+{{/js}}
