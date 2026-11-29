@@ -27,6 +27,7 @@ import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { usePageTitle } from '../../../shared/usePageTitle';
 import { youtubeEmbedUrl } from '../../../domain/media';
 import { AccountLink } from '../../accounts/AccountLink';
+import { MoodleAppConnect } from './MoodleAppConnect';
 import {
   fieldValue,
   RecordsFeedback,
@@ -186,6 +187,8 @@ function CourseCatalogue() {
           </div>
         )}
       </section>
+
+      <MoodleAppConnect variant="banner" />
 
       {records && (
         <div className="learning-filter-bar" role="region" aria-label="Filter courses">
@@ -486,14 +489,17 @@ function CoursePage({ slug }: { slug: string }) {
                       </p>
                     )}
                     {records.course.moodle_course_id && records.enrolment?.moodle_launch_url && (
-                      <a
-                        className="button"
-                        href={learningRepository.toMoodleHandoffUrl(
-                          records.enrolment.moodle_launch_url,
-                        )}
-                      >
-                        Open course in Moodle
-                      </a>
+                      <>
+                        <a
+                          className="button"
+                          href={learningRepository.toMoodleHandoffUrl(
+                            records.enrolment.moodle_launch_url,
+                          )}
+                        >
+                          Open course in Moodle
+                        </a>
+                        <MoodleAppConnect variant="compact" />
+                      </>
                     )}
                   </>
                 )}

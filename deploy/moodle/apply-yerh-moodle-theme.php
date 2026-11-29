@@ -24,16 +24,20 @@ $existingHead = (string) get_config('core', 'additionalhtmlhead');
 $existingHead = preg_replace('/<!-- yerh-moodle-brand-meta -->.*?<!-- \/yerh-moodle-brand-meta -->/s', '', $existingHead);
 $existingHead = preg_replace('/<!-- yerh-moodle-login-theme -->.*?<!-- \/yerh-moodle-login-theme -->/s', '', $existingHead);
 $existingHead = preg_replace('/<!-- yerh-moodle-nav-loader -->.*?<!-- \/yerh-moodle-nav-loader -->/s', '', $existingHead);
+$existingHead = preg_replace('/<!-- yerh-moodle-dark-mode -->.*?<!-- \/yerh-moodle-dark-mode -->/s', '', $existingHead);
 $existingHead = rtrim($existingHead);
 
 $baseUrl = htmlspecialchars(rtrim((string) $CFG->wwwroot, '/'), ENT_QUOTES, 'UTF-8');
+$faviconSvg = $baseUrl . '/local/yerhsso/pix/favicon.svg';
+$faviconRoundPng = $baseUrl . '/local/yerhsso/pix/yerh-favicon-round.png';
 $logoPng = $baseUrl . '/local/yerhsso/pix/yerh-logo.png';
 $brandMetaHead = <<<HTML
 
 <!-- yerh-moodle-brand-meta -->
-<link rel="icon" href="{$logoPng}" type="image/png" />
-<link rel="shortcut icon" href="{$logoPng}" type="image/png" />
-<link rel="apple-touch-icon" href="{$logoPng}" />
+<link rel="icon" href="{$faviconSvg}" type="image/svg+xml" />
+<link rel="icon" href="{$faviconRoundPng}" type="image/png" />
+<link rel="shortcut icon" href="{$faviconRoundPng}" type="image/png" />
+<link rel="apple-touch-icon" href="{$faviconRoundPng}" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="YERH Learning" />
 <meta property="og:title" content="YERH Learning — Courses & Incubation Pathways" />
@@ -423,6 +427,412 @@ $loaderHead = <<<'HTML'
 <!-- /yerh-moodle-nav-loader -->
 HTML;
 
+$darkModeHead = <<<'HTML'
+
+<!-- yerh-moodle-dark-mode -->
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('yerh.moodle.theme') === 'dark') {
+      document.documentElement.setAttribute('data-yerh-theme', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+.yerh-moodle-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 0 !important;
+  border: 1px solid #cbd5e6;
+  background: #f4f6fb;
+  color: #192c57;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.yerh-moodle-theme-btn:hover {
+  background: #e8eef8;
+  border-color: #192c57;
+}
+.yerh-moodle-theme-btn:focus-visible {
+  outline: 2px solid #cbae2d;
+  outline-offset: 2px;
+}
+.yerh-moodle-theme-btn--floating {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 1050;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+@media (max-width: 575.98px) {
+  .yerh-moodle-theme-nav .yerh-moodle-theme-label {
+    display: none;
+  }
+  .yerh-moodle-theme-nav .yerh-moodle-theme-btn {
+    padding: 0 8px;
+  }
+}
+
+html[data-yerh-theme="dark"] {
+  color-scheme: dark;
+  --ydm-bg: #111827;
+  --ydm-nav: #172132;
+  --ydm-surface: #1a2536;
+  --ydm-card: #1d293c;
+  --ydm-subtle: #202d41;
+  --ydm-hover: #25344b;
+  --ydm-border: #33435b;
+  --ydm-ink: #e7edf8;
+  --ydm-body: #dce5f4;
+  --ydm-muted: #9fb1cb;
+  --ydm-link: #8cc2ff;
+  --ydm-gold: #f0d774;
+}
+html[data-yerh-theme="dark"] .yerh-moodle-theme-btn {
+  background: #24334b;
+  border-color: #475a78;
+  color: var(--ydm-ink);
+}
+html[data-yerh-theme="dark"] .yerh-moodle-theme-btn:hover {
+  background: #2e415e;
+  border-color: var(--ydm-gold);
+}
+html[data-yerh-theme="dark"] .yerh-moodle-theme-btn svg {
+  color: var(--ydm-gold);
+}
+html[data-yerh-theme="dark"] body,
+html[data-yerh-theme="dark"] #page-wrapper,
+html[data-yerh-theme="dark"] #page,
+html[data-yerh-theme="dark"] #region-main-box {
+  background-color: var(--ydm-bg) !important;
+  color: var(--ydm-body) !important;
+}
+html[data-yerh-theme="dark"] #topofscroll,
+html[data-yerh-theme="dark"] #topofscroll.main-inner,
+html[data-yerh-theme="dark"] #region-main {
+  background-color: var(--ydm-surface) !important;
+  color: var(--ydm-body) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .navbar.fixed-top,
+html[data-yerh-theme="dark"] .navbar.bg-white,
+html[data-yerh-theme="dark"] .bg-white,
+html[data-yerh-theme="dark"] .bg-light {
+  background-color: var(--ydm-nav) !important;
+  color: var(--ydm-ink) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .navbar-light .navbar-nav .nav-link,
+html[data-yerh-theme="dark"] .navbar-light .navbar-brand,
+html[data-yerh-theme="dark"] .navbar .btn,
+html[data-yerh-theme="dark"] .navbar .dropdown-toggle,
+html[data-yerh-theme="dark"] .navbar .usermenu .usertext,
+html[data-yerh-theme="dark"] .navbar .popover-region-toggle {
+  color: var(--ydm-ink) !important;
+}
+html[data-yerh-theme="dark"] .navbar-light .navbar-nav .nav-link:hover,
+html[data-yerh-theme="dark"] .navbar-light .navbar-nav .nav-link.active {
+  color: var(--ydm-gold) !important;
+}
+html[data-yerh-theme="dark"] .secondary-navigation,
+html[data-yerh-theme="dark"] .secondary-navigation .moremenu,
+html[data-yerh-theme="dark"] .moremenu,
+html[data-yerh-theme="dark"] .nav-tabs {
+  background-color: var(--ydm-surface) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .secondary-navigation .nav-link,
+html[data-yerh-theme="dark"] .nav-tabs .nav-link,
+html[data-yerh-theme="dark"] .nav-pills .nav-link {
+  color: var(--ydm-muted) !important;
+}
+html[data-yerh-theme="dark"] .secondary-navigation .nav-link.active,
+html[data-yerh-theme="dark"] .nav-tabs .nav-link.active,
+html[data-yerh-theme="dark"] .nav-tabs .nav-link:hover {
+  background-color: var(--ydm-card) !important;
+  color: var(--ydm-ink) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .drawer,
+html[data-yerh-theme="dark"] .drawerheader,
+html[data-yerh-theme="dark"] .drawercontent,
+html[data-yerh-theme="dark"] #theme_boost-drawers-courseindex,
+html[data-yerh-theme="dark"] #theme_boost-drawers-blocks {
+  background-color: var(--ydm-nav) !important;
+  color: var(--ydm-body) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .drawer-toggles .drawer-toggler .btn {
+  background-color: var(--ydm-card) !important;
+  color: var(--ydm-ink) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .courseindex .courseindex-item,
+html[data-yerh-theme="dark"] .courseindex .courseindex-item a {
+  color: var(--ydm-body) !important;
+}
+html[data-yerh-theme="dark"] .courseindex .courseindex-item:hover {
+  background-color: var(--ydm-hover) !important;
+}
+html[data-yerh-theme="dark"] .courseindex .courseindex-item.pageitem {
+  background-color: #263c5e !important;
+  color: #ffffff !important;
+}
+html[data-yerh-theme="dark"] .card,
+html[data-yerh-theme="dark"] .card-header,
+html[data-yerh-theme="dark"] .card-footer,
+html[data-yerh-theme="dark"] .block,
+html[data-yerh-theme="dark"] .course-section,
+html[data-yerh-theme="dark"] .course-section-header,
+html[data-yerh-theme="dark"] .activity-item,
+html[data-yerh-theme="dark"] .activity-altcontent,
+html[data-yerh-theme="dark"] .dashboard-card,
+html[data-yerh-theme="dark"] .list-group-item,
+html[data-yerh-theme="dark"] .well,
+html[data-yerh-theme="dark"] .box,
+html[data-yerh-theme="dark"] .generalbox {
+  background-color: var(--ydm-card) !important;
+  color: var(--ydm-body) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .activity-item:hover {
+  background-color: var(--ydm-hover) !important;
+}
+html[data-yerh-theme="dark"] .border,
+html[data-yerh-theme="dark"] .border-top,
+html[data-yerh-theme="dark"] .border-bottom,
+html[data-yerh-theme="dark"] .border-start,
+html[data-yerh-theme="dark"] .border-end {
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] h1,
+html[data-yerh-theme="dark"] h2,
+html[data-yerh-theme="dark"] h3,
+html[data-yerh-theme="dark"] h4,
+html[data-yerh-theme="dark"] h5,
+html[data-yerh-theme="dark"] h6,
+html[data-yerh-theme="dark"] .text-dark,
+html[data-yerh-theme="dark"] .text-body {
+  color: var(--ydm-ink) !important;
+}
+html[data-yerh-theme="dark"] .text-muted,
+html[data-yerh-theme="dark"] .small.text-muted,
+html[data-yerh-theme="dark"] .breadcrumb-item {
+  color: var(--ydm-muted) !important;
+}
+html[data-yerh-theme="dark"] a {
+  color: var(--ydm-link);
+}
+html[data-yerh-theme="dark"] a:hover {
+  color: #b7d9ff;
+}
+html[data-yerh-theme="dark"] hr {
+  border-color: var(--ydm-border);
+  opacity: 0.85;
+}
+html[data-yerh-theme="dark"] pre,
+html[data-yerh-theme="dark"] code {
+  background-color: #0e1624;
+  color: #dbeafe;
+  border-color: var(--ydm-border);
+}
+html[data-yerh-theme="dark"] .table,
+html[data-yerh-theme="dark"] .generaltable,
+html[data-yerh-theme="dark"] table.flexible {
+  color: var(--ydm-body) !important;
+  background-color: var(--ydm-card) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .table th,
+html[data-yerh-theme="dark"] .table td,
+html[data-yerh-theme="dark"] .generaltable th,
+html[data-yerh-theme="dark"] .generaltable td {
+  color: var(--ydm-body) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .table thead th,
+html[data-yerh-theme="dark"] .generaltable thead th {
+  background-color: var(--ydm-subtle) !important;
+  color: var(--ydm-ink) !important;
+}
+html[data-yerh-theme="dark"] .table-striped > tbody > tr:nth-of-type(odd) > * {
+  background-color: var(--ydm-subtle) !important;
+  color: var(--ydm-body) !important;
+}
+html[data-yerh-theme="dark"] .table-hover > tbody > tr:hover > * {
+  background-color: var(--ydm-hover) !important;
+}
+html[data-yerh-theme="dark"] .form-control,
+html[data-yerh-theme="dark"] .form-select,
+html[data-yerh-theme="dark"] .custom-select,
+html[data-yerh-theme="dark"] textarea,
+html[data-yerh-theme="dark"] select,
+html[data-yerh-theme="dark"] .input-group-text {
+  background-color: var(--ydm-subtle) !important;
+  color: var(--ydm-ink) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .form-control::placeholder {
+  color: var(--ydm-muted) !important;
+}
+html[data-yerh-theme="dark"] .btn-secondary,
+html[data-yerh-theme="dark"] .btn-light,
+html[data-yerh-theme="dark"] .btn-outline-secondary,
+html[data-yerh-theme="dark"] .btn-icon {
+  background-color: var(--ydm-subtle) !important;
+  color: var(--ydm-ink) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .btn-secondary:hover,
+html[data-yerh-theme="dark"] .btn-light:hover,
+html[data-yerh-theme="dark"] .btn-outline-secondary:hover,
+html[data-yerh-theme="dark"] .btn-icon:hover {
+  background-color: var(--ydm-hover) !important;
+}
+html[data-yerh-theme="dark"] .page-link {
+  background-color: var(--ydm-card) !important;
+  color: var(--ydm-link) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .page-item.disabled .page-link {
+  background-color: var(--ydm-subtle) !important;
+  color: var(--ydm-muted) !important;
+}
+html[data-yerh-theme="dark"] .dropdown-menu,
+html[data-yerh-theme="dark"] .popover,
+html[data-yerh-theme="dark"] .popover-header,
+html[data-yerh-theme="dark"] .popover-body,
+html[data-yerh-theme="dark"] .popover-region-container,
+html[data-yerh-theme="dark"] .popover-region-header-container,
+html[data-yerh-theme="dark"] .popover-region-footer-container,
+html[data-yerh-theme="dark"] .content-item-container,
+html[data-yerh-theme="dark"] .modal-content,
+html[data-yerh-theme="dark"] .modal-header,
+html[data-yerh-theme="dark"] .modal-footer,
+html[data-yerh-theme="dark"] .moodle-dialogue-base .moodle-dialogue-wrap,
+html[data-yerh-theme="dark"] .moodle-dialogue-base .moodle-dialogue-hd {
+  background-color: var(--ydm-card) !important;
+  color: var(--ydm-body) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .dropdown-item {
+  color: var(--ydm-body) !important;
+}
+html[data-yerh-theme="dark"] .dropdown-item:hover,
+html[data-yerh-theme="dark"] .dropdown-item:focus,
+html[data-yerh-theme="dark"] .content-item-container:hover {
+  background-color: var(--ydm-hover) !important;
+  color: var(--ydm-ink) !important;
+}
+html[data-yerh-theme="dark"] .dropdown-divider {
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .que .formulation,
+html[data-yerh-theme="dark"] .que .info,
+html[data-yerh-theme="dark"] .que .outcome,
+html[data-yerh-theme="dark"] .forumpost,
+html[data-yerh-theme="dark"] .maincalendar .calendarmonth td {
+  background-color: var(--ydm-subtle) !important;
+  color: var(--ydm-body) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .alert-info,
+html[data-yerh-theme="dark"] .alert-secondary {
+  background-color: #1f2e46 !important;
+  color: var(--ydm-ink) !important;
+  border-color: #365078 !important;
+}
+html[data-yerh-theme="dark"] .alert-warning {
+  background-color: #3a3019 !important;
+  color: #fde68a !important;
+  border-color: #705b28 !important;
+}
+html[data-yerh-theme="dark"] .alert-success {
+  background-color: #163628 !important;
+  color: #a7f3d0 !important;
+  border-color: #276348 !important;
+}
+html[data-yerh-theme="dark"] .alert-danger {
+  background-color: #3b1c24 !important;
+  color: #fecaca !important;
+  border-color: #783444 !important;
+}
+html[data-yerh-theme="dark"] .badge.bg-light,
+html[data-yerh-theme="dark"] .badge.bg-secondary {
+  background-color: var(--ydm-hover) !important;
+  color: var(--ydm-ink) !important;
+}
+html[data-yerh-theme="dark"] #page-footer,
+html[data-yerh-theme="dark"] .footer-popover {
+  background-color: var(--ydm-nav) !important;
+  color: var(--ydm-muted) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] .icon.fa {
+  color: inherit;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login,
+html[data-yerh-theme="dark"] body.pagelayout-login #page-wrapper,
+html[data-yerh-theme="dark"] body.pagelayout-login #page {
+  background: #111827 !important;
+  color: var(--ydm-ink) !important;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login .yerh-moodle-login-card,
+html[data-yerh-theme="dark"] body.pagelayout-login .yerh-moodle-login-form-col {
+  background: var(--ydm-surface) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login .yerh-moodle-title {
+  color: var(--ydm-ink) !important;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login .yerh-moodle-subtitle {
+  color: var(--ydm-muted) !important;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login .yerh-moodle-google-btn {
+  background: #24334b !important;
+  border-color: #4a6289 !important;
+  color: #f4f7fd !important;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login .yerh-moodle-google-btn:hover {
+  background: #304566 !important;
+  border-color: #cbae2d !important;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login .form-label {
+  color: var(--ydm-body) !important;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login .form-control {
+  background: var(--ydm-subtle) !important;
+  color: var(--ydm-ink) !important;
+  border-color: #3a4c68 !important;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login #loginbtn {
+  background: #2b5bb8 !important;
+  border-color: #2b5bb8 !important;
+  color: #ffffff !important;
+}
+html[data-yerh-theme="dark"] body.pagelayout-login .yerh-moodle-circular-logo {
+  border-color: #3a4c68 !important;
+}
+html[data-yerh-theme="dark"] #yerh-moodle-nav-loader.yerh-moodle-nav-loader {
+  background: rgba(17, 24, 39, 0.86);
+  color: var(--ydm-ink);
+}
+html[data-yerh-theme="dark"] .yerh-moodle-nav-loader__wait {
+  color: var(--ydm-ink);
+}
+</style>
+<!-- /yerh-moodle-dark-mode -->
+HTML;
+
 $loaderFooter = <<<'HTML'
 <!-- yerh-moodle-nav-loader-dom -->
 <div id="yerh-moodle-nav-loader" class="yerh-moodle-nav-loader" role="status" aria-live="polite" aria-hidden="true">
@@ -520,20 +930,96 @@ $loaderFooter = <<<'HTML'
 })();
 </script>
 <!-- /yerh-moodle-nav-loader-dom -->
+<!-- yerh-moodle-dark-mode-dom -->
+<script>
+(function () {
+  var STORAGE_KEY = 'yerh.moodle.theme';
+  var sunSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+  var moonSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+
+  function isDark() {
+    return document.documentElement.getAttribute('data-yerh-theme') === 'dark';
+  }
+
+  function applyTheme(dark, persist) {
+    if (dark) {
+      document.documentElement.setAttribute('data-yerh-theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-yerh-theme');
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(STORAGE_KEY, dark ? 'dark' : 'light');
+      } catch (e) {}
+    }
+    var btn = document.getElementById('yerh-moodle-theme-toggle');
+    if (btn) {
+      btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+      btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+      btn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+      var icon = btn.querySelector('.yerh-moodle-theme-icon');
+      var label = btn.querySelector('.yerh-moodle-theme-label');
+      if (icon) icon.innerHTML = dark ? sunSvg : moonSvg;
+      if (label) label.textContent = dark ? 'Light' : 'Dark';
+    }
+  }
+
+  function mountToggle() {
+    if (document.getElementById('yerh-moodle-theme-toggle')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'yerh-moodle-theme-toggle';
+    btn.className = 'yerh-moodle-theme-btn';
+    btn.innerHTML = '<span class="yerh-moodle-theme-icon" aria-hidden="true"></span><span class="yerh-moodle-theme-label"></span>';
+    btn.addEventListener('click', function () {
+      applyTheme(!isDark(), true);
+    });
+
+    var userNav = document.getElementById('usernavigation');
+    if (userNav && !document.body.classList.contains('pagelayout-login')) {
+      var wrap = document.createElement('div');
+      wrap.className = 'nav-item d-flex align-items-center me-2 yerh-moodle-theme-nav';
+      wrap.appendChild(btn);
+      userNav.insertBefore(wrap, userNav.firstChild);
+    } else {
+      btn.classList.add('yerh-moodle-theme-btn--floating');
+      document.body.appendChild(btn);
+    }
+
+    applyTheme(isDark(), false);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountToggle);
+  } else {
+    mountToggle();
+  }
+
+  window.addEventListener('storage', function (event) {
+    if (event.key === STORAGE_KEY) {
+      applyTheme(event.newValue === 'dark', false);
+    }
+  });
+})();
+</script>
+<!-- /yerh-moodle-dark-mode-dom -->
 HTML;
 
-set_config('additionalhtmlhead', ($existingHead !== '' ? $existingHead . "\n" : '') . $brandMetaHead . $loginThemeHead . $loaderHead);
+set_config('additionalhtmlhead', ($existingHead !== '' ? $existingHead . "\n" : '') . $brandMetaHead . $loginThemeHead . $loaderHead . $darkModeHead);
 set_config('additionalhtmlfooter', $loaderFooter);
 set_config('passwordpolicy', 0);
 set_config('authloginviaemail', 1);
 set_config('enablemobilewebservice', 1);
 set_config('typeoflogin', 2, 'tool_mobile');
 
-$logoSource = rtrim($moodleRoot, '/\\') . '/public/local/yerhsso/pix/yerh-logo.png';
+$pixDir = rtrim($moodleRoot, '/\\') . '/public/local/yerhsso/pix';
+$logoSource = $pixDir . '/yerh-logo.png';
+$roundFaviconSource = $pixDir . '/yerh-favicon-round.png';
+$fs = get_file_storage();
+$syscontext = context_system::instance();
+
 if (is_file($logoSource)) {
-    $fs = get_file_storage();
-    $syscontext = context_system::instance();
-    foreach (['logo', 'logocompact', 'favicon'] as $area) {
+    foreach (['logo', 'logocompact'] as $area) {
         $fs->delete_area_files($syscontext->id, 'core_admin', $area, 0);
         $fs->create_file_from_pathname([
             'contextid' => $syscontext->id,
@@ -545,6 +1031,21 @@ if (is_file($logoSource)) {
         ], $logoSource);
         set_config($area, '/yerh-logo.png', 'core_admin');
     }
+}
+
+$faviconFile = is_file($roundFaviconSource) ? $roundFaviconSource : $logoSource;
+$faviconName = is_file($roundFaviconSource) ? 'yerh-favicon-round.png' : 'yerh-logo.png';
+if (is_file($faviconFile)) {
+    $fs->delete_area_files($syscontext->id, 'core_admin', 'favicon', 0);
+    $fs->create_file_from_pathname([
+        'contextid' => $syscontext->id,
+        'component' => 'core_admin',
+        'filearea'  => 'favicon',
+        'itemid'    => 0,
+        'filepath'  => '/',
+        'filename'  => $faviconName,
+    ], $faviconFile);
+    set_config('favicon', '/' . $faviconName, 'core_admin');
 }
 
 echo "APPLIED_YERH_MOODLE_THEME\n";

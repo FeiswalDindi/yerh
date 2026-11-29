@@ -35,7 +35,8 @@
   filter: brightness(0) saturate(100%) invert(93%) sepia(15%) saturate(738%) hue-rotate(181deg);
 }
 
-[data-dashboard-theme='dark'] :is(.account-brand img, .account-institution-form > img, .reset-password-logo) {
+[data-dashboard-theme='dark']
+  :is(.account-brand img, .account-institution-form > img, .reset-password-logo) {
   border: 2px solid var(--yerh-border);
   box-shadow: 0 6px 22px rgb(0 0 0 / 48%);
 }
@@ -471,4 +472,26 @@
   ) {
   background: rgba(239, 68, 68, 0.2);
   color: #fca5a5;
+}
+
+:root[data-dashboard-theme='dark'] .learning-mobile-banner {
+  background: var(--yerh-card-surface);
+  border-color: var(--yerh-border);
+  border-inline-start-color: var(--yerh-gold);
+}
+
+:root[data-dashboard-theme='dark'] .learning-mobile-icon,
+:root[data-dashboard-theme='dark'] .moodle-app-url-row {
+  background: var(--workspace-subtle);
+  border-color: var(--yerh-border);
+}
+
+:root[data-dashboard-theme='dark'] .moodle-app-url-row code,
+:root[data-dashboard-theme='dark'] .moodle-app-steps {
+  color: var(--yerh-ink);
+}
+
+:root[data-dashboard-theme='dark'] .moodle-app-qr-frame {
+  background: #ffffff;
+  border-color: var(--yerh-border);
 }

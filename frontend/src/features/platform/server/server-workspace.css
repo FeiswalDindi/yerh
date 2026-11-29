@@ -1392,7 +1392,9 @@
   font-size: 0.88rem;
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 
 .guest-quick-link:hover {
@@ -1658,4 +1660,151 @@
 
 .community-my-rank h2 {
   margin: 0.25rem 0 0.35rem;
+}
+
+/* Moodle App banner & QR modal */
+.learning-mobile-banner {
+  border: 1px solid var(--yerh-border);
+  border-inline-start: 4px solid var(--yerh-navy);
+  border-radius: 0;
+  background: var(--yerh-card-surface);
+  padding: 1rem 1.3rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) auto;
+  align-items: center;
+  gap: 0.9rem 1.4rem;
+}
+
+.learning-mobile-icon {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0;
+  background: var(--yerh-surface);
+  border: 1px solid var(--yerh-border);
+  color: var(--yerh-navy);
+  flex: none;
+}
+
+.learning-mobile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.learning-mobile-actions .button,
+.moodle-app-compact-actions .button,
+.moodle-app-qr-details .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.moodle-app-compact {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--yerh-border);
+}
+
+.moodle-app-compact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.moodle-app-qr-layout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.15rem 1.4rem;
+  align-items: center;
+}
+
+.moodle-app-qr-col {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+}
+
+.moodle-app-qr-frame {
+  display: grid;
+  place-items: center;
+  padding: 0.6rem;
+  background: #ffffff;
+  border: 1px solid var(--yerh-border);
+  border-radius: 0;
+}
+
+.moodle-app-qr-frame img {
+  display: block;
+}
+
+.moodle-app-qr-caption {
+  margin: 0;
+  max-width: 24ch;
+  text-align: center;
+}
+
+.moodle-app-qr-details {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.moodle-app-url-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--yerh-border);
+  background: var(--yerh-surface);
+}
+
+.moodle-app-url-row code {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--yerh-navy);
+}
+
+.moodle-app-steps {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  color: var(--yerh-body);
+}
+
+.moodle-app-stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.88rem;
+}
+
+.moodle-app-stores .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+@media (max-width: 720px) {
+  .learning-mobile-banner {
+    grid-template-columns: 1fr;
+  }
+
+  .learning-mobile-actions {
+    justify-content: flex-start;
+  }
+
+  .moodle-app-qr-layout {
+    grid-template-columns: 1fr;
+  }
 }
