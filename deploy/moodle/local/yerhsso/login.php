@@ -86,9 +86,24 @@ if (! isloggedin() || (int) $USER->id !== (int) $user->id) {
     complete_user_login($user);
 }
 
+$mobileLaunchTarget = null;
+if (! empty($_COOKIE['tool_mobile_launch']) && is_string($_COOKIE['tool_mobile_launch'])) {
+    $launch = json_decode($_COOKIE['tool_mobile_launch'], true);
+    if (is_array($launch) && ! empty($launch['service']) && ! empty($launch['passport'])) {
+        $mobileLaunchTarget = new moodle_url('/admin/tool/mobile/launch.php', [
+            'service' => (string) $launch['service'],
+            'passport' => (string) $launch['passport'],
+            'urlscheme' => ! empty($launch['urlscheme']) ? (string) $launch['urlscheme'] : 'moodlemobile',
+            'confirmed' => ! empty($launch['confirmed']) ? 1 : 0,
+        ]);
+    }
+}
+
 $courseId = isset($data['course']) && is_int($data['course']) ? $data['course'] : 0;
 $dest = isset($data['dest']) && is_string($data['dest']) ? $data['dest'] : 'courses';
-if ($courseId > 0) {
+if ($mobileLaunchTarget !== null) {
+    $target = $mobileLaunchTarget;
+} elseif ($courseId > 0) {
     $target = new moodle_url('/course/view.php', ['id' => $courseId]);
 } elseif ($dest === 'admin' && is_siteadmin($user->id)) {
     $target = new moodle_url('/my/courses.php');

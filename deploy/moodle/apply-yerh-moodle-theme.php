@@ -21,9 +21,32 @@ if (! is_file($configFile)) {
 require $configFile;
 
 $existingHead = (string) get_config('core', 'additionalhtmlhead');
+$existingHead = preg_replace('/<!-- yerh-moodle-brand-meta -->.*?<!-- \/yerh-moodle-brand-meta -->/s', '', $existingHead);
 $existingHead = preg_replace('/<!-- yerh-moodle-login-theme -->.*?<!-- \/yerh-moodle-login-theme -->/s', '', $existingHead);
 $existingHead = preg_replace('/<!-- yerh-moodle-nav-loader -->.*?<!-- \/yerh-moodle-nav-loader -->/s', '', $existingHead);
 $existingHead = rtrim($existingHead);
+
+$baseUrl = htmlspecialchars(rtrim((string) $CFG->wwwroot, '/'), ENT_QUOTES, 'UTF-8');
+$logoPng = $baseUrl . '/local/yerhsso/pix/yerh-logo.png';
+$brandMetaHead = <<<HTML
+
+<!-- yerh-moodle-brand-meta -->
+<link rel="icon" href="{$logoPng}" type="image/png" />
+<link rel="shortcut icon" href="{$logoPng}" type="image/png" />
+<link rel="apple-touch-icon" href="{$logoPng}" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="YERH Learning" />
+<meta property="og:title" content="YERH Learning — Courses & Incubation Pathways" />
+<meta property="og:description" content="Practical entrepreneurship courses, guided venture pathways, and certifications on YERH Learning." />
+<meta property="og:url" content="{$baseUrl}/" />
+<meta property="og:image" content="{$logoPng}" />
+<meta property="og:image:type" content="image/png" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="YERH Learning — Courses & Incubation Pathways" />
+<meta name="twitter:description" content="Practical entrepreneurship courses, guided venture pathways, and certifications on YERH Learning." />
+<meta name="twitter:image" content="{$logoPng}" />
+<!-- /yerh-moodle-brand-meta -->
+HTML;
 
 $loginThemeHead = <<<'HTML'
 
@@ -499,7 +522,29 @@ $loaderFooter = <<<'HTML'
 <!-- /yerh-moodle-nav-loader-dom -->
 HTML;
 
-set_config('additionalhtmlhead', ($existingHead !== '' ? $existingHead . "\n" : '') . $loginThemeHead . $loaderHead);
+set_config('additionalhtmlhead', ($existingHead !== '' ? $existingHead . "\n" : '') . $brandMetaHead . $loginThemeHead . $loaderHead);
 set_config('additionalhtmlfooter', $loaderFooter);
+set_config('passwordpolicy', 0);
+set_config('authloginviaemail', 1);
+set_config('enablemobilewebservice', 1);
+set_config('typeoflogin', 2, 'tool_mobile');
+
+$logoSource = rtrim($moodleRoot, '/\\') . '/public/local/yerhsso/pix/yerh-logo.png';
+if (is_file($logoSource)) {
+    $fs = get_file_storage();
+    $syscontext = context_system::instance();
+    foreach (['logo', 'logocompact', 'favicon'] as $area) {
+        $fs->delete_area_files($syscontext->id, 'core_admin', $area, 0);
+        $fs->create_file_from_pathname([
+            'contextid' => $syscontext->id,
+            'component' => 'core_admin',
+            'filearea'  => $area,
+            'itemid'    => 0,
+            'filepath'  => '/',
+            'filename'  => 'yerh-logo.png',
+        ], $logoSource);
+        set_config($area, '/yerh-logo.png', 'core_admin');
+    }
+}
 
 echo "APPLIED_YERH_MOODLE_THEME\n";
