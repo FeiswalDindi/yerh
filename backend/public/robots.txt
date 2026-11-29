@@ -1,8 +1,20 @@
 User-agent: *
 Allow: /
+Allow: /api/v1/cms/public
+Allow: /api/v1/cms/media/
+Allow: /api/v1/editorial
+Allow: /api/v1/engagement/
+Allow: /api/v1/learning/
+Allow: /api/v1/community/
+Allow: /api/v1/marketplace
+Allow: /api/v1/marketplace-sectors/
+Allow: /api/v1/institutions
+Disallow: /api/v1/auth/
+Disallow: /api/v1/workspace/
+Disallow: /api/v1/notifications/
+Disallow: /api/v1/identity/
 Disallow: /dashboard
 Disallow: /account
-Disallow: /api/
 Disallow: /login
 Disallow: /register
 Disallow: /reset-password
@@ -12,4 +24,4 @@ Disallow: /local-account
 Disallow: /saved
 Disallow: /search
 
-Sitemap: /sitemap.xml
+Sitemap: https://feiso.me/sitemap.xml

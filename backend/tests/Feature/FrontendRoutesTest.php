@@ -59,6 +59,10 @@ class FrontendRoutesTest extends TestCase
 
             $robots = $this->get('/robots.txt')->assertOk();
             $robots->assertHeader('Content-Type', 'text/plain; charset=UTF-8');
+            $robots->assertSee('Allow: /api/v1/cms/public', false);
+            $robots->assertSee('Allow: /api/v1/editorial', false);
+            $robots->assertSee('Disallow: /api/v1/workspace/', false);
+            $robots->assertDontSee("Disallow: /api/\n", false);
             $robots->assertSee('Disallow: /dashboard', false);
             $robots->assertSee('Sitemap:', false);
 
