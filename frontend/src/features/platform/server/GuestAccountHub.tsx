@@ -129,17 +129,19 @@ export function GuestAccountHub({
 
           <div className="guest-security-section">
             <h2>Sign-in &amp; security</h2>
-            <div className="guest-security-badges">
-              {profile.google_connected && (
-                <span className="users-badge">
-                  <ShieldCheck size={12} aria-hidden="true" />
-                  Google connected
-                </span>
-              )}
-              <span className="users-badge">
-                {profile.has_password === false ? 'Passwordless Google' : 'Password active'}
-              </span>
-            </div>
+            {(profile.google_connected || profile.has_password !== false) && (
+              <div className="guest-security-badges">
+                {profile.google_connected && (
+                  <span className="users-badge">
+                    <ShieldCheck size={12} aria-hidden="true" />
+                    Google connected
+                  </span>
+                )}
+                {profile.has_password !== false && (
+                  <span className="users-badge">Password active</span>
+                )}
+              </div>
+            )}
             <ChangePasswordDialog
               hasPassword={profile.has_password !== false}
               onUpdated={refresh}
@@ -178,8 +180,8 @@ export function GuestAccountHub({
               <p className="eyebrow">Institutional affiliation</p>
               <h2 id="guest-affiliation-title">Join a university or innovation hub</h2>
               <p className="guest-card-copy">
-                Affiliate with a partner institution to unlock Entrepreneur status, venture launches,
-                and guided incubation pathways.
+                Affiliate with a partner institution to unlock Entrepreneur status, venture
+                launches, and guided incubation pathways.
               </p>
             </div>
           </header>
