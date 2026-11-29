@@ -27,6 +27,16 @@ $existingHead = preg_replace('/<!-- yerh-moodle-nav-loader -->.*?<!-- \/yerh-moo
 $existingHead = preg_replace('/<!-- yerh-moodle-dark-mode -->.*?<!-- \/yerh-moodle-dark-mode -->/s', '', $existingHead);
 $existingHead = rtrim($existingHead);
 
+$existingTop = (string) get_config('core', 'additionalhtmltopofbody');
+$existingTop = preg_replace('/<!-- yerh-moodle-nav-loader-top -->.*?<!-- \/yerh-moodle-nav-loader-top -->/s', '', $existingTop);
+$existingTop = rtrim($existingTop);
+
+$pixDir = rtrim($moodleRoot, '/\\') . '/public/local/yerhsso/pix';
+$emblemWebp = $pixDir . '/yerh-logo-224.webp';
+$inlineLogoSrc = is_file($emblemWebp)
+    ? 'data:image/webp;base64,' . base64_encode((string) file_get_contents($emblemWebp))
+    : '/local/yerhsso/pix/yerh-logo-224.webp';
+
 $baseUrl = htmlspecialchars(rtrim((string) $CFG->wwwroot, '/'), ENT_QUOTES, 'UTF-8');
 $faviconSvg = $baseUrl . '/local/yerhsso/pix/favicon.svg';
 $faviconRoundPng = $baseUrl . '/local/yerhsso/pix/yerh-favicon-round.png';
@@ -284,26 +294,51 @@ HTML;
 $loaderHead = <<<'HTML'
 
 <!-- yerh-moodle-nav-loader -->
+<noscript><style>#yerh-moodle-nav-loader { display: none !important; }</style></noscript>
 <style>
+html {
+  background-color: #f6f7fb;
+}
+html[data-yerh-theme="dark"] {
+  background-color: #111827;
+}
 #yerh-moodle-nav-loader.yerh-moodle-nav-loader {
   position: fixed;
   inset: 0;
   z-index: 99999;
   display: grid;
   place-items: center;
-  background: rgba(246, 247, 251, 0.84);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(246, 247, 251, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #192c57;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 160ms ease, visibility 160ms ease;
+  transition: opacity 200ms ease, visibility 200ms ease;
 }
 #yerh-moodle-nav-loader.yerh-moodle-nav-loader.is-active {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
+}
+#yerh-moodle-nav-loader.yerh-moodle-nav-loader.is-booting {
+  background: #f6f7fb;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.yerh-moodle-nav-loader__slow {
+  margin: 0;
+  min-height: 1.2em;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: #4c5d7a;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.yerh-moodle-nav-loader__slow.is-visible {
+  opacity: 1;
 }
 .yerh-moodle-nav-loader__stack {
   display: flex;
@@ -823,57 +858,151 @@ html[data-yerh-theme="dark"] body.pagelayout-login .yerh-moodle-circular-logo {
   border-color: #3a4c68 !important;
 }
 html[data-yerh-theme="dark"] #yerh-moodle-nav-loader.yerh-moodle-nav-loader {
-  background: rgba(17, 24, 39, 0.86);
+  background: rgba(17, 24, 39, 0.94);
   color: var(--ydm-ink);
+}
+html[data-yerh-theme="dark"] #yerh-moodle-nav-loader.yerh-moodle-nav-loader.is-booting {
+  background: #111827;
 }
 html[data-yerh-theme="dark"] .yerh-moodle-nav-loader__wait {
   color: var(--ydm-ink);
+}
+html[data-yerh-theme="dark"] .yerh-moodle-nav-loader__slow {
+  color: var(--ydm-muted);
 }
 </style>
 <!-- /yerh-moodle-dark-mode -->
 HTML;
 
-$loaderFooter = <<<'HTML'
-<!-- yerh-moodle-nav-loader-dom -->
-<div id="yerh-moodle-nav-loader" class="yerh-moodle-nav-loader" role="status" aria-live="polite" aria-hidden="true">
+$loaderTopOfBody = <<<HTML
+<!-- yerh-moodle-nav-loader-top -->
+<div id="yerh-moodle-nav-loader" class="yerh-moodle-nav-loader is-active is-booting" role="status" aria-live="polite" aria-hidden="false">
   <div class="yerh-moodle-nav-loader__stack">
     <p class="yerh-moodle-nav-loader__wait">Please Wait<span class="yerh-moodle-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span><span>.</span></span></p>
     <span class="yerh-moodle-nav-loader__emblem" aria-hidden="true">
       <span class="yerh-moodle-nav-loader__pulse" aria-hidden="true"></span>
-      <img src="/local/yerhsso/pix/yerh-logo-224.webp" width="80" height="80" alt="" />
+      <img src="{$inlineLogoSrc}" width="80" height="80" decoding="sync" fetchpriority="high" alt="" />
     </span>
+    <p id="yerh-moodle-nav-loader-slow" class="yerh-moodle-nav-loader__slow">Still loading YERH Learning…</p>
   </div>
 </div>
 <script>
 (function () {
   var overlay = document.getElementById('yerh-moodle-nav-loader');
   if (!overlay) return;
-  var delayTimer = null;
-  var safetyTimer = null;
+  var slowLine = document.getElementById('yerh-moodle-nav-loader-slow');
+  var inIframe = false;
+  try {
+    inIframe = window.self !== window.top;
+  } catch (e) {
+    inIframe = true;
+  }
+  var b = document.body;
+  var skipLayout = b && /(^|\s)(pagelayout-embedded|pagelayout-print|pagelayout-frametop)(\s|$)/.test(b.className);
+  if (inIframe || skipLayout) {
+    overlay.classList.remove('is-active', 'is-booting');
+    overlay.setAttribute('aria-hidden', 'true');
+    return;
+  }
+  window.__yerhBootSlowTimer = setTimeout(function () {
+    if (overlay.classList.contains('is-active') && slowLine) {
+      slowLine.classList.add('is-visible');
+    }
+  }, 6000);
+  window.__yerhBootHardTimer = setTimeout(function () {
+    overlay.classList.remove('is-active', 'is-booting');
+    overlay.setAttribute('aria-hidden', 'true');
+    if (slowLine) slowLine.classList.remove('is-visible');
+  }, 12000);
+})();
+</script>
+<!-- /yerh-moodle-nav-loader-top -->
+HTML;
 
-  function showNow() {
+$loaderFooter = <<<'HTML'
+<!-- yerh-moodle-nav-loader-dom -->
+<script>
+(function () {
+  var overlay = document.getElementById('yerh-moodle-nav-loader');
+  if (!overlay) return;
+  var slowLine = document.getElementById('yerh-moodle-nav-loader-slow');
+  var slowTimer = null;
+  var safetyTimer = null;
+  var bootFallbackTimer = null;
+  var userNavStarted = false;
+  var lastDownloadAt = 0;
+
+  function clearBootTimers() {
+    if (window.__yerhBootSlowTimer) {
+      clearTimeout(window.__yerhBootSlowTimer);
+      window.__yerhBootSlowTimer = null;
+    }
+    if (window.__yerhBootHardTimer) {
+      clearTimeout(window.__yerhBootHardTimer);
+      window.__yerhBootHardTimer = null;
+    }
+    if (bootFallbackTimer) {
+      clearTimeout(bootFallbackTimer);
+      bootFallbackTimer = null;
+    }
+  }
+
+  function showNow(isBoot) {
+    clearBootTimers();
+    if (!isBoot) {
+      userNavStarted = true;
+      overlay.classList.remove('is-booting');
+    }
+    if (slowLine) slowLine.classList.remove('is-visible');
     overlay.classList.add('is-active');
     overlay.setAttribute('aria-hidden', 'false');
+    if (slowTimer) clearTimeout(slowTimer);
+    slowTimer = setTimeout(function () {
+      if (overlay.classList.contains('is-active') && slowLine) {
+        slowLine.classList.add('is-visible');
+      }
+    }, 6000);
     if (safetyTimer) clearTimeout(safetyTimer);
-    safetyTimer = setTimeout(hideNow, 15000);
+    safetyTimer = setTimeout(hideNow, 30000);
   }
 
   function hideNow() {
-    if (delayTimer) {
-      clearTimeout(delayTimer);
-      delayTimer = null;
+    clearBootTimers();
+    if (slowTimer) {
+      clearTimeout(slowTimer);
+      slowTimer = null;
     }
     if (safetyTimer) {
       clearTimeout(safetyTimer);
       safetyTimer = null;
     }
-    overlay.classList.remove('is-active');
+    if (slowLine) slowLine.classList.remove('is-visible');
+    overlay.classList.remove('is-active', 'is-booting');
     overlay.setAttribute('aria-hidden', 'true');
   }
 
-  function scheduleShow() {
-    if (delayTimer) clearTimeout(delayTimer);
-    delayTimer = setTimeout(showNow, 180);
+  function finishBoot() {
+    if (userNavStarted) return;
+    hideNow();
+  }
+
+  if (document.readyState === 'complete') {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(finishBoot);
+    });
+  } else {
+    window.addEventListener('load', function () {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(finishBoot);
+      });
+    }, { once: true });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () {
+        bootFallbackTimer = setTimeout(finishBoot, 3500);
+      }, { once: true });
+    } else {
+      bootFallbackTimer = setTimeout(finishBoot, 3500);
+    }
   }
 
   function isSameDocumentAnchor(anchor) {
@@ -881,8 +1010,8 @@ $loaderFooter = <<<'HTML'
     if (!rawHref || rawHref.charAt(0) === '#') return true;
     try {
       var target = new URL(anchor.href, window.location.href);
-      if (target.origin !== window.location.origin) return true;
       return (
+        target.origin === window.location.origin &&
         target.pathname === window.location.pathname &&
         target.search === window.location.search &&
         target.hash !== ''
@@ -899,14 +1028,17 @@ $loaderFooter = <<<'HTML'
     if (!target || !target.closest) return;
     var anchor = target.closest('a[href]');
     if (!anchor) return;
-    if (anchor.hasAttribute('download')) return;
-    if (anchor.target && anchor.target !== '_self') return;
-    if (anchor.matches('[data-toggle], [data-bs-toggle], [data-action], [aria-haspopup], [role="tab"], [role="button"], .dropdown-toggle')) return;
     var rawHref = (anchor.getAttribute('href') || '').trim();
     if (/^(javascript|mailto|tel):/i.test(rawHref)) return;
-    if (/forcedownload=1|\/pluginfile\.php|\/backup\//i.test(anchor.href)) return;
+    if (anchor.hasAttribute('download') || /forcedownload=1|\/pluginfile\.php|\/backup\/|\/export/i.test(anchor.href)) {
+      lastDownloadAt = Date.now();
+      return;
+    }
+    if (anchor.target && anchor.target !== '_self') return;
+    if (anchor.closest('.tox, .atto_editor')) return;
+    if (anchor.matches('[data-toggle], [data-bs-toggle], [data-action], [data-dismiss], [data-bs-dismiss], [aria-haspopup], [role="tab"], [role="button"], .dropdown-toggle')) return;
     if (isSameDocumentAnchor(anchor)) return;
-    scheduleShow();
+    showNow(false);
   }, false);
 
   document.addEventListener('submit', function (event) {
@@ -916,16 +1048,30 @@ $loaderFooter = <<<'HTML'
     if (form.target && form.target !== '_self') return;
     if (form.hasAttribute('data-ajax') || form.closest('.modal')) return;
     var action = form.getAttribute('action') || '';
-    if (/forcedownload=1|\/backup\//i.test(action)) return;
-    scheduleShow();
+    if (/forcedownload=1|\/backup\/|\/export/i.test(action)) {
+      lastDownloadAt = Date.now();
+      return;
+    }
+    showNow(false);
   }, false);
 
-  window.addEventListener('pageshow', hideNow);
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') hideNow();
+  window.addEventListener('beforeunload', function () {
+    if (Date.now() - lastDownloadAt > 2500) {
+      showNow(false);
+    }
   });
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) {
+      userNavStarted = false;
+      hideNow();
+    }
+  });
+
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') hideNow();
+    if (event.key === 'Escape' && !overlay.classList.contains('is-booting')) {
+      hideNow();
+    }
   });
 })();
 </script>
@@ -1006,13 +1152,13 @@ $loaderFooter = <<<'HTML'
 HTML;
 
 set_config('additionalhtmlhead', ($existingHead !== '' ? $existingHead . "\n" : '') . $brandMetaHead . $loginThemeHead . $loaderHead . $darkModeHead);
+set_config('additionalhtmltopofbody', ($existingTop !== '' ? $existingTop . "\n" : '') . $loaderTopOfBody);
 set_config('additionalhtmlfooter', $loaderFooter);
 set_config('passwordpolicy', 0);
 set_config('authloginviaemail', 1);
 set_config('enablemobilewebservice', 1);
 set_config('typeoflogin', 2, 'tool_mobile');
 
-$pixDir = rtrim($moodleRoot, '/\\') . '/public/local/yerhsso/pix';
 $logoSource = $pixDir . '/yerh-logo.png';
 $roundFaviconSource = $pixDir . '/yerh-favicon-round.png';
 $fs = get_file_storage();

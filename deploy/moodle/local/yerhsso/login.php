@@ -125,6 +125,15 @@ header('Pragma: no-cache');
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Opening YERH Learning…</title>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('yerh.moodle.theme') === 'dark') {
+          document.documentElement.setAttribute('data-yerh-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -133,6 +142,16 @@ header('Pragma: no-cache');
       background: #f6f7fb;
       color: #192c57;
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    html[data-yerh-theme='dark'],
+    html[data-yerh-theme='dark'] body,
+    html[data-yerh-theme='dark'] .yerh-loader {
+      background: #111827;
+      color: #e7edf8;
+    }
+    html[data-yerh-theme='dark'] .yerh-loader__wait,
+    html[data-yerh-theme='dark'] .yerh-loader__message {
+      color: #e7edf8;
     }
     .yerh-loader {
       --loader-size: 110px;
@@ -233,7 +252,7 @@ header('Pragma: no-cache');
       margin-top: 8px;
       display: inline-block;
       padding: 10px 18px;
-      border-radius: 999px;
+      border-radius: 0;
       background: #cbae2d;
       color: #192c57;
       font-weight: 700;
@@ -298,7 +317,7 @@ header('Pragma: no-cache');
       var fallback = document.getElementById('yerh-moodle-continue');
       window.setTimeout(function () {
         if (fallback) fallback.classList.add('is-visible');
-      }, 6000);
+      }, 8000);
       window.location.replace(target);
     })();
   </script>
