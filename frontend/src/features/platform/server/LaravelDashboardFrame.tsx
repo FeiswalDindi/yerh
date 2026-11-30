@@ -38,11 +38,26 @@ export function LaravelDashboardFrame({
   record?: string;
 }) {
   const { pathname, search } = useLocation();
-  const signingOut = Boolean(useLaravelSession()?.signingOut);
+  const session = useLaravelSession();
+  const signingOut = Boolean(session?.signingOut);
   const shell = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function handleRefresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    window.dispatchEvent(new Event('yerh:dashboard-refresh'));
+    window.dispatchEvent(new Event('yerh:workspace-updated'));
+    window.dispatchEvent(new Event('yerh:editorial-updated'));
+    await Promise.allSettled([
+      session?.refresh(),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 600)),
+    ]);
+    setRefreshing(false);
+  }
 
   useEffect(() => {
     drawer.current?.close();
@@ -142,6 +157,8 @@ export function LaravelDashboardFrame({
                 ? [{ label: 'Institution directory', to: '/dashboard/workspace?tab=institutions' }]
                 : undefined
             }
+            onRefresh={() => void handleRefresh()}
+            refreshing={refreshing}
           />
           <div className="server-workspace-content">{children}</div>
         </main>
@@ -158,10 +175,7 @@ export function LaravelDashboardFrame({
       >
         <div className="dashboard-drawer-inner">
           <header className="dashboard-drawer-header">
-            <div>
-              <h2 id="dashboard-menu-title">Dashboard menu</h2>
-              <p>{role}</p>
-            </div>
+            <h2 id="dashboard-menu-title">{role || 'YERH Team'}</h2>
             <CloseButton
               className="icon-button"
               aria-label="Close dashboard menu"

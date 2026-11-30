@@ -45,6 +45,7 @@ export interface ManagedPage {
   title: string;
   eyebrow: string;
   description: string;
+  showHero?: boolean;
   heroImage?: string;
   heroImageAlt?: string;
   heroOverlay?: HeroOverlayStyle;

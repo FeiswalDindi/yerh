@@ -5,7 +5,7 @@ import { laravelWorkspace } from '../../../services/laravel-workspace-repository
 import { ApprovalQueue } from './ApprovalQueue';
 import { AdminVentures } from './AdminVentures';
 import { WorkspaceOverview, ActivityReport, AccountDirectory } from './WorkspaceOverview';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useLaravelSession } from '../../../app/useLaravelSession';
 import { localLaravelIdentity } from '../../../services/laravel-identity-repository';
@@ -51,7 +51,9 @@ export function LaravelAccountPage() {
       {!session.loading && !profile && !session.error && (
         <div className="profile-panel guest-signedout-card">
           <h1>Your YERH profile</h1>
-          <p>Sign in to manage your security settings, public profile, and institution affiliation.</p>
+          <p>
+            Sign in to manage your security settings, public profile, and institution affiliation.
+          </p>
           <AccountLink className="button button-gold">Sign in or register</AccountLink>
         </div>
       )}
@@ -63,6 +65,31 @@ export function LaravelAccountPage() {
         />
       )}
     </section>
+  );
+}
+
+function ProfileSummaryAvatar({ name, avatar }: { name: string; avatar?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [avatar]);
+
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
+
+  return (
+    <span className="avatar-initials">
+      {avatar && !failed ? (
+        <img src={avatar} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      ) : (
+        initials
+      )}
+    </span>
   );
 }
 
@@ -308,15 +335,7 @@ function SessionDashboard() {
           <div className="dashboard-profile-grid">
             <aside className="dashboard-profile-settings">
               <div className="profile-panel dashboard-profile-card dashboard-profile-summary">
-                <span className="avatar-initials">
-                  {profile.name
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((word) => word[0])
-                    .join('')
-                    .toUpperCase()}
-                </span>
+                <ProfileSummaryAvatar name={profile.name} avatar={profile.avatar} />
                 <h2>{profile.name}</h2>
                 <span className="dashboard-profile-role">{displayRoleLabel(profile.role)}</span>
                 <p>{profile.affiliation?.name ?? profile.staff.map((s) => s.name).join(', ')}</p>

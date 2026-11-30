@@ -10,7 +10,7 @@ function passwordStrength(password: string): {
   label: string;
 } {
   if (!password) return { level: 0, label: 'Not entered' };
-  if (password.length < 6) return { level: 1, label: 'Too short' };
+  if (password.length < 8) return { level: 1, label: 'Too short' };
   let score = 1;
   if (password.length >= 10) score += 1;
   if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
@@ -52,15 +52,19 @@ function PasswordUpdateFormFields({
   }
 
   const strength = passwordStrength(newPassword);
-  const hasMinLength = newPassword.length >= 6;
+  const hasMinLength = newPassword.length >= 8;
   const differsFromCurrent =
     hasPassword &&
     newPassword.length > 0 &&
     currentPassword.length > 0 &&
     newPassword !== currentPassword;
-  const passwordsMatch = newPassword.length >= 6 && confirmPassword === newPassword;
+  const passwordsMatch = newPassword.length >= 8 && confirmPassword === newPassword;
   const hasMix = /[a-zA-Z]/.test(newPassword) && /[\d\W_]/.test(newPassword);
   const canSubmit = (!hasPassword || currentPassword.length > 0) && hasMinLength && passwordsMatch;
+  const showDynamicIssues =
+    (newPassword.length > 0 &&
+      (!hasMinLength || (hasPassword && !differsFromCurrent && currentPassword.length > 0))) ||
+    (confirmPassword.length > 0 && !passwordsMatch);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,21 +128,23 @@ function PasswordUpdateFormFields({
         autoComplete="new-password"
         value={newPassword}
         onChange={setNewPassword}
-        placeholder="Minimum 6 characters"
+        placeholder="Enter new password"
       />
 
-      <div className="password-strength" aria-live="polite">
-        <div className="password-strength-header">
-          <span>Password strength</span>
-          <strong data-level={strength.level}>{strength.label}</strong>
+      {newPassword.length > 0 && (
+        <div className="password-strength" aria-live="polite">
+          <div className="password-strength-header">
+            <span>Password strength</span>
+            <strong data-level={strength.level}>{strength.label}</strong>
+          </div>
+          <div className="password-strength-bars" data-level={strength.level} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
         </div>
-        <div className="password-strength-bars" data-level={strength.level} aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-      </div>
+      )}
 
       <PasswordField
         label={hasPassword ? 'Confirm new password' : 'Confirm password'}
@@ -149,42 +155,37 @@ function PasswordUpdateFormFields({
         placeholder="Re-enter your password"
       />
 
-      <ul className="password-checklist" aria-label="Password requirements">
-        <li data-met={hasMinLength}>
-          {hasMinLength ? (
-            <Check size={14} aria-hidden="true" />
-          ) : (
-            <Circle size={14} aria-hidden="true" />
-          )}
-          <span>At least 6 characters</span>
-        </li>
-        {hasPassword && (
-          <li data-met={differsFromCurrent}>
-            {differsFromCurrent ? (
-              <Check size={14} aria-hidden="true" />
-            ) : (
+      {showDynamicIssues && (
+        <ul className="password-checklist" aria-label="Password requirements">
+          {newPassword.length > 0 && !hasMinLength && (
+            <li data-met={false}>
               <Circle size={14} aria-hidden="true" />
+              <span>At least 8 characters</span>
+            </li>
+          )}
+          {hasPassword &&
+            newPassword.length > 0 &&
+            currentPassword.length > 0 &&
+            !differsFromCurrent && (
+              <li data-met={false}>
+                <Circle size={14} aria-hidden="true" />
+                <span>Must be different from your current password</span>
+              </li>
             )}
-            <span>Different from your current password</span>
-          </li>
-        )}
-        <li data-met={passwordsMatch}>
-          {passwordsMatch ? (
-            <Check size={14} aria-hidden="true" />
-          ) : (
-            <Circle size={14} aria-hidden="true" />
+          {confirmPassword.length > 0 && !passwordsMatch && (
+            <li data-met={false}>
+              <Circle size={14} aria-hidden="true" />
+              <span>Passwords do not match</span>
+            </li>
           )}
-          <span>Passwords match</span>
-        </li>
-        <li data-met={hasMix}>
-          {hasMix ? (
-            <Check size={14} aria-hidden="true" />
-          ) : (
-            <Circle size={14} aria-hidden="true" />
+          {hasMinLength && passwordsMatch && hasMix && (
+            <li data-met={true}>
+              <Check size={14} aria-hidden="true" />
+              <span>Strong password format</span>
+            </li>
           )}
-          <span>Mix of letters, numbers, or symbols (recommended)</span>
-        </li>
-      </ul>
+        </ul>
+      )}
 
       {error && (
         <p role="alert" className="form-error">

@@ -228,7 +228,8 @@ final class DashboardController extends Controller
         abort_unless($request->user()->role === 'admin', 403);
 
         $users = DB::table('users')
-            ->orderBy('name')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get([
                 'id',
                 'name',

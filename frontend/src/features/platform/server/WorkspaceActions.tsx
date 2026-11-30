@@ -33,6 +33,11 @@ export function useWorkspaceRecords<T>(load: (signal: AbortSignal) => Promise<T>
   }, [load, version, enabled]);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
+  useEffect(() => {
+    if (!enabled) return;
+    window.addEventListener('yerh:dashboard-refresh', reload);
+    return () => window.removeEventListener('yerh:dashboard-refresh', reload);
+  }, [enabled, reload]);
   return { records, error, reload };
 }
 

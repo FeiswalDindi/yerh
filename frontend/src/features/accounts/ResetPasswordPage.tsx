@@ -15,7 +15,7 @@ function passwordStrength(password: string): {
   label: string;
 } {
   if (!password) return { level: 0, label: 'Not entered' };
-  if (password.length < 6) return { level: 1, label: 'Too short' };
+  if (password.length < 8) return { level: 1, label: 'Too short' };
   let score = 1;
   if (password.length >= 10) score += 1;
   if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
@@ -46,14 +46,15 @@ export function ResetPasswordPage() {
   const panelRef = useRef<HTMLDivElement>(null);
 
   const strength = passwordStrength(password);
-  const hasMinLength = password.length >= 6;
+  const hasMinLength = password.length >= 8;
   const passwordsMatch = hasMinLength && passwordConfirmation === password;
   const hasMix = /[a-zA-Z]/.test(password) && /[\d\W_]/.test(password);
+  const showRules = password.length > 0 || passwordConfirmation.length > 0 || Boolean(error);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!hasMinLength) {
-      setError('Password must be at least 6 characters.');
+      setError('Password must be at least 8 characters.');
       triggerCardErrorFeedback(panelRef.current);
       return;
     }
@@ -101,7 +102,7 @@ export function ResetPasswordPage() {
           <p>
             {done
               ? 'Your YERH credentials have been saved.'
-              : 'Set a new password with at least 6 characters to regain access.'}
+              : 'Enter a strong new password to regain access to your account.'}
           </p>
         </header>
 
@@ -164,24 +165,26 @@ export function ResetPasswordPage() {
               value={password}
               onChange={setPassword}
               autoComplete="new-password"
-              placeholder="Minimum 6 characters"
+              placeholder="Enter new password"
             />
-            <div className="password-strength" aria-live="polite">
-              <div className="password-strength-header">
-                <span>Password strength</span>
-                <strong data-level={strength.level}>{strength.label}</strong>
+            {password.length > 0 && (
+              <div className="password-strength" aria-live="polite">
+                <div className="password-strength-header">
+                  <span>Password strength</span>
+                  <strong data-level={strength.level}>{strength.label}</strong>
+                </div>
+                <div
+                  className="password-strength-bars"
+                  data-level={strength.level}
+                  aria-hidden="true"
+                >
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                </div>
               </div>
-              <div
-                className="password-strength-bars"
-                data-level={strength.level}
-                aria-hidden="true"
-              >
-                <span />
-                <span />
-                <span />
-                <span />
-              </div>
-            </div>
+            )}
             <PasswordField
               className="account-field"
               label="Confirm new password"
@@ -191,32 +194,28 @@ export function ResetPasswordPage() {
               autoComplete="new-password"
               placeholder="Re-enter your new password"
             />
-            <ul className="password-checklist" aria-label="Password requirements">
-              <li data-met={hasMinLength}>
-                {hasMinLength ? (
-                  <Check size={14} aria-hidden="true" />
-                ) : (
-                  <Circle size={14} aria-hidden="true" />
+            {showRules && (!hasMinLength || !passwordsMatch) && (
+              <ul className="password-checklist" aria-label="Password requirements">
+                {!hasMinLength && (
+                  <li data-met={false}>
+                    <Circle size={14} aria-hidden="true" />
+                    <span>At least 8 characters</span>
+                  </li>
                 )}
-                <span>At least 6 characters</span>
-              </li>
-              <li data-met={passwordsMatch}>
-                {passwordsMatch ? (
-                  <Check size={14} aria-hidden="true" />
-                ) : (
-                  <Circle size={14} aria-hidden="true" />
+                {!passwordsMatch && passwordConfirmation.length > 0 && (
+                  <li data-met={false}>
+                    <Circle size={14} aria-hidden="true" />
+                    <span>Passwords must match</span>
+                  </li>
                 )}
-                <span>Passwords match</span>
-              </li>
-              <li data-met={hasMix}>
-                {hasMix ? (
-                  <Check size={14} aria-hidden="true" />
-                ) : (
-                  <Circle size={14} aria-hidden="true" />
+                {hasMinLength && passwordsMatch && !hasMix && (
+                  <li data-met={false}>
+                    <Check size={14} aria-hidden="true" />
+                    <span>Mix of letters, numbers, or symbols (recommended)</span>
+                  </li>
                 )}
-                <span>Mix of letters, numbers, or symbols (recommended)</span>
-              </li>
-            </ul>
+              </ul>
+            )}
             <button className="button account-submit" type="submit" disabled={busy}>
               {busy ? 'Resetting password…' : 'Reset password'}
               <ArrowRight size={18} aria-hidden="true" />

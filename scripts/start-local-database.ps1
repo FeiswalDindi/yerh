@@ -14,9 +14,15 @@ $server = Join-Path $mysqlDirectory 'bin/mysqld.exe'
 $client = @('--no-defaults', '--protocol=TCP', '--host=127.0.0.1', "--port=$Port", '--user=root', '--connect-timeout=8')
 
 function Get-YerhDataDirectory {
-    $answer = & $mysql @client --batch --raw --skip-column-names --execute='SELECT @@datadir' 2>$null
-    if ($LASTEXITCODE -eq 0 -and $answer) {
-        return [IO.Path]::GetFullPath($answer.Trim()).TrimEnd('\', '/')
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $answer = & $mysql @client --batch --raw --skip-column-names --execute='SELECT @@datadir' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $answer) {
+            return [IO.Path]::GetFullPath($answer.Trim()).TrimEnd('\', '/')
+        }
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
     }
 }
 

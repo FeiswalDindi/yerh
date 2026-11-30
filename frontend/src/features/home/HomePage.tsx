@@ -14,7 +14,7 @@ export function HomePage() {
     <div className="homepage-wrapper">
       <div className="container home-split-container">
         <div className="home-main-content">
-          <FeatureCarousel />
+          {site.homeSections.hero !== false && <FeatureCarousel />}
           {site.homeSections.stories !== false && <StoriesSection />}
           {site.homeSections.businesses !== false && <BusinessesSection />}
           {site.homeSections.events !== false && <UpcomingEventsSection />}

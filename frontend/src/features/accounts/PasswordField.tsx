@@ -33,7 +33,7 @@ export function PasswordField({
           name={name}
           type={visible ? 'text' : 'password'}
           autoComplete={autoComplete}
-          minLength={autoComplete === 'new-password' ? 6 : undefined}
+          minLength={autoComplete === 'new-password' ? 8 : undefined}
           maxLength={128}
           required
           {...(placeholder ? { placeholder } : {})}

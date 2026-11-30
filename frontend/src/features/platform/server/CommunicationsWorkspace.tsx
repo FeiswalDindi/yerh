@@ -302,7 +302,12 @@ export function CommunicationsWorkspace() {
   useEffect(() => {
     const controller = new AbortController();
     void loadAll(controller.signal);
-    return () => controller.abort();
+    const onRefresh = () => void loadAll();
+    window.addEventListener('yerh:dashboard-refresh', onRefresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener('yerh:dashboard-refresh', onRefresh);
+    };
   }, [loadAll]);
 
   const reloadAudienceFilters = useCallback(async (nextFilters: AudienceFilterParams) => {

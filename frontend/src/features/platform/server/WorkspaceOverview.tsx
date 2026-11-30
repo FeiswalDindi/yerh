@@ -66,7 +66,8 @@ const descriptions: Record<string, string> = {
   Incubation: 'Launch or continue a venture pathway.',
   'Assigned pathways': 'Review evidence and assessments for your assigned ventures.',
   'Course proposals': 'Propose courses, add lessons, and track course royalty rates.',
-  'Earnings & royalties': 'Track confirmed enrolments, pending payments, and accrued course royalties.',
+  'Earnings & royalties':
+    'Track confirmed enrolments, pending payments, and accrued course royalties.',
   'My events': 'Create events, submit for YERH review, and view attendee registrations.',
   Community: 'Join circles, access WhatsApp groups, discuss in forums, and view the leaderboard.',
   Courses: 'Open your course workspace.',
@@ -173,8 +174,14 @@ export function WorkspaceOverview({
   );
 }
 
+type UserCategory =
+  'all' | 'team' | 'entrepreneur' | 'mentor' | 'partner' | 'guest' | 'unverified' | 'suspended';
+
+type UserSort = 'newest' | 'oldest' | 'name';
+
 type UserFilters = {
   search: string;
+  category: UserCategory;
   role: string;
   institutionId: string;
   accountState: 'all' | 'active' | 'suspended' | 'verified' | 'unverified';
@@ -187,17 +194,40 @@ type UserFilters = {
     | 'incubation_active'
     | 'incubation_graduated';
   location: string;
+  sort: UserSort;
 };
 
 const EMPTY_USER_FILTERS: UserFilters = {
   search: '',
+  category: 'all',
   role: 'all',
   institutionId: 'all',
   accountState: 'all',
   authSync: 'all',
   journey: 'all',
   location: 'all',
+  sort: 'newest',
 };
+
+function formatJoinedDate(value?: string | null): string {
+  if (!value) return '';
+  const iso = value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return '';
+  return new Date(parsed).toLocaleDateString('en-KE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Africa/Nairobi',
+  });
+}
+
+function userTimestamp(value?: string | null): number {
+  if (!value) return 0;
+  const iso = value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
+  const parsed = Date.parse(iso);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
 
 export function AccountDirectory({ actor }: { actor: number }) {
   const { records, error, reload } = useWorkspaceRecords(laravelWorkspace.users);
@@ -222,8 +252,33 @@ export function AccountDirectory({ actor }: { actor: number }) {
     ].sort((a, b) => a.localeCompare(b));
   }, [records]);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<UserCategory, number> = {
+      all: records?.length ?? 0,
+      team: 0,
+      entrepreneur: 0,
+      mentor: 0,
+      partner: 0,
+      guest: 0,
+      unverified: 0,
+      suspended: 0,
+    };
+    if (!records) return counts;
+    for (const u of records) {
+      if (u.role === 'admin' || u.role === 'content_manager') counts.team += 1;
+      if (u.role === 'entrepreneur') counts.entrepreneur += 1;
+      if (u.role === 'mentor') counts.mentor += 1;
+      if (u.role === 'partner') counts.partner += 1;
+      if (u.role === 'guest') counts.guest += 1;
+      if (!u.email_verified_at) counts.unverified += 1;
+      if (u.suspended_at) counts.suspended += 1;
+    }
+    return counts;
+  }, [records]);
+
   const activeFilterCount = useMemo(() => {
     let count = 0;
+    if (filters.category !== 'all') count++;
     if (filters.role !== 'all') count++;
     if (filters.institutionId !== 'all') count++;
     if (filters.accountState !== 'all') count++;
@@ -236,7 +291,7 @@ export function AccountDirectory({ actor }: { actor: number }) {
   const filteredUsers = useMemo(() => {
     if (!records) return [];
     const q = filters.search.trim().toLowerCase();
-    return records.filter((u) => {
+    const matched = records.filter((u) => {
       if (q) {
         const haystack = [
           u.name,
@@ -249,6 +304,16 @@ export function AccountDirectory({ actor }: { actor: number }) {
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
+
+      if (filters.category === 'team' && u.role !== 'admin' && u.role !== 'content_manager') {
+        return false;
+      }
+      if (filters.category === 'entrepreneur' && u.role !== 'entrepreneur') return false;
+      if (filters.category === 'mentor' && u.role !== 'mentor') return false;
+      if (filters.category === 'partner' && u.role !== 'partner') return false;
+      if (filters.category === 'guest' && u.role !== 'guest') return false;
+      if (filters.category === 'unverified' && u.email_verified_at) return false;
+      if (filters.category === 'suspended' && !u.suspended_at) return false;
 
       if (filters.role !== 'all' && u.role !== filters.role) return false;
 
@@ -285,7 +350,29 @@ export function AccountDirectory({ actor }: { actor: number }) {
 
       return true;
     });
+
+    return [...matched].sort((a, b) => {
+      if (filters.sort === 'name') {
+        return a.name.localeCompare(b.name) || b.id - a.id;
+      }
+      const diff = userTimestamp(b.created_at) - userTimestamp(a.created_at);
+      if (filters.sort === 'oldest') {
+        return -diff || a.id - b.id;
+      }
+      return diff || b.id - a.id;
+    });
   }, [records, filters]);
+
+  const categories: { id: UserCategory; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'team', label: 'YERH Team' },
+    { id: 'entrepreneur', label: 'Entrepreneurs' },
+    { id: 'mentor', label: 'Mentors' },
+    { id: 'partner', label: 'Partners' },
+    { id: 'guest', label: 'Guests' },
+    { id: 'unverified', label: 'Unverified' },
+    { id: 'suspended', label: 'Suspended' },
+  ];
 
   return (
     <>
@@ -293,6 +380,21 @@ export function AccountDirectory({ actor }: { actor: number }) {
       {records && (
         <div className="users-directory-wrap">
           <div className="users-filter-panel">
+            <div className="users-category-tabs" role="group" aria-label="Categorize users">
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className="users-category-pill"
+                  aria-pressed={filters.category === cat.id}
+                  onClick={() => setFilters((prev) => ({ ...prev, category: cat.id }))}
+                >
+                  <span>{cat.label}</span>
+                  <strong>{categoryCounts[cat.id]}</strong>
+                </button>
+              ))}
+            </div>
+
             <div className="users-filter-bar">
               <label className="users-search-inline">
                 <span className="sr-only">Search users</span>
@@ -304,6 +406,51 @@ export function AccountDirectory({ actor }: { actor: number }) {
                 />
               </label>
 
+              <select
+                aria-label="Filter by role"
+                className="users-inline-select"
+                value={filters.role}
+                onChange={(e) => setFilters((prev) => ({ ...prev, role: e.target.value }))}
+              >
+                <option value="all">All roles</option>
+                {Object.entries(roleLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by account status"
+                className="users-inline-select"
+                value={filters.accountState}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    accountState: e.target.value as UserFilters['accountState'],
+                  }))
+                }
+              >
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="verified">Verified email</option>
+                <option value="unverified">Unverified email</option>
+                <option value="suspended">Suspended</option>
+              </select>
+
+              <select
+                aria-label="Sort users"
+                className="users-inline-select"
+                value={filters.sort}
+                onChange={(e) =>
+                  setFilters((prev) => ({ ...prev, sort: e.target.value as UserSort }))
+                }
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Name (A–Z)</option>
+              </select>
+
               <button
                 type="button"
                 className="button button-outline button-small users-filter-toggle"
@@ -311,7 +458,7 @@ export function AccountDirectory({ actor }: { actor: number }) {
                 onClick={() => setFiltersOpen((open) => !open)}
               >
                 <Filter size={15} aria-hidden="true" />
-                Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
+                More filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
                 {filtersOpen ? (
                   <ChevronUp size={15} aria-hidden="true" />
                 ) : (
@@ -319,13 +466,13 @@ export function AccountDirectory({ actor }: { actor: number }) {
                 )}
               </button>
 
-              {(activeFilterCount > 0 || filters.search !== '') && (
+              {(activeFilterCount > 0 || filters.search !== '' || filters.sort !== 'newest') && (
                 <button
                   type="button"
                   className="button button-outline button-small"
                   onClick={() => setFilters(EMPTY_USER_FILTERS)}
                 >
-                  Reset filters
+                  Reset
                 </button>
               )}
 
@@ -336,21 +483,6 @@ export function AccountDirectory({ actor }: { actor: number }) {
 
             {filtersOpen && (
               <div className="users-filter-grid">
-                <label>
-                  Role
-                  <select
-                    value={filters.role}
-                    onChange={(e) => setFilters((prev) => ({ ...prev, role: e.target.value }))}
-                  >
-                    <option value="all">All roles</option>
-                    {Object.entries(roleLabels).map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
                 <label>
                   Institution
                   <select
@@ -366,25 +498,6 @@ export function AccountDirectory({ actor }: { actor: number }) {
                         {name}
                       </option>
                     ))}
-                  </select>
-                </label>
-
-                <label>
-                  Account &amp; Verification
-                  <select
-                    value={filters.accountState}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        accountState: e.target.value as UserFilters['accountState'],
-                      }))
-                    }
-                  >
-                    <option value="all">All accounts</option>
-                    <option value="active">Active accounts</option>
-                    <option value="verified">Verified email</option>
-                    <option value="unverified">Unverified email</option>
-                    <option value="suspended">Suspended accounts</option>
                   </select>
                 </label>
 
@@ -450,70 +563,76 @@ export function AccountDirectory({ actor }: { actor: number }) {
             hideSearch
             empty="No users match the selected filters."
             columns={['Member', 'Email', 'Role & Institution', 'Status', 'Action']}
-            rows={filteredUsers.map((u) => ({
-              id: String(u.id),
-              search: [u.name, u.email, roleLabels[u.role], u.institution_name ?? ''].join(' '),
-              cells: [
-                <div className="users-member-cell">
-                  <strong>{u.name}</strong>
-                  <div className="users-member-meta">
-                    {!u.email_verified_at && (
-                      <span className="users-badge users-badge--warn">Unverified</span>
-                    )}
-                    {u.google_connected && <span className="users-badge">Google</span>}
-                    {u.moodle_linked && <span className="users-badge">Moodle</span>}
-                    {u.location && <span className="users-meta-text">{u.location}</span>}
-                  </div>
-                </div>,
-                u.email,
-                <div className="users-member-cell">
-                  <span>{roleLabels[u.role as Role] ?? u.role}</span>
-                  <small className="users-meta-text">{u.institution_name || 'Independent'}</small>
-                </div>,
-                <StatusIndicator status={u.suspended_at ? 'suspended' : 'active'} />,
-                u.id === actor ? (
-                  'Your account'
-                ) : (
-                  <WorkspaceAction
-                    action="Manage access"
-                    title={u.name}
-                    submit="Save access"
-                    save={async (data) => {
-                      await laravelWorkspace.updateAccess(
-                        u.id,
-                        fieldValue(data, 'role'),
-                        data.has('suspended'),
-                      );
-                      reload();
-                    }}
-                  >
-                    <label>
-                      Role
-                      <select name="role" defaultValue={u.role}>
-                        {Object.entries(roleLabels)
-                          .filter(
-                            ([r]) =>
-                              r === u.role ||
-                              (u.email_verified_at &&
-                                !u.suspended_at &&
-                                ['guest', 'content_manager', 'partner', 'admin'].includes(u.role) &&
-                                ['guest', 'content_manager', 'partner', 'admin'].includes(r)),
-                          )
-                          .map(([id, label]) => (
-                            <option value={id} key={id}>
-                              {label}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                    <label className="inline-checkbox">
-                      <input type="checkbox" name="suspended" defaultChecked={!!u.suspended_at} />{' '}
-                      Suspend account
-                    </label>
-                  </WorkspaceAction>
-                ),
-              ],
-            }))}
+            rows={filteredUsers.map((u) => {
+              const joined = formatJoinedDate(u.created_at);
+              return {
+                id: String(u.id),
+                search: [u.name, u.email, roleLabels[u.role], u.institution_name ?? ''].join(' '),
+                cells: [
+                  <div className="users-member-cell">
+                    <strong>{u.name}</strong>
+                    <div className="users-member-meta">
+                      {!u.email_verified_at && (
+                        <span className="users-badge users-badge--warn">Unverified</span>
+                      )}
+                      {u.google_connected && <span className="users-badge">Google</span>}
+                      {u.moodle_linked && <span className="users-badge">Moodle</span>}
+                      {u.location && <span className="users-meta-text">{u.location}</span>}
+                      {joined && <span className="users-meta-text">Joined {joined}</span>}
+                    </div>
+                  </div>,
+                  u.email,
+                  <div className="users-member-cell">
+                    <span>{roleLabels[u.role as Role] ?? u.role}</span>
+                    <small className="users-meta-text">{u.institution_name || 'Independent'}</small>
+                  </div>,
+                  <StatusIndicator status={u.suspended_at ? 'suspended' : 'active'} />,
+                  u.id === actor ? (
+                    'Your account'
+                  ) : (
+                    <WorkspaceAction
+                      action="Manage access"
+                      title={u.name}
+                      submit="Save access"
+                      save={async (data) => {
+                        await laravelWorkspace.updateAccess(
+                          u.id,
+                          fieldValue(data, 'role'),
+                          data.has('suspended'),
+                        );
+                        reload();
+                      }}
+                    >
+                      <label>
+                        Role
+                        <select name="role" defaultValue={u.role}>
+                          {Object.entries(roleLabels)
+                            .filter(
+                              ([r]) =>
+                                r === u.role ||
+                                (u.email_verified_at &&
+                                  !u.suspended_at &&
+                                  ['guest', 'content_manager', 'partner', 'admin'].includes(
+                                    u.role,
+                                  ) &&
+                                  ['guest', 'content_manager', 'partner', 'admin'].includes(r)),
+                            )
+                            .map(([id, label]) => (
+                              <option value={id} key={id}>
+                                {label}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <label className="inline-checkbox">
+                        <input type="checkbox" name="suspended" defaultChecked={!!u.suspended_at} />{' '}
+                        Suspend account
+                      </label>
+                    </WorkspaceAction>
+                  ),
+                ],
+              };
+            })}
           />
         </div>
       )}

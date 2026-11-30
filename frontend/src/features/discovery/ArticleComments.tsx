@@ -6,6 +6,7 @@ import { useCatalog } from '../../app/useCatalog';
 import { useLaravelSession } from '../../app/useLaravelSession';
 import {
   communityRepository,
+  notifyCommunityUpdated,
   type ArticleEngagementPayload,
 } from '../../services/laravel-community-repository';
 import { AccountLink } from '../accounts/AccountLink';
@@ -64,8 +65,23 @@ function LaravelArticleComments({
     setBusy(true);
     setError('');
     try {
-      await communityRepository.commentOnArticle(contentId, body.trim());
+      const created = await communityRepository.commentOnArticle(contentId, body.trim());
       setBody('');
+      setEngagement((current) => {
+        const nextComments = [
+          created,
+          ...(current?.comments ?? []).filter((c) => c.id !== created.id),
+        ].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
+        const next: ArticleEngagementPayload = {
+          likes_count: current?.likes_count ?? 0,
+          liked: current?.liked ?? false,
+          can_moderate: current?.can_moderate ?? false,
+          comments: nextComments,
+        };
+        onEngagementChange?.(next);
+        return next;
+      });
+      notifyCommunityUpdated();
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not post comment.');
@@ -78,6 +94,7 @@ function LaravelArticleComments({
     setError('');
     try {
       await communityRepository.deleteArticleComment(commentId);
+      notifyCommunityUpdated();
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not delete comment.');
@@ -88,13 +105,16 @@ function LaravelArticleComments({
     setError('');
     try {
       await communityRepository.moderateComment(commentId, hidden);
+      notifyCommunityUpdated();
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not moderate comment.');
     }
   }
 
-  const comments = engagement?.comments ?? [];
+  const comments = [...(engagement?.comments ?? [])].sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id,
+  );
 
   return (
     <section className="article-comments" aria-label="Article comments">

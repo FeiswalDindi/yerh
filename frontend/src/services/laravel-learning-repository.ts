@@ -148,6 +148,7 @@ type MoodleLaunchParams = {
   slug?: string | null;
   path?: string | null;
   school_guide?: boolean | string | null;
+  dest?: string | null;
   format?: 'json';
 };
 
@@ -158,6 +159,7 @@ const moodleLaunchQuery = (params?: MoodleLaunchParams) => {
   if (params?.school_guide && params.school_guide !== '0' && params.school_guide !== 'false') {
     query.set('school_guide', '1');
   }
+  if (params?.dest) query.set('dest', params.dest);
   if (params?.format) query.set('format', params.format);
   const qs = query.toString();
   return qs ? `?${qs}` : '';

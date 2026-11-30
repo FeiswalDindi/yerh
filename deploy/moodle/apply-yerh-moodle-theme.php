@@ -25,6 +25,7 @@ $existingHead = preg_replace('/<!-- yerh-moodle-brand-meta -->.*?<!-- \/yerh-moo
 $existingHead = preg_replace('/<!-- yerh-moodle-login-theme -->.*?<!-- \/yerh-moodle-login-theme -->/s', '', $existingHead);
 $existingHead = preg_replace('/<!-- yerh-moodle-nav-loader -->.*?<!-- \/yerh-moodle-nav-loader -->/s', '', $existingHead);
 $existingHead = preg_replace('/<!-- yerh-moodle-dark-mode -->.*?<!-- \/yerh-moodle-dark-mode -->/s', '', $existingHead);
+$existingHead = preg_replace('/<!-- yerh-moodle-chrome -->.*?<!-- \/yerh-moodle-chrome -->/s', '', $existingHead);
 $existingHead = rtrim($existingHead);
 
 $existingTop = (string) get_config('core', 'additionalhtmltopofbody');
@@ -874,6 +875,224 @@ html[data-yerh-theme="dark"] .yerh-moodle-nav-loader__slow {
 <!-- /yerh-moodle-dark-mode -->
 HTML;
 
+$yerhHubUrl = 'https://feiso.me';
+$currentYear = date('Y');
+$yerhChromeHead = <<<HTML
+
+<!-- yerh-moodle-chrome -->
+<style id="yerh-moodle-chrome-styles">
+/* Soft grey Moodle top navbar in light mode for crisp contrast against white canvas */
+html:not([data-yerh-theme="dark"]) nav.navbar.fixed-top,
+html:not([data-yerh-theme="dark"]) .navbar.fixed-top.bg-white {
+  background-color: #eef1f6 !important;
+  border-bottom: 1px solid #d5dce7 !important;
+  box-shadow: 0 1px 0 rgba(25, 44, 87, 0.05) !important;
+}
+
+/* Mobile-only Moodle App onboarding prompt banner */
+.yerh-moodle-app-banner {
+  display: none;
+}
+body.pagelayout-embedded .yerh-moodle-app-banner,
+body.pagelayout-popup .yerh-moodle-app-banner,
+body.pagelayout-print .yerh-moodle-app-banner {
+  display: none !important;
+}
+@media (max-width: 768px) {
+  .yerh-moodle-app-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 12px 4px;
+    padding: 12px 14px;
+    background: #eef3fb;
+    border: 1px solid #c9d6eb;
+    border-left: 4px solid #192c57;
+    color: #192c57;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    position: relative;
+    z-index: 20;
+  }
+  body:not(.pagelayout-login) .yerh-moodle-app-banner {
+    margin-top: calc(var(--navbar-height, 60px) + 10px);
+  }
+  html[data-yerh-theme="dark"] .yerh-moodle-app-banner {
+    background: #1a2438;
+    border-color: #31415f;
+    border-left-color: #cbae2d;
+    color: #f3f6fc;
+  }
+  .yerh-moodle-app-banner__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .yerh-moodle-app-banner__title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .yerh-moodle-app-banner__copy {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    opacity: 0.9;
+  }
+  .yerh-moodle-app-banner__copy code {
+    font-weight: 700;
+    color: inherit;
+    word-break: break-all;
+  }
+  .yerh-moodle-app-banner__close {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 18px;
+    line-height: 1;
+    padding: 2px 6px;
+    cursor: pointer;
+    opacity: 0.75;
+  }
+  .yerh-moodle-app-banner__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .yerh-moodle-app-banner__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none !important;
+    border: 1px solid #cbae2d;
+    background: #cbae2d;
+    color: #192c57 !important;
+    cursor: pointer;
+    border-radius: 0;
+  }
+  .yerh-moodle-app-banner__btn--outline {
+    background: #ffffff;
+    border-color: #192c57;
+    color: #192c57 !important;
+  }
+  html[data-yerh-theme="dark"] .yerh-moodle-app-banner__btn--outline {
+    background: #24334b;
+    border-color: #4a6289;
+    color: #f4f7fd !important;
+  }
+}
+
+/* YERH web footer on Moodle web pages (no upper CTA banner) */
+.yerh-moodle-web-footer {
+  background: #192c57;
+  color: rgba(255, 255, 255, 0.88);
+  padding: 36px 0 22px;
+  margin-top: 32px;
+  border-top: 3px solid #cbae2d;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+body.pagelayout-login .yerh-moodle-web-footer,
+body.pagelayout-embedded .yerh-moodle-web-footer,
+body.pagelayout-popup .yerh-moodle-web-footer,
+body.pagelayout-print .yerh-moodle-web-footer {
+  display: none !important;
+}
+.yerh-moodle-web-footer__inner {
+  width: min(1200px, calc(100% - 32px));
+  margin: 0 auto;
+}
+.yerh-moodle-web-footer__grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(150px, 1fr));
+  gap: 24px 32px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.yerh-moodle-web-footer__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.yerh-moodle-web-footer__logo-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.01em;
+}
+.yerh-moodle-web-footer__logo-row img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #cbae2d;
+  background: #ffffff;
+}
+.yerh-moodle-web-footer__slogan {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.78);
+  max-width: 32ch;
+}
+.yerh-moodle-web-footer__col h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #cbae2d;
+}
+.yerh-moodle-web-footer__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.yerh-moodle-web-footer__list a {
+  color: rgba(255, 255, 255, 0.88) !important;
+  text-decoration: none;
+  font-size: 13.5px;
+}
+.yerh-moodle-web-footer__list a:hover {
+  color: #cbae2d !important;
+  text-decoration: underline;
+}
+.yerh-moodle-web-footer__bottom {
+  padding-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+@media (max-width: 900px) {
+  .yerh-moodle-web-footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .yerh-moodle-web-footer__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+</style>
+<!-- /yerh-moodle-chrome -->
+HTML;
+
 $loaderTopOfBody = <<<HTML
 <!-- yerh-moodle-nav-loader-top -->
 <div id="yerh-moodle-nav-loader" class="yerh-moodle-nav-loader is-active is-booting" role="status" aria-live="polite" aria-hidden="false">
@@ -1029,7 +1248,7 @@ $loaderFooter = <<<'HTML'
     var anchor = target.closest('a[href]');
     if (!anchor) return;
     var rawHref = (anchor.getAttribute('href') || '').trim();
-    if (/^(javascript|mailto|tel):/i.test(rawHref)) return;
+    if (/^(javascript|mailto|tel|moodlemobile):/i.test(rawHref)) return;
     if (anchor.hasAttribute('download') || /forcedownload=1|\/pluginfile\.php|\/backup\/|\/export/i.test(anchor.href)) {
       lastDownloadAt = Date.now();
       return;
@@ -1151,10 +1370,188 @@ $loaderFooter = <<<'HTML'
 <!-- /yerh-moodle-dark-mode-dom -->
 HTML;
 
-set_config('additionalhtmlhead', ($existingHead !== '' ? $existingHead . "\n" : '') . $brandMetaHead . $loginThemeHead . $loaderHead . $darkModeHead);
+$yerhChromeFooter = <<<HTML
+
+<!-- yerh-moodle-chrome-dom -->
+<script>
+(function () {
+  var SITE_URL = '{$baseUrl}';
+  var HUB_URL = '{$yerhHubUrl}';
+  var LOGO_SRC = '{$inlineLogoSrc}';
+  var YEAR = '{$currentYear}';
+
+  function captureMobileLaunchCookie() {
+    if (!document.body || !document.body.classList.contains('pagelayout-login')) return;
+    var candidate = '';
+    try {
+      if (document.referrer && /\/admin\/tool\/mobile\/launch\.php\b/i.test(document.referrer)) {
+        var refUrl = new URL(document.referrer);
+        if (refUrl.origin === window.location.origin) {
+          candidate = refUrl.pathname + refUrl.search;
+        }
+      }
+      if (!candidate && window.location.search) {
+        var params = new URLSearchParams(window.location.search);
+        var wants = params.get('wantsurl') || '';
+        if (/\/admin\/tool\/mobile\/launch\.php\b/i.test(wants)) {
+          candidate = wants;
+        }
+      }
+    } catch (e) {}
+    if (candidate) {
+      document.cookie =
+        'yerh_mobile_launch_url=' +
+        encodeURIComponent(candidate) +
+        '; path=/; max-age=600; SameSite=Lax; Secure';
+    }
+  }
+
+  function bindLoginSsoCapture() {
+    captureMobileLaunchCookie();
+    var ssoLinks = document.querySelectorAll('[data-yerh-sso-link]');
+    for (var i = 0; i < ssoLinks.length; i++) {
+      ssoLinks[i].addEventListener('click', captureMobileLaunchCookie);
+    }
+  }
+
+  function mountMobileAppBanner() {
+    var ua = navigator.userAgent || '';
+    if (/MoodleMobile/i.test(ua)) return;
+    if (document.body && /(pagelayout-embedded|pagelayout-popup|pagelayout-print)/.test(document.body.className)) {
+      return;
+    }
+    try {
+      if (sessionStorage.getItem('yerh.moodle.appbanner.dismissed') === '1') return;
+    } catch (e) {}
+    if (document.getElementById('yerh-moodle-app-banner')) return;
+
+    var banner = document.createElement('aside');
+    banner.id = 'yerh-moodle-app-banner';
+    banner.className = 'yerh-moodle-app-banner';
+    banner.setAttribute('aria-label', 'Open in Moodle App');
+    banner.innerHTML =
+      '<div class="yerh-moodle-app-banner__head">' +
+      '<div>' +
+      '<p class="yerh-moodle-app-banner__title">Better tracking in the Moodle App</p>' +
+      '<p class="yerh-moodle-app-banner__copy">Open YERH Learning in the official app, or paste <code>' + SITE_URL + '</code> if asked for your site.</p>' +
+      '</div>' +
+      '<button type="button" class="yerh-moodle-app-banner__close" aria-label="Dismiss Moodle App banner">&times;</button>' +
+      '</div>' +
+      '<div class="yerh-moodle-app-banner__actions">' +
+      '<a class="yerh-moodle-app-banner__btn" href="' + HUB_URL + '/moodle/launch?dest=app">Open in Moodle App</a>' +
+      '<button type="button" class="yerh-moodle-app-banner__btn yerh-moodle-app-banner__btn--outline" id="yerh-moodle-banner-copy">Copy site URL</button>' +
+      '</div>';
+
+    var closeBtn = banner.querySelector('.yerh-moodle-app-banner__close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        try {
+          sessionStorage.setItem('yerh.moodle.appbanner.dismissed', '1');
+        } catch (e) {}
+        banner.remove();
+      });
+    }
+
+    var copyBtn = banner.querySelector('#yerh-moodle-banner-copy');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(SITE_URL).then(function () {
+            copyBtn.textContent = 'Copied URL';
+            setTimeout(function () { copyBtn.textContent = 'Copy site URL'; }, 2400);
+          }).catch(function () {});
+        }
+      });
+    }
+
+    var page = document.getElementById('page');
+    if (page && page.firstChild) {
+      page.insertBefore(banner, page.firstChild);
+    } else if (document.body) {
+      document.body.insertBefore(banner, document.body.firstChild);
+    }
+  }
+
+  function mountWebFooter() {
+    var ua = navigator.userAgent || '';
+    if (/MoodleMobile/i.test(ua)) return;
+    if (!document.body || /(pagelayout-login|pagelayout-embedded|pagelayout-popup|pagelayout-print)/.test(document.body.className)) {
+      return;
+    }
+    if (document.getElementById('yerh-moodle-web-footer')) return;
+
+    var footer = document.createElement('footer');
+    footer.id = 'yerh-moodle-web-footer';
+    footer.className = 'yerh-moodle-web-footer';
+    footer.innerHTML =
+      '<div class="yerh-moodle-web-footer__inner">' +
+      '<div class="yerh-moodle-web-footer__grid">' +
+      '<div class="yerh-moodle-web-footer__brand">' +
+      '<a href="' + HUB_URL + '/" class="yerh-moodle-web-footer__logo-row">' +
+      '<img src="' + LOGO_SRC + '" alt="YERH Learning" width="34" height="34" />' +
+      '<span>Young Entrepreneurs Research Hub</span>' +
+      '</a>' +
+      '<p class="yerh-moodle-web-footer__slogan">Practical entrepreneurship courses, guided venture pathways, and certifications.</p>' +
+      '</div>' +
+      '<div class="yerh-moodle-web-footer__col">' +
+      '<h3>About Us</h3>' +
+      '<ul class="yerh-moodle-web-footer__list">' +
+      '<li><a href="' + HUB_URL + '/forums">Forums</a></li>' +
+      '<li><a href="' + HUB_URL + '/events">Events</a></li>' +
+      '<li><a href="' + HUB_URL + '/groups">Groups</a></li>' +
+      '<li><a href="' + HUB_URL + '/learn">Our Courses</a></li>' +
+      '</ul>' +
+      '</div>' +
+      '<div class="yerh-moodle-web-footer__col">' +
+      '<h3>Quick Links</h3>' +
+      '<ul class="yerh-moodle-web-footer__list">' +
+      '<li><a href="' + HUB_URL + '/dashboard">YERH Dashboard</a></li>' +
+      '<li><a href="' + HUB_URL + '/privacy">Privacy Policy</a></li>' +
+      '<li><a href="' + HUB_URL + '/terms">Terms &amp; Conditions</a></li>' +
+      '<li><a href="' + HUB_URL + '/publications/stories">Success Stories</a></li>' +
+      '</ul>' +
+      '</div>' +
+      '<div class="yerh-moodle-web-footer__col">' +
+      '<h3>Learning Hub</h3>' +
+      '<ul class="yerh-moodle-web-footer__list">' +
+      '<li><a href="' + SITE_URL + '/my/courses.php">My Courses</a></li>' +
+      '<li><a href="' + HUB_URL + '/moodle/launch?dest=app">Open in Moodle App</a></li>' +
+      '<li><a href="' + HUB_URL + '/publications">Publications</a></li>' +
+      '<li><a href="' + HUB_URL + '/cookies">Cookies &amp; Preferences</a></li>' +
+      '</ul>' +
+      '</div>' +
+      '</div>' +
+      '<div class="yerh-moodle-web-footer__bottom">' +
+      '<span>&copy; ' + YEAR + ' Young Entrepreneurs Research Hub. All rights reserved.</span>' +
+      '<span>Moodle Site URL: ' + SITE_URL + '</span>' +
+      '</div>' +
+      '</div>';
+
+    var host = document.getElementById('page') || document.body;
+    host.appendChild(footer);
+  }
+
+  function initChrome() {
+    bindLoginSsoCapture();
+    mountMobileAppBanner();
+    mountWebFooter();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initChrome);
+  } else {
+    initChrome();
+  }
+})();
+</script>
+<!-- /yerh-moodle-chrome-dom -->
+HTML;
+
+set_config('additionalhtmlhead', ($existingHead !== '' ? $existingHead . "\n" : '') . $brandMetaHead . $loginThemeHead . $loaderHead . $darkModeHead . $yerhChromeHead);
 set_config('additionalhtmltopofbody', ($existingTop !== '' ? $existingTop . "\n" : '') . $loaderTopOfBody);
-set_config('additionalhtmlfooter', $loaderFooter);
+set_config('additionalhtmlfooter', $loaderFooter . $yerhChromeFooter);
 set_config('passwordpolicy', 0);
+set_config('minpasswordlength', 8);
 set_config('authloginviaemail', 1);
 set_config('enablemobilewebservice', 1);
 set_config('typeoflogin', 2, 'tool_mobile');

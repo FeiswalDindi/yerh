@@ -20,15 +20,18 @@ export function MoodleLaunchPage() {
   const slug = params.get('slug');
   const path = params.get('path');
   const schoolGuide = params.get('school_guide');
+  const dest = params.get('dest');
   const directTarget = learningRepository.moodleApiLaunchUrl({
     slug,
     path,
     school_guide: schoolGuide,
+    dest,
   });
   const jsonTarget = learningRepository.moodleApiLaunchUrl({
     slug,
     path,
     school_guide: schoolGuide,
+    dest,
     format: 'json',
   });
   const readyToLaunch = Boolean(session && !session.loading && session.profile?.email_verified);

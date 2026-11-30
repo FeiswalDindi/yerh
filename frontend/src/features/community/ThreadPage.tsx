@@ -9,6 +9,7 @@ import { isPublishedSession } from '../../domain/events';
 import { can } from '../../domain/roles';
 import {
   communityRepository,
+  notifyCommunityUpdated,
   type ThreadDetailPayload,
 } from '../../services/laravel-community-repository';
 import { PageIntro } from '../../shared/PageIntro';
@@ -83,6 +84,7 @@ function LaravelThreadPage() {
     try {
       await communityRepository.createReply(detail.thread.id, body.trim());
       setBody('');
+      notifyCommunityUpdated();
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not post reply.');
@@ -142,7 +144,9 @@ function LaravelThreadPage() {
 
   const thread = detail?.thread;
   const acceptedReply = detail?.replies.find((r) => r.id === thread?.accepted_reply_id);
-  const forumBackHref = thread?.forum_slug ? `/forums?forum=${encodeURIComponent(thread.forum_slug)}` : '/forums';
+  const forumBackHref = thread?.forum_slug
+    ? `/forums?forum=${encodeURIComponent(thread.forum_slug)}`
+    : '/forums';
 
   return (
     <>
@@ -251,8 +255,7 @@ function LaravelThreadPage() {
                   )}
 
                   <h2>
-                    {detail.replies.length}{' '}
-                    {detail.replies.length === 1 ? 'reply' : 'replies'}
+                    {detail.replies.length} {detail.replies.length === 1 ? 'reply' : 'replies'}
                   </h2>
 
                   {detail.replies.map((reply) => {

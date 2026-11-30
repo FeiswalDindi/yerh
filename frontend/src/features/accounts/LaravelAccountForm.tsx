@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, CircleAlert } from 'lucide-react';
+import { ArrowRight, CircleAlert, MailCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLaravelSession } from '../../app/useLaravelSession';
 import {
@@ -65,6 +65,8 @@ export function LaravelAccountForm({
   const redirectTarget = queryParams.get('redirect') ?? undefined;
   const [busy, setBusy] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
+  const [resetSentEmail, setResetSentEmail] = useState('');
+  const [resendCountdown, setResendCountdown] = useState(0);
   const [termsOpen, setTermsOpen] = useState(false);
   const [error, setError] = useState(() => oauthErrorMessages[oauthErrorCode] ?? '');
   const [notice, setNotice] = useState('');
@@ -73,11 +75,24 @@ export function LaravelAccountForm({
     institution && institution !== 'yerh' ? institution : '',
   );
   const [location, setLocation] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [confirmTouched, setConfirmTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
     setError(oauthErrorMessages[oauthErrorCode] ?? '');
   }, [oauthErrorCode]);
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCountdown((current) => (current <= 1 ? 0 : current - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCountdown]);
 
   useEffect(() => {
     if (!register || profile) return;
@@ -132,18 +147,32 @@ export function LaravelAccountForm({
     const field = (key: string) => String(data.get(key) ?? '');
 
     if (forgotMode) {
+      const targetEmail = field('email').trim();
       void perform(async () => {
-        const message = await localLaravelIdentity.forgotPassword(field('email').trim());
+        const message = await localLaravelIdentity.forgotPassword(targetEmail);
+        setResetSentEmail(targetEmail);
+        setResendCountdown(60);
         setNotice(message);
       });
       return;
     }
 
-    if (register && field('password') !== field('password_confirmation')) {
-      setNotice('');
-      setError('Password confirmation does not match.');
-      onErrorFeedback?.();
-      return;
+    if (register) {
+      setSubmitted(true);
+      const pw = field('password');
+      const pwConfirm = field('password_confirmation');
+      if (pw.length < 8) {
+        setNotice('');
+        setError('Password must be at least 8 characters.');
+        onErrorFeedback?.();
+        return;
+      }
+      if (pw !== pwConfirm) {
+        setNotice('');
+        setError('Password confirmation does not match.');
+        onErrorFeedback?.();
+        return;
+      }
     }
 
     const credentials = { email: field('email').trim(), password: field('password') };
@@ -208,10 +237,14 @@ export function LaravelAccountForm({
   return (
     <>
       <header className="account-heading">
-        <h2 id="account-title">{forgotMode ? 'Reset your password' : title}</h2>
+        <h2 id="account-title">
+          {forgotMode ? (resetSentEmail ? 'Check your inbox' : 'Reset your password') : title}
+        </h2>
         <p id="account-description">
           {forgotMode
-            ? 'Enter your email address and we will send you a password reset link.'
+            ? resetSentEmail
+              ? `We sent password reset instructions to ${resetSentEmail}.`
+              : 'Enter your email address and we will send you a password reset link.'
             : register
               ? 'Create your Youth Entrepreneurship Resource Hub account.'
               : 'Access your YERH workspace.'}
@@ -287,46 +320,108 @@ export function LaravelAccountForm({
           </Link>
         </div>
       ) : forgotMode ? (
-        <>
-          <form
-            className="account-form"
-            onSubmit={submit}
-            onInvalidCapture={() => onErrorFeedback?.()}
-          >
+        resetSentEmail ? (
+          <div className="account-reset-sent">
+            <span className="account-reset-icon" aria-hidden="true">
+              <MailCheck size={24} />
+            </span>
             {feedbackBanner}
-            <label className="account-field">
-              Email address
-              <input
-                name="email"
-                type="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                maxLength={254}
-              />
-            </label>
-            <button className="button account-submit" type="submit" disabled={busy}>
-              {busy ? 'Sending link…' : 'Send reset link'}
-              <ArrowRight size={18} aria-hidden="true" />
-            </button>
-          </form>
-          <p className="account-switch">
-            Remembered your password?{' '}
+            <p className="account-reset-copy">
+              Open the link in your email to choose a new password. If you do not see it within a
+              minute, check your spam or junk folder.
+            </p>
             <button
-              className="account-link"
               type="button"
-              disabled={busy}
-              onClick={() => {
-                setForgotMode(false);
-                setError('');
-                setNotice('');
-              }}
+              className="button account-submit"
+              disabled={busy || resendCountdown > 0}
+              onClick={() =>
+                void perform(async () => {
+                  const message = await localLaravelIdentity.forgotPassword(resetSentEmail);
+                  setResendCountdown(60);
+                  setNotice(message);
+                })
+              }
             >
-              Back to sign in
+              {busy
+                ? 'Sending link…'
+                : resendCountdown > 0
+                  ? `Resend link in ${resendCountdown}s`
+                  : 'Resend reset link'}
             </button>
-          </p>
-        </>
+            <div className="account-reset-actions">
+              <button
+                type="button"
+                className="account-link"
+                disabled={busy}
+                onClick={() => {
+                  setResetSentEmail('');
+                  setResendCountdown(0);
+                  setError('');
+                  setNotice('');
+                }}
+              >
+                Use a different email
+              </button>
+              <button
+                className="account-link"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setForgotMode(false);
+                  setResetSentEmail('');
+                  setResendCountdown(0);
+                  setError('');
+                  setNotice('');
+                }}
+              >
+                Back to sign in
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <form
+              className="account-form"
+              onSubmit={submit}
+              onInvalidCapture={() => onErrorFeedback?.()}
+            >
+              {feedbackBanner}
+              <label className="account-field">
+                Email address
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  maxLength={254}
+                />
+              </label>
+              <button className="button account-submit" type="submit" disabled={busy}>
+                {busy ? 'Sending link…' : 'Send reset link'}
+                <ArrowRight size={18} aria-hidden="true" />
+              </button>
+            </form>
+            <p className="account-switch">
+              Remembered your password?{' '}
+              <button
+                className="account-link"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setForgotMode(false);
+                  setResetSentEmail('');
+                  setResendCountdown(0);
+                  setError('');
+                  setNotice('');
+                }}
+              >
+                Back to sign in
+              </button>
+            </p>
+          </>
+        )
       ) : (
         <>
           {feedbackBanner}
@@ -354,7 +449,7 @@ export function LaravelAccountForm({
               </p>
             )}
             {register && (
-              <>
+              <div className="account-field-row">
                 <label className="account-field">
                   First name
                   <input
@@ -375,7 +470,7 @@ export function LaravelAccountForm({
                     maxLength={80}
                   />
                 </label>
-              </>
+              </div>
             )}
             <label className="account-field">
               Email address
@@ -431,16 +526,41 @@ export function LaravelAccountForm({
             <PasswordField
               className="account-field"
               autoComplete={register ? 'new-password' : 'current-password'}
+              value={register ? password : undefined}
+              onChange={
+                register
+                  ? (val) => {
+                      setPassword(val);
+                      if (!passwordTouched && val.length > 0) setPasswordTouched(true);
+                    }
+                  : undefined
+              }
             />
             {register ? (
               <>
-                <p className="form-note">Use at least 6 characters.</p>
+                {(passwordTouched || submitted) && password.length < 8 && (
+                  <p className="account-field-hint" role="alert">
+                    Password must be at least 8 characters.
+                  </p>
+                )}
                 <PasswordField
                   className="account-field"
                   label="Confirm password"
                   name="password_confirmation"
                   autoComplete="new-password"
+                  value={passwordConfirmation}
+                  onChange={(val) => {
+                    setPasswordConfirmation(val);
+                    if (!confirmTouched && val.length > 0) setConfirmTouched(true);
+                  }}
                 />
+                {(confirmTouched || submitted) &&
+                  passwordConfirmation.length > 0 &&
+                  passwordConfirmation !== password && (
+                    <p className="account-field-hint" role="alert">
+                      Password confirmation does not match.
+                    </p>
+                  )}
                 <div className="account-agreement">
                   <label className="account-checkbox">
                     <input type="checkbox" name="terms" required />
@@ -461,7 +581,7 @@ export function LaravelAccountForm({
                 </div>
               </>
             ) : (
-              <div className="account-agreement">
+              <div className="account-agreement account-agreement--row">
                 <label className="account-checkbox">
                   <input type="checkbox" name="remember" />
                   <span>Keep me signed in</span>
@@ -471,6 +591,8 @@ export function LaravelAccountForm({
                   className="account-link"
                   onClick={() => {
                     setForgotMode(true);
+                    setResetSentEmail('');
+                    setResendCountdown(0);
                     setError('');
                     setNotice('');
                   }}

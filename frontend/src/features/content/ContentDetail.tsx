@@ -24,6 +24,7 @@ import {
 import { isPublishedSession } from '../../domain/events';
 import {
   communityRepository,
+  notifyCommunityUpdated,
   type ArticleEngagementPayload,
 } from '../../services/laravel-community-repository';
 import { SmartImage } from '../../shared/SmartImage';
@@ -144,6 +145,7 @@ export function ContentDetail({ dashboard = false }: { dashboard?: boolean }) {
               can_moderate: false,
             },
       );
+      notifyCommunityUpdated();
     } catch {
       setMessage('Could not update like right now.');
     } finally {

@@ -16,8 +16,20 @@ export function ContentProvider({
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const refresh = () => setAttempt((value) => value + 1);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'yerh.cms.updated_at') refresh();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
     window.addEventListener('yerh:editorial-updated', refresh);
-    return () => window.removeEventListener('yerh:editorial-updated', refresh);
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('yerh:editorial-updated', refresh);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
   useEffect(() => {
     const controller = new AbortController();

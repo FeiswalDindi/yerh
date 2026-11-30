@@ -6,6 +6,8 @@ html {
   scroll-padding-top: 110px;
   overflow-x: hidden;
   max-width: 100vw;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 body {
   margin: 0;
@@ -28,8 +30,17 @@ button,
 a,
 input,
 select,
-textarea {
+textarea,
+[role='button'] {
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+@media (max-width: 1000px) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  select,
+  textarea {
+    font-size: max(16px, 1rem) !important;
+  }
 }
 button {
   cursor: pointer;

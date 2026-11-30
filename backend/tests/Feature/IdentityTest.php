@@ -20,10 +20,10 @@ final class IdentityTest extends TestCase
     public function test_guests_can_register_verify_sign_out_and_sign_back_in(): void
     {
         Notification::fake();
-        $credentials = ['email' => 'learner@example.test', 'password' => 'Riv3r!'];
+        $credentials = ['email' => 'learner@example.test', 'password' => 'Riv3r!99'];
         $this->postJson(self::API.'/register', [
             'email' => $credentials['email'], 'name' => 'Test Learner',
-            'password' => 'Riv3r', 'password_confirmation' => 'Riv3r',
+            'password' => 'Riv3r!1', 'password_confirmation' => 'Riv3r!1',
         ])->assertUnprocessable()->assertJsonValidationErrors('password');
 
         $this->postJson(self::API.'/register', [
@@ -185,7 +185,7 @@ final class IdentityTest extends TestCase
             ->assertJsonPath('data.affiliation.slug', 'kca-hub');
     }
 
-    public function test_register_validates_terms_when_present_accepts_single_char_names_and_keeps_6_char_password(): void
+    public function test_register_validates_terms_when_present_accepts_single_char_names_and_enforces_8_char_password(): void
     {
         Notification::fake();
 
@@ -193,8 +193,8 @@ final class IdentityTest extends TestCase
             'first_name' => 'J',
             'last_name' => 'K',
             'email' => 'jk@example.test',
-            'password' => 'abc123',
-            'password_confirmation' => 'abc123',
+            'password' => 'abc12345',
+            'password_confirmation' => 'abc12345',
             'terms' => false,
         ])->assertUnprocessable()->assertJsonValidationErrors('terms');
 
@@ -202,8 +202,8 @@ final class IdentityTest extends TestCase
             'first_name' => 'J',
             'last_name' => 'K',
             'email' => 'jk@example.test',
-            'password' => 'abc123',
-            'password_confirmation' => 'abc123',
+            'password' => 'abc12345',
+            'password_confirmation' => 'abc12345',
             'terms' => true,
         ])->assertCreated()
             ->assertJsonPath('data.first_name', 'J')

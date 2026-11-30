@@ -250,12 +250,12 @@ final class GoogleAuthTest extends TestCase
             ->assertJsonPath('data.has_password', false);
 
         $this->postJson('/api/v1/auth/change-password', [
-            'password' => 'MyPass',
-            'password_confirmation' => 'MyPass',
+            'password' => 'MyPass12!',
+            'password_confirmation' => 'MyPass12!',
         ])->assertOk()
             ->assertJsonPath('data.message', 'Your password has been set.');
 
-        $this->assertTrue(Hash::check('MyPass', (string) $user->fresh()->password));
+        $this->assertTrue(Hash::check('MyPass12!', (string) $user->fresh()->password));
 
         $this->getJson('/api/v1/auth/me')
             ->assertOk()

@@ -551,7 +551,8 @@ final class CommunityController extends Controller
 
         $count = DB::table('editorial_likes')->where('content_id', $contentId)->count();
 
-        return response()->json(['data' => ['liked' => $liked, 'likes_count' => $count]]);
+        return response()->json(['data' => ['liked' => $liked, 'likes_count' => $count]])
+            ->header('Cache-Control', 'no-store');
     }
 
     public function storeArticleComment(Request $request, string $contentId): JsonResponse
@@ -583,7 +584,7 @@ final class CommunityController extends Controller
                 'can_delete' => true,
                 'created_at' => $now->toIso8601String(),
             ],
-        ], 201);
+        ], 201)->header('Cache-Control', 'no-store');
     }
 
     public function deleteArticleComment(Request $request, int $id): JsonResponse
@@ -617,6 +618,7 @@ final class CommunityController extends Controller
             ->join('users as u', 'u.id', '=', 'c.user_id')
             ->where('c.hidden', false)
             ->orderByDesc('c.created_at')
+            ->orderByDesc('c.id')
             ->limit(10)
             ->get(['c.id', 'c.user_id', 'c.content_id', 'u.name as author_name', 'u.role as author_role', 'c.body', 'c.created_at'])
             ->flatMap(function ($row) use ($publishedEditorial, $kindPaths) {
@@ -649,6 +651,7 @@ final class CommunityController extends Controller
             ->where('r.hidden', false)
             ->where('f.is_active', true)
             ->orderByDesc('r.created_at')
+            ->orderByDesc('r.id')
             ->limit(10)
             ->get(['r.id', 'r.thread_id', 't.title', 'r.author_id', 'u.name as author_name', 'u.role as author_role', 'r.body', 'r.created_at'])
             ->map(fn ($row) => [
@@ -664,8 +667,8 @@ final class CommunityController extends Controller
             ]);
 
         $comments = $articleComments->merge($forumReplies)
-            ->sortByDesc('created_at')
-            ->take(4)
+            ->sortByDesc(fn (array $item): int => strtotime((string) ($item['created_at'] ?? '')) ?: 0)
+            ->take(5)
             ->values();
 
         $popularity = DB::table('editorial_likes')

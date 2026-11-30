@@ -175,6 +175,9 @@ export function VisualCmsStudio() {
 
   useEffect(() => {
     void loadWorkspace();
+    const onRefresh = () => void loadWorkspace();
+    window.addEventListener('yerh:dashboard-refresh', onRefresh);
+    return () => window.removeEventListener('yerh:dashboard-refresh', onRefresh);
   }, [loadWorkspace]);
 
   const activeSection = tabSectionMap[activeTab];
@@ -253,6 +256,11 @@ export function VisualCmsStudio() {
         `Published ${publishedResults.map((r) => `${r.section} v${r.version}`).join(' & ')} live to the website.`,
       );
       window.dispatchEvent(new Event('yerh:editorial-updated'));
+      try {
+        localStorage.setItem('yerh.cms.updated_at', String(Date.now()));
+      } catch {
+        // Ignore storage restrictions
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not publish changes.');
     } finally {
@@ -436,6 +444,11 @@ export function VisualCmsStudio() {
       await loadWorkspace();
       setNotice(`Restored ${result.section} as v${result.version} and published live.`);
       window.dispatchEvent(new Event('yerh:editorial-updated'));
+      try {
+        localStorage.setItem('yerh.cms.updated_at', String(Date.now()));
+      } catch {
+        // Ignore storage restrictions
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not restore revision.');
     } finally {
@@ -857,7 +870,14 @@ export function VisualCmsStudio() {
 
                     {activeTab === 'homepage' && (
                       <div className="cms-preview-block">
-                        <FeatureCarousel previewSlideIndex={selectedSlide} />
+                        {previewCatalog.site.homeSections.hero !== false ? (
+                          <FeatureCarousel previewSlideIndex={selectedSlide} />
+                        ) : (
+                          <div className="profile-panel">
+                            <span className="eyebrow">Hero Slider</span>
+                            <p>The homepage hero slider is turned off.</p>
+                          </div>
+                        )}
                         <div className="profile-panel">
                           <span className="eyebrow">Visible sections</span>
                           <p>
@@ -895,34 +915,44 @@ export function VisualCmsStudio() {
 
                     {activeTab === 'pages' && (
                       <div className="cms-preview-block">
-                        <header
-                          className={[
-                            'page-intro',
-                            previewPage?.heroImage?.trim()
-                              ? `has-hero-image hero-overlay-${previewPage.heroOverlay ?? 'navy'}`
-                              : '',
-                          ]
-                            .filter(Boolean)
-                            .join(' ')}
-                          style={{ borderRadius: '0.6rem' }}
-                        >
-                          {previewPage?.heroImage?.trim() && (
-                            <div className="page-intro-media" aria-hidden="true">
-                              <SmartImage
-                                src={previewPage.heroImage}
-                                alt={previewPage.heroImageAlt || ''}
-                                priority
-                                targetWidth={1200}
-                              />
-                              <div className="page-intro-scrim" />
-                            </div>
-                          )}
-                          <div className="container">
-                            <span className="eyebrow">{previewPage?.eyebrow || 'YERH'}</span>
-                            <h1>{previewPage?.title || 'Page heading'}</h1>
-                            <p className="intro-description">{previewPage?.description || ''}</p>
+                        {previewPage?.showHero === false ? (
+                          <div className="profile-panel">
+                            <span className="eyebrow">{previewPage.eyebrow || 'Page hero'}</span>
+                            <p>
+                              The hero banner for <strong>{normalizedSelectedPagePath}</strong> is
+                              turned off. Breadcrumbs remain visible.
+                            </p>
                           </div>
-                        </header>
+                        ) : (
+                          <header
+                            className={[
+                              'page-intro',
+                              previewPage?.heroImage?.trim()
+                                ? `has-hero-image hero-overlay-${previewPage.heroOverlay ?? 'navy'}`
+                                : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                            style={{ borderRadius: '0.6rem' }}
+                          >
+                            {previewPage?.heroImage?.trim() && (
+                              <div className="page-intro-media" aria-hidden="true">
+                                <SmartImage
+                                  src={previewPage.heroImage}
+                                  alt={previewPage.heroImageAlt || ''}
+                                  priority
+                                  targetWidth={1200}
+                                />
+                                <div className="page-intro-scrim" />
+                              </div>
+                            )}
+                            <div className="container">
+                              <span className="eyebrow">{previewPage?.eyebrow || 'YERH'}</span>
+                              <h1>{previewPage?.title || 'Page heading'}</h1>
+                              <p className="intro-description">{previewPage?.description || ''}</p>
+                            </div>
+                          </header>
+                        )}
                         {previewPage?.sections.map((sec, idx) => (
                           <article className="profile-panel" key={idx}>
                             <h2>{sec.title}</h2>

@@ -22,11 +22,11 @@ html:has(.account-dialog[open]) {
 }
 
 .account-card {
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 24px);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
-  padding: clamp(24px, 5vw, 42px);
+  padding: clamp(18px, 3vw, 26px) clamp(20px, 4vw, 34px);
   background: var(--yerh-white);
   border: 2px solid var(--yerh-border);
   box-shadow: 0 16px 48px #11203e38;
@@ -190,12 +190,12 @@ html:has(.account-dialog[open]) {
 .account-brand {
   display: block;
   width: fit-content;
-  margin: 0 auto 16px;
+  margin: 0 auto 10px;
 }
 
 .account-brand img {
-  width: 104px;
-  height: 104px;
+  width: 94px;
+  height: 94px;
   border-radius: 50%;
   object-fit: cover;
   background: #ffffff;
@@ -214,7 +214,7 @@ html:has(.account-dialog[open]) {
 }
 
 .account-heading {
-  margin-bottom: 26px;
+  margin-bottom: 14px;
 }
 
 .account-heading h2,
@@ -223,45 +223,65 @@ html:has(.account-dialog[open]) {
 }
 
 .account-heading h2 {
-  font-size: clamp(30px, 5vw, 40px);
-  letter-spacing: -1.2px;
+  font-size: clamp(24px, 4vw, 30px);
+  letter-spacing: -0.9px;
 }
 
 .account-heading p {
-  margin-top: 8px;
+  margin-top: 4px;
+  font-size: 13.5px;
   color: var(--yerh-muted);
 }
 
 .account-form {
   display: grid;
-  gap: 17px;
+  gap: 10px;
+}
+
+.account-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 420px) {
+  .account-field-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .account-field {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   color: var(--yerh-navy);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 550;
 }
 
 .account-field input {
   width: 100%;
-  min-height: 48px;
-  padding: 9px 12px;
+  min-height: 42px;
+  padding: 7px 11px;
   border: 1px solid #adb3c2;
   border-radius: 6px;
   background: var(--yerh-white);
   color: var(--yerh-ink);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 400;
 }
 
+.account-field-hint {
+  margin: -4px 0 0;
+  color: #b42318;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
 .account-submit {
-  min-height: 50px;
+  min-height: 44px;
   gap: 10px;
   border-radius: 6px;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .account-submit:hover {
@@ -269,27 +289,27 @@ html:has(.account-dialog[open]) {
 }
 
 .account-provider {
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .account-provider--top {
   margin-top: 0;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .account-divider {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   color: var(--yerh-muted);
-  font-size: 13px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
 .account-provider--top .account-divider {
-  margin-top: 16px;
+  margin-top: 10px;
   margin-bottom: 0;
 }
 
@@ -376,7 +396,52 @@ html:has(.account-dialog[open]) {
 .account-switch,
 .account-status {
   color: var(--yerh-muted);
-  font-size: 14px;
+  font-size: 13.5px;
+}
+
+.account-agreement--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.account-reset-sent {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.account-reset-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--yerh-gold-light);
+  color: var(--yerh-navy);
+}
+
+.account-reset-copy {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--yerh-muted);
+}
+
+.account-reset-sent .account-submit {
+  width: 100%;
+}
+
+.account-reset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  padding-top: 4px;
+  font-size: 13px;
 }
 
 .account-checkbox {
@@ -415,10 +480,16 @@ html:has(.account-dialog[open]) {
 }
 
 .account-switch {
-  margin-top: 22px;
-  padding-top: 18px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--yerh-border);
   text-align: center;
+}
+
+.account-switch + .account-switch {
+  margin-top: 6px;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .account-preview {

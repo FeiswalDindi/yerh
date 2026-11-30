@@ -264,7 +264,8 @@
 
 .dashboard-drawer {
   position: fixed;
-  width: min(345px, calc(100vw - 28px));
+  width: min(345px, 50vw);
+  max-width: 50vw;
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
@@ -274,6 +275,7 @@
   color: var(--yerh-ink);
   background: var(--yerh-white);
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior-y: contain;
 }
 
@@ -461,6 +463,14 @@ html:has(.dashboard-drawer[open], .dashboard-notifications-dialog[open]) {
   height: 70px;
   margin: 0;
   font-size: 24px;
+  overflow: hidden;
+}
+
+.dashboard-profile-summary .avatar-initials img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .dashboard-profile-card h2 {
@@ -947,6 +957,14 @@ html:has(.dashboard-drawer[open], .dashboard-notifications-dialog[open]) {
 @media (max-width: 600px) {
   .guest-resource-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-drawer-inner {
+    padding: 10px 10px 20px;
+  }
+
+  .dashboard-drawer-header h2 {
+    font-size: 18px;
   }
 }
 

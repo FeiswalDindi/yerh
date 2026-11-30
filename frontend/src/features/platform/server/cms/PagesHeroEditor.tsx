@@ -51,6 +51,7 @@ function isPageCustomized(path: string, site: SiteContent): boolean {
   const fallback = getDefaultManagedPage(path);
   if (!fallback) return true;
   return (
+    stored.showHero === false ||
     stored.eyebrow !== fallback.eyebrow ||
     stored.title !== fallback.title ||
     stored.description !== fallback.description ||
@@ -175,6 +176,7 @@ export function PagesHeroEditor({
   const heroDirty = Boolean(
     baselineSite &&
     JSON.stringify({
+      showHero: page.showHero !== false,
       eyebrow: page.eyebrow,
       title: page.title,
       description: page.description,
@@ -183,6 +185,7 @@ export function PagesHeroEditor({
       heroOverlay: page.heroOverlay ?? 'navy',
     }) !==
       JSON.stringify({
+        showHero: baselinePage.showHero !== false,
         eyebrow: baselinePage.eyebrow,
         title: baselinePage.title,
         description: baselinePage.description,
@@ -492,6 +495,23 @@ export function PagesHeroEditor({
           </div>
         </div>
 
+        <div className="cms-item-card" style={{ marginBottom: '0.85rem' }}>
+          <label className="inline-checkbox">
+            <input
+              type="checkbox"
+              checked={page.showHero !== false}
+              onChange={(e) => updatePage({ showHero: e.target.checked })}
+            />{' '}
+            <strong>Show page hero section</strong>
+          </label>
+          {page.showHero === false && (
+            <p className="cms-helper-text" style={{ marginTop: '0.35rem' }}>
+              The hero banner is turned off on <code>{activePath}</code>. Breadcrumbs remain
+              visible.
+            </p>
+          )}
+        </div>
+
         <div className="cms-field-grid">
           <label className="cms-field-label">
             Hero eyebrow / breadcrumb label
@@ -558,6 +578,7 @@ export function PagesHeroEditor({
                     return;
                   }
                   updatePage({
+                    showHero: baselinePage.showHero,
                     eyebrow: baselinePage.eyebrow,
                     title: baselinePage.title,
                     description: baselinePage.description,

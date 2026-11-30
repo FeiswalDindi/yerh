@@ -35,7 +35,7 @@ final class IdentityController extends Controller
             'last_name' => ['required_without:name', 'nullable', 'string', 'min:1', 'max:80'],
             'name' => ['required_without_all:first_name,last_name', 'nullable', 'string', 'min:1', 'max:120'],
             'email' => ['required', 'email', 'max:254', 'unique:users,email'],
-            'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(6)],
+            'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(8)],
             'institution' => ['nullable', 'string', 'max:120'],
             'location' => ['nullable', 'string', 'min:2', 'max:120'],
             'terms' => ['sometimes', 'accepted'],
@@ -187,7 +187,7 @@ final class IdentityController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:254'],
-            'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(6)],
+            'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(8)],
         ]);
 
         $resetUser = null;
@@ -230,9 +230,9 @@ final class IdentityController extends Controller
         $hadPassword = $actor->hasPassword();
         $data = $request->validate($hadPassword ? [
             'current_password' => ['required', 'string', 'current_password'],
-            'password' => ['required', 'string', 'max:128', 'confirmed', 'different:current_password', Password::min(6)],
+            'password' => ['required', 'string', 'max:128', 'confirmed', 'different:current_password', Password::min(8)],
         ] : [
-            'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(6)],
+            'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(8)],
         ]);
 
         $actor->forceFill([

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, QrCode, Smartphone } from 'lucide-react';
 import QRCode from 'qrcode';
+import { useLaravelSession } from '../../../app/useLaravelSession';
+import { learningRepository } from '../../../services/laravel-learning-repository';
 import { WorkspaceDialog } from '../workspace/WorkspaceControls';
 
 const DEFAULT_MOODLE_URL = (import.meta.env?.VITE_MOODLE_URL || 'https://learn.feiso.me').replace(
@@ -15,7 +17,15 @@ export function moodleAppDeepLink(siteUrl: string): string {
   return 'moodlemobile://' + siteUrl.replace(/\/+$/, '');
 }
 
-function MoodleAppQrDialog({ siteUrl, compact = false }: { siteUrl: string; compact?: boolean }) {
+function MoodleAppQrDialog({
+  siteUrl,
+  appHref,
+  compact = false,
+}: {
+  siteUrl: string;
+  appHref: string;
+  compact?: boolean;
+}) {
   const [qrSrc, setQrSrc] = useState('');
   const [copied, setCopied] = useState(false);
   const deepLink = moodleAppDeepLink(siteUrl);
@@ -82,7 +92,7 @@ function MoodleAppQrDialog({ siteUrl, compact = false }: { siteUrl: string; comp
 
           <div className="moodle-app-qr-details">
             <div className="moodle-app-url-row">
-              <code>{siteUrl.replace(/^https?:\/\//, '')}</code>
+              <code>{siteUrl}</code>
               <button type="button" className="button button-outline" onClick={copySiteUrl}>
                 {copied ? (
                   <>
@@ -92,13 +102,13 @@ function MoodleAppQrDialog({ siteUrl, compact = false }: { siteUrl: string; comp
                 ) : (
                   <>
                     <Copy size={14} aria-hidden="true" />
-                    <span>Copy URL</span>
+                    <span>Copy site URL</span>
                   </>
                 )}
               </button>
             </div>
 
-            <a className="button button-gold" href={deepLink}>
+            <a className="button button-gold" href={appHref}>
               <Smartphone size={16} aria-hidden="true" />
               <span>Open in Moodle App</span>
             </a>
@@ -106,10 +116,12 @@ function MoodleAppQrDialog({ siteUrl, compact = false }: { siteUrl: string; comp
             <ol className="moodle-app-steps">
               <li>Install the official Moodle App on Android or iPhone.</li>
               <li>
-                Tap <strong>Open in Moodle App</strong> or scan this QR code.
+                Tap <strong>Open in Moodle App</strong>, scan this QR code, or paste{' '}
+                <code>{siteUrl}</code> when asked for <em>Your site</em>.
               </li>
               <li>
-                Tap <strong>Continue with Google</strong> or sign in with your YERH email.
+                Choose <strong>Continue from YERH Hub</strong>,{' '}
+                <strong>Continue with Google</strong>, or sign in with your YERH email and password.
               </li>
             </ol>
 
@@ -135,19 +147,49 @@ export function MoodleAppConnect({
   variant?: 'banner' | 'compact';
   siteUrl?: string;
 }) {
+  const session = useLaravelSession();
+  const [copiedInline, setCopiedInline] = useState(false);
   const normalizedUrl = siteUrl.replace(/\/+$/, '') || DEFAULT_MOODLE_URL;
   const deepLink = moodleAppDeepLink(normalizedUrl);
+  const appHref = session?.profile?.email_verified
+    ? learningRepository.moodleLaunchUrl({ dest: 'app' })
+    : deepLink;
+
+  async function copyInlineUrl() {
+    try {
+      await navigator.clipboard.writeText(normalizedUrl);
+      setCopiedInline(true);
+      window.setTimeout(() => setCopiedInline(false), 2500);
+    } catch {
+      setCopiedInline(false);
+    }
+  }
 
   if (variant === 'compact') {
     return (
       <div className="moodle-app-compact">
-        <span className="source-note">Prefer learning on your phone?</span>
+        <span className="source-note">
+          Prefer learning on your phone? Site URL: <code>{normalizedUrl}</code>
+        </span>
         <div className="moodle-app-compact-actions">
-          <a className="button button-gold" href={deepLink}>
+          <a className="button button-gold" href={appHref}>
             <Smartphone size={15} aria-hidden="true" />
             <span>Open in Moodle App</span>
           </a>
-          <MoodleAppQrDialog siteUrl={normalizedUrl} compact />
+          <button type="button" className="button button-outline" onClick={copyInlineUrl}>
+            {copiedInline ? (
+              <>
+                <Check size={14} aria-hidden="true" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy size={14} aria-hidden="true" />
+                <span>Copy URL</span>
+              </>
+            )}
+          </button>
+          <MoodleAppQrDialog siteUrl={normalizedUrl} appHref={appHref} compact />
         </div>
       </div>
     );
@@ -166,16 +208,29 @@ export function MoodleAppConnect({
           </div>
         </div>
         <p className="learning-pathway-copy">
-          Connect straight to {normalizedUrl.replace(/^https?:\/\//, '')} on Android or iOS — no
-          manual typing required.
+          Open directly in the official Moodle App, or paste <code>{normalizedUrl}</code> when the
+          app asks for <em>Your site</em>.
         </p>
       </div>
       <div className="learning-mobile-actions">
-        <a className="button button-gold" href={deepLink}>
+        <a className="button button-gold" href={appHref}>
           <Smartphone size={15} aria-hidden="true" />
           <span>Open in Moodle App</span>
         </a>
-        <MoodleAppQrDialog siteUrl={normalizedUrl} />
+        <button type="button" className="button button-outline" onClick={copyInlineUrl}>
+          {copiedInline ? (
+            <>
+              <Check size={14} aria-hidden="true" />
+              <span>Copied URL</span>
+            </>
+          ) : (
+            <>
+              <Copy size={14} aria-hidden="true" />
+              <span>Copy site URL</span>
+            </>
+          )}
+        </button>
+        <MoodleAppQrDialog siteUrl={normalizedUrl} appHref={appHref} />
       </div>
     </section>
   );

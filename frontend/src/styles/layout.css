@@ -599,13 +599,58 @@ html:has(.site-navigation-frame .breadcrumb) {
   font-size: 1.0625rem;
   line-height: 1.35;
 }
+.breadcrumb-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .breadcrumb ol {
   display: flex;
   flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
   gap: 0 10px;
   list-style: none;
   margin-block: 0;
   padding: 0;
+}
+.breadcrumb-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid var(--yerh-border);
+  border-radius: 999px;
+  background: var(--yerh-white);
+  color: var(--yerh-navy);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    filter 0.18s ease,
+    opacity 0.18s ease;
+}
+.breadcrumb-refresh-btn:hover:not(:disabled) {
+  background: var(--yerh-gold-light);
+  border-color: var(--yerh-gold);
+}
+.breadcrumb-refresh-btn svg {
+  color: currentColor;
+  flex-shrink: 0;
+}
+.breadcrumb-refresh-btn.is-refreshing {
+  filter: blur(0.6px);
+  opacity: 0.78;
+  cursor: progress;
+}
+.breadcrumb-refresh-btn.is-refreshing svg {
+  animation: yerh-header-spin 0.75s linear infinite;
 }
 .breadcrumb li {
   display: flex;
@@ -726,6 +771,7 @@ html:has(.site-navigation-frame .breadcrumb) {
   .desktop-tree,
   .desktop-nav,
   .header-login,
+  .header-avatar-dropdown,
   .reference-header .header-actions > .button,
   .header-actions > .button,
   .header-signout-btn {
@@ -739,6 +785,25 @@ html:has(.site-navigation-frame .breadcrumb) {
     justify-content: space-between;
     min-height: 72px;
     gap: 12px;
+  }
+  .dashboard-navigation-frame .header-inner {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+  .dashboard-navigation-frame .dashboard-sidebar-toggle {
+    justify-self: start;
+  }
+  .dashboard-navigation-frame .reference-brand {
+    justify-self: center;
+  }
+  .dashboard-navigation-frame .reference-brand img {
+    height: 28px;
+    max-width: 108px;
+  }
+  .dashboard-navigation-frame .header-actions {
+    justify-self: end;
   }
   .header-actions {
     gap: 8px;
@@ -759,6 +824,12 @@ html:has(.site-navigation-frame .breadcrumb) {
   }
 }
 @media (max-width: 600px) {
+  .breadcrumb-refresh-btn span {
+    display: none;
+  }
+  .breadcrumb-refresh-btn {
+    padding: 6px;
+  }
   .utility-inner {
     min-height: 28px;
     font-size: 9px;
@@ -783,6 +854,10 @@ html:has(.site-navigation-frame .breadcrumb) {
     max-width: 155px;
     height: 36px;
     object-fit: contain;
+  }
+  .dashboard-navigation-frame .reference-brand img {
+    height: 22px;
+    max-width: 93px;
   }
   .header-actions {
     gap: 6px;
@@ -868,8 +943,8 @@ html:has(.site-navigation-frame .breadcrumb) {
   top: 0;
   bottom: 0;
   right: 0;
-  width: 85vw;
-  max-width: 380px;
+  width: 50vw;
+  max-width: min(380px, 50vw);
   background: var(--yerh-navy-surface);
   color: white;
   z-index: 110;
@@ -881,6 +956,37 @@ html:has(.site-navigation-frame .breadcrumb) {
   transform: translateX(100%);
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   visibility: hidden;
+}
+
+@media (max-width: 640px) {
+  .feiso-drawer-inner {
+    padding: 16px 12px 24px;
+  }
+  .feiso-account-card {
+    padding: 12px 10px;
+    margin-bottom: 16px;
+  }
+  .feiso-account-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+    border-width: 2px;
+  }
+  .feiso-menu-list {
+    --drawer-link-size: 1rem;
+    --drawer-link-padding: 10px;
+  }
+  .feiso-accordion-panel {
+    --drawer-link-size: 0.92rem;
+    padding-left: 10px;
+  }
+  .feiso-wa-pill {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .feiso-wa-number {
+    font-size: 11px;
+  }
 }
 
 .feiso-mobile-drawer.open {

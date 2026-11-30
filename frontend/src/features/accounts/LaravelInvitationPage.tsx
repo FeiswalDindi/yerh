@@ -129,13 +129,30 @@ export function LaravelInvitationPage() {
               </p>
               <p>Sign in or create an account with the invited email address to accept.</p>
               <div className="workspace-row-actions">
-                <AccountLink className="button">
+                <AccountLink
+                  search={`?redirect=${encodeURIComponent(`/account/invitations/${token}`)}`}
+                  className="button"
+                >
                   Sign in <ArrowRight size={18} aria-hidden="true" />
                 </AccountLink>
-                <AccountLink mode="register" className="button button-outline">
+                <AccountLink
+                  mode="register"
+                  search={`?redirect=${encodeURIComponent(`/account/invitations/${token}`)}`}
+                  className="button button-outline"
+                >
                   Create account
                 </AccountLink>
               </div>
+            </div>
+          ) : profile.role !== 'guest' || profile.staff.length > 0 ? (
+            <div className="account-form">
+              <p>
+                Signed in as <strong>{profile.email}</strong>. Your account already holds an active
+                role or institutional affiliation and cannot redeem a guest invitation.
+              </p>
+              <Link className="button" to="/dashboard">
+                Open dashboard
+              </Link>
             </div>
           ) : !profile.email_verified ? (
             <div className="account-form">

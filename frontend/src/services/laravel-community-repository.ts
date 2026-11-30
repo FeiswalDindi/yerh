@@ -284,7 +284,13 @@ export interface CommunityModerationPayload {
 
 export const communityRepository = {
   async forums(
-    params?: { forum?: string; q?: string; filter?: string; date?: string; include_hidden?: boolean },
+    params?: {
+      forum?: string;
+      q?: string;
+      filter?: string;
+      date?: string;
+      include_hidden?: boolean;
+    },
     signal?: AbortSignal,
   ): Promise<ForumsFeedPayload> {
     const query = new URLSearchParams();
@@ -515,3 +521,13 @@ export const communityRepository = {
     });
   },
 };
+
+export function notifyCommunityUpdated(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new Event('yerh:community-updated'));
+  try {
+    localStorage.setItem('yerh.community.updated_at', String(Date.now()));
+  } catch {
+    // Ignore storage restrictions
+  }
+}

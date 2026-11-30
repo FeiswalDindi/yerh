@@ -153,9 +153,7 @@ export function AccountDialog({ mode, search, onClose }: AccountRequest & { onCl
                 <option value="" disabled>
                   Choose an institution
                 </option>
-                {(useLaravel || yerh) && (
-                  <option value="yerh">No Institution</option>
-                )}
+                {(useLaravel || yerh) && <option value="yerh">No Institution</option>}
                 {(useLaravel
                   ? liveInstitutions.map((row) => ({ id: row.slug, name: row.name }))
                   : institutions
@@ -187,8 +185,8 @@ export function AccountDialog({ mode, search, onClose }: AccountRequest & { onCl
           <Link className="account-brand" to="/" aria-label="YERH home" onClick={close}>
             <img
               src={INLINE_YERH_LOGO}
-              width={104}
-              height={104}
+              width={94}
+              height={94}
               decoding="sync"
               alt=""
               fetchPriority="high"

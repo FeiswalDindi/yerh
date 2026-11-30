@@ -12,6 +12,14 @@ export type InvitationPreview = {
   revoked: boolean;
 };
 
+export type PendingInvitation = {
+  id: number;
+  institution_name: string;
+  institution_slug: string;
+  expires_at: string;
+  created_at: string;
+};
+
 async function read<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => null);
   if (!res.ok) {
@@ -93,8 +101,19 @@ export const localInstitution = {
     if (response.status !== 204) await read(response);
   },
 
+  async mine(signal?: AbortSignal): Promise<PendingInvitation[]> {
+    return (
+      await laravelRequest<{ data: PendingInvitation[] }>('/identity/invitations/mine', { signal })
+    ).data;
+  },
+
   async accept(token: string, location: string, consent: boolean): Promise<Accepted> {
     const response = await request('/invitations/accept', 'POST', { token, location, consent });
+    return (await read<{ data: Accepted }>(response)).data;
+  },
+
+  async acceptById(id: number, location: string, consent: boolean): Promise<Accepted> {
+    const response = await request(`/invitations/${id}/accept`, 'POST', { location, consent });
     return (await read<{ data: Accepted }>(response)).data;
   },
 };

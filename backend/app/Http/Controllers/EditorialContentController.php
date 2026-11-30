@@ -46,7 +46,7 @@ final class EditorialContentController extends Controller
             return $item;
         }, $data['items']);
 
-        return response()->json(['data' => $data])->header('Cache-Control', 'public, max-age=60');
+        return response()->json(['data' => $data])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     public function index(Request $request): JsonResponse

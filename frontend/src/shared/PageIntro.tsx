@@ -22,6 +22,14 @@ export function PageIntro({
   const override = lookupManagedPage(site.pages, pathname);
   title = override?.title ?? title;
   description = override?.description ?? description;
+  if (override?.showHero === false) {
+    return (
+      <>
+        <Breadcrumb current={override.eyebrow || eyebrow} />
+        <h1 className="sr-only">{title}</h1>
+      </>
+    );
+  }
   const heroImage = override?.heroImage?.trim() || '';
   const heroImageAlt = override?.heroImageAlt?.trim() || '';
   const heroOverlay = override?.heroOverlay ?? 'navy';

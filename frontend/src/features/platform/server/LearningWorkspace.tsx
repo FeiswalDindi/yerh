@@ -27,6 +27,7 @@ import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { usePageTitle } from '../../../shared/usePageTitle';
 import { youtubeEmbedUrl } from '../../../domain/media';
 import { AccountLink } from '../../accounts/AccountLink';
+import { ApplyForIncubationAction } from './AffiliationWorkspace';
 import { MoodleAppConnect } from './MoodleAppConnect';
 import {
   fieldValue,
@@ -181,9 +182,7 @@ function CourseCatalogue() {
           <FounderPathwayCard />
         ) : (
           <div className="learning-pathway-actions">
-            <Link className="button" to="/account">
-              Apply for incubation
-            </Link>
+            <ApplyForIncubationAction />
           </div>
         )}
       </section>

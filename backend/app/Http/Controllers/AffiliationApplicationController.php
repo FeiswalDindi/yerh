@@ -124,6 +124,9 @@ final class AffiliationApplicationController extends Controller
                         'requested_institution_id' => null,
                         'location' => $actor->location ?: $data['location'],
                     ])->save();
+                    DB::table('institution_invitations')
+                        ->where('pending_email', Str::lower($actor->email))
+                        ->update(['pending_email' => null, 'revoked_at' => now(), 'updated_at' => now()]);
 
                     return ['auto_approved' => true, 'id' => null, 'actor' => $actor, 'institution' => $institution];
                 }
@@ -250,6 +253,9 @@ final class AffiliationApplicationController extends Controller
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
                 $learner->forceFill(['role' => 'entrepreneur', 'requested_institution_id' => null])->save();
+                DB::table('institution_invitations')
+                    ->where('pending_email', Str::lower($learner->email))
+                    ->update(['pending_email' => null, 'revoked_at' => now(), 'updated_at' => now()]);
             }
 
             DB::table('affiliation_applications')->where('id', $id)->update([

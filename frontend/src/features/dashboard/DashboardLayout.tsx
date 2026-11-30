@@ -177,6 +177,16 @@ function DashboardShell({ account }: { account: DemoAccount }) {
   const dashboardDrawer = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLElement>(null);
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  function handleRefresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    window.dispatchEvent(new Event('yerh:dashboard-refresh'));
+    window.dispatchEvent(new Event('yerh:workspace-updated'));
+    window.dispatchEvent(new Event('yerh:editorial-updated'));
+    window.setTimeout(() => setRefreshing(false), 600);
+  }
   const pagePath = location.pathname.replace(/\/+$/, '');
   const workspaceParams = new URLSearchParams(location.search);
   workspaceParams.delete('filter');
@@ -245,7 +255,7 @@ function DashboardShell({ account }: { account: DemoAccount }) {
           </Link>
         </aside>
         <main id="main-content" className="dashboard-content" ref={main} tabIndex={-1}>
-          <BreadcrumbBar />
+          <BreadcrumbBar onRefresh={handleRefresh} refreshing={refreshing} />
           <Suspense fallback={<SiteLoader />}>
             <Outlet key={account.id} />
           </Suspense>
@@ -264,10 +274,7 @@ function DashboardShell({ account }: { account: DemoAccount }) {
       >
         <div className="dashboard-drawer-inner">
           <header className="dashboard-drawer-header">
-            <div>
-              <h2 id="dashboard-menu-title">Dashboard menu</h2>
-              <p>{role}</p>
-            </div>
+            <h2 id="dashboard-menu-title">{role || 'YERH Team'}</h2>
             <CloseButton
               className="icon-button"
               aria-label="Close dashboard menu"

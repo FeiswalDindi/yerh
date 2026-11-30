@@ -334,8 +334,8 @@ final class MoodleModelAIntegrationTest extends TestCase
             'first_name' => 'Amina',
             'last_name' => 'Juma',
             'email' => 'amina.juma@example.test',
-            'password' => 'Pass12',
-            'password_confirmation' => 'Pass12',
+            'password' => 'Pass1234!',
+            'password_confirmation' => 'Pass1234!',
             'terms' => true,
         ])->assertCreated();
 
@@ -344,13 +344,13 @@ final class MoodleModelAIntegrationTest extends TestCase
 
         $createCall = collect($calls)->firstWhere('wsfunction', 'core_user_create_users');
         $this->assertNotNull($createCall);
-        $this->assertSame('Pass12', $createCall['users'][0]['password'] ?? null);
+        $this->assertSame('Pass1234!', $createCall['users'][0]['password'] ?? null);
 
         // Login syncs password and profile to Moodle.
         $this->postJson('/api/v1/auth/logout')->assertNoContent();
         $this->postJson('/api/v1/auth/login', [
             'email' => 'amina.juma@example.test',
-            'password' => 'Pass12',
+            'password' => 'Pass1234!',
         ])->assertOk();
 
         $updateCalls = array_values(array_filter($calls, fn (array $c) => ($c['wsfunction'] ?? '') === 'core_user_update_users'));

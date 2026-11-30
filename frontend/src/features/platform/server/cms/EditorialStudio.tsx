@@ -198,6 +198,9 @@ export function EditorialStudio({
 
   useEffect(() => {
     void load();
+    const onRefresh = () => void load();
+    window.addEventListener('yerh:dashboard-refresh', onRefresh);
+    return () => window.removeEventListener('yerh:dashboard-refresh', onRefresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -337,6 +340,11 @@ export function EditorialStudio({
         targetStatus === 'published' ? 'Saved and published live.' : `Saved as ${targetStatus}.`,
       );
       window.dispatchEvent(new Event('yerh:editorial-updated'));
+      try {
+        localStorage.setItem('yerh.cms.updated_at', String(Date.now()));
+      } catch {
+        // Ignore storage restrictions
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save this post.');
     } finally {
@@ -362,6 +370,11 @@ export function EditorialStudio({
       await load();
       setNotice('Post deleted.');
       window.dispatchEvent(new Event('yerh:editorial-updated'));
+      try {
+        localStorage.setItem('yerh.cms.updated_at', String(Date.now()));
+      } catch {
+        // Ignore storage restrictions
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not delete this post.');
     } finally {

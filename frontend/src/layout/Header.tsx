@@ -186,8 +186,7 @@ export function Header({
       return;
     }
     setAvatarMenuOpen(false);
-    const alreadyAtTarget =
-      location.pathname.replace(/\/$/, '') === targetPath && !location.search;
+    const alreadyAtTarget = location.pathname.replace(/\/$/, '') === targetPath && !location.search;
     if (alreadyAtTarget) {
       event?.preventDefault();
       document.getElementById('main-content')?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -261,6 +260,21 @@ export function Header({
       <div className={dashboardMenu ? 'dashboard-navigation-frame' : 'site-navigation-frame'}>
         <header className="site-header reference-header">
           <div className="container header-inner">
+            {dashboardMenu && (
+              <button
+                className="menu-toggle icon-button dashboard-sidebar-toggle"
+                type="button"
+                aria-label="Open dashboard menu"
+                aria-haspopup="dialog"
+                aria-controls="dashboard-menu"
+                aria-expanded={dashboardMenu.expanded}
+                title="Dashboard menu"
+                onClick={dashboardMenu.onOpen}
+              >
+                <Globe size={21} aria-hidden="true" />
+              </button>
+            )}
+
             <Link className="reference-brand" to="/" aria-label="YERH home">
               <SmartImage
                 src={media.wordmark}
@@ -444,7 +458,9 @@ export function Header({
                 className="menu-toggle icon-button"
                 aria-label={
                   dashboardMenu
-                    ? 'Open site menu'
+                    ? open
+                      ? 'Close site menu'
+                      : 'Open site menu'
                     : open
                       ? 'Close navigation drawer'
                       : 'Open navigation drawer'
@@ -455,27 +471,8 @@ export function Header({
                 title={dashboardMenu ? 'Site menu' : undefined}
                 onClick={() => setOpen((v) => !v)}
               >
-                {dashboardMenu ? (
-                  <Globe size={21} aria-hidden="true" />
-                ) : open ? (
-                  <X size={24} aria-hidden="true" />
-                ) : (
-                  <Menu size={24} aria-hidden="true" />
-                )}
+                {open ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
               </button>
-              {dashboardMenu && (
-                <button
-                  className="menu-toggle icon-button"
-                  type="button"
-                  aria-label="Open dashboard menu"
-                  aria-haspopup="dialog"
-                  aria-controls="dashboard-menu"
-                  aria-expanded={dashboardMenu.expanded}
-                  onClick={dashboardMenu.onOpen}
-                >
-                  <Menu size={24} aria-hidden="true" />
-                </button>
-              )}
             </div>
           </div>
           {(navigatingAccount || signingOut) && (

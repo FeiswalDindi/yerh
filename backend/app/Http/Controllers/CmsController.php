@@ -33,7 +33,7 @@ final class CmsController extends Controller
             ];
         });
 
-        return response()->json(['data' => $payload])->header('Cache-Control', 'public, max-age=60');
+        return response()->json(['data' => $payload])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     public function index(Request $request): JsonResponse
@@ -300,6 +300,9 @@ final class CmsController extends Controller
         }, 3);
 
         Cache::forget(self::CACHE_KEY);
+        if ($section === 'homepage') {
+            Cache::forget('yerh.editorial.public.v1');
+        }
 
         return response()->json([
             'data' => [

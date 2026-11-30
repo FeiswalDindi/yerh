@@ -50,6 +50,10 @@ Route::prefix('api/v1/identity')->middleware(['auth', 'throttle:30,1,institution
         ->middleware('throttle:5,1,institution-operation');
     Route::delete('/institutions/{slug}/invitations/{id}', [InstitutionIdentityController::class, 'revoke'])
         ->whereNumber('id');
+    Route::get('/invitations/mine', [InstitutionIdentityController::class, 'mine']);
     Route::post('/invitations/accept', [InstitutionIdentityController::class, 'accept'])
+        ->middleware('throttle:5,1,institution-operation');
+    Route::post('/invitations/{id}/accept', [InstitutionIdentityController::class, 'acceptById'])
+        ->whereNumber('id')
         ->middleware('throttle:5,1,institution-operation');
 });

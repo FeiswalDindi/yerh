@@ -417,11 +417,13 @@ final class LearningEnrollmentController extends Controller
 
         $moodleUserId = $moodle->ensureUser($actor);
         $isAdmin = $actor->role === 'admin';
+        $destParam = trim((string) $request->query('dest', ''));
+        $destination = $destParam === 'app' ? 'app' : ($isAdmin ? 'admin' : 'courses');
 
         return $respond($moodle->signedLaunchUrl(
             $moodleUserId,
             null,
-            $isAdmin ? 'admin' : 'courses',
+            $destination,
             allowAdmin: $isAdmin,
         ));
     }

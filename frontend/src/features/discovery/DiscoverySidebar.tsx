@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowUpRight,
   BookOpen,
@@ -94,7 +94,9 @@ function ContentRows({ items, likes }: { items: ContentItem[]; likes?: Map<strin
 }
 
 function LiveCommentsWidget({ data }: { data: CommunitySidebarPayload | null }) {
-  const comments = data?.comments.slice(0, 3) ?? [];
+  const comments = [...(data?.comments ?? [])]
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .slice(0, 5);
   return (
     <Widget title="Comments" icon={<MessageCircle size={18} />}>
       {comments.length ? (
@@ -165,8 +167,8 @@ function LiveForumActivityWidget({ data }: { data: CommunitySidebarPayload | nul
                 <strong>{thread.title}</strong>
               </Link>
               <p>
-                <CommunityMemberLink userId={thread.author_id} name={thread.author_name} /> · {thread.reply_count}{' '}
-                {thread.reply_count === 1 ? 'reply' : 'replies'}
+                <CommunityMemberLink userId={thread.author_id} name={thread.author_name} /> ·{' '}
+                {thread.reply_count} {thread.reply_count === 1 ? 'reply' : 'replies'}
               </p>
               <Link
                 className="discovery-category"
@@ -245,17 +247,37 @@ export function DiscoverySidebar({
   const { items, courses, sidebar } = useCatalog();
   const [liveData, setLiveData] = useState<CommunitySidebarPayload | null>(null);
 
+  const loadSidebar = useCallback(async (signal?: AbortSignal) => {
+    if (!laravelModeEnabled) return;
+    try {
+      const res = await communityRepository.sidebar(signal);
+      if (!signal?.aborted) setLiveData(res);
+    } catch {
+      // Ignore transient sidebar load failure
+    }
+  }, []);
+
   useEffect(() => {
     if (!laravelModeEnabled) return;
     const controller = new AbortController();
-    void communityRepository
-      .sidebar(controller.signal)
-      .then((res) => {
-        if (!controller.signal.aborted) setLiveData(res);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
+    void loadSidebar(controller.signal);
+    const onUpdated = () => void loadSidebar();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'yerh.community.updated_at') void loadSidebar();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void loadSidebar();
+    };
+    window.addEventListener('yerh:community-updated', onUpdated);
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      controller.abort();
+      window.removeEventListener('yerh:community-updated', onUpdated);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [loadSidebar]);
 
   const featured = sidebar.featuredIds.flatMap((id) =>
     items.filter((i) => i.id === id && i.id !== currentId),

@@ -881,11 +881,11 @@ export function HomepageEditor({
               <p className="cms-helper-text">
                 Main:{' '}
                 {
-                  (['stories', 'businesses', 'events', 'updates'] as const).filter(
+                  (['hero', 'stories', 'businesses', 'events', 'updates'] as const).filter(
                     (k) => site.homeSections[k] !== false,
                   ).length
                 }
-                /4 visible · Sidebar:{' '}
+                /5 visible · Sidebar:{' '}
                 {sidebarOrder.map((k) => sidebarWidgetMeta[k].label).join(' → ')}
               </p>
             )}
@@ -915,6 +915,7 @@ export function HomepageEditor({
               <div className="cms-field-grid">
                 {(
                   [
+                    ['hero', 'Hero Slider'],
                     ['stories', 'Success Stories'],
                     ['businesses', 'Featured Businesses'],
                     ['events', 'Upcoming Events'],
@@ -1453,6 +1454,11 @@ export function HomepageEditor({
                     setEditingStoryId(null);
                     setStorySaveNote(`Updated media & social links for "${c.title}".`);
                     window.dispatchEvent(new Event('yerh:editorial-updated'));
+                    try {
+                      localStorage.setItem('yerh.cms.updated_at', String(Date.now()));
+                    } catch {
+                      // Ignore storage restrictions
+                    }
                   } catch (cause) {
                     setStorySaveError(
                       cause instanceof Error ? cause.message : 'Could not save story links.',
@@ -1947,6 +1953,11 @@ export function HomepageEditor({
                       `Saved "${pubQuickForm.title.trim() || c.title}" and updated its documents live.`,
                     );
                     window.dispatchEvent(new Event('yerh:editorial-updated'));
+                    try {
+                      localStorage.setItem('yerh.cms.updated_at', String(Date.now()));
+                    } catch {
+                      // Ignore storage restrictions
+                    }
                   } catch (cause) {
                     setPubSaveError(
                       cause instanceof Error ? cause.message : 'Could not save publication.',

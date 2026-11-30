@@ -9,3 +9,12 @@ coverage/
 
 .runtime/
 archive/
+
+# Local database dumps & SQLite files
+*.sql
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db

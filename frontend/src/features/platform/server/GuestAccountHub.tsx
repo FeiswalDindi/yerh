@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookOpen, CalendarDays, ExternalLink, MailCheck, ShieldCheck, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
@@ -33,6 +33,10 @@ export function GuestAccountHub({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [profile.avatar]);
 
   async function verifyLocally() {
     setBusy(true);

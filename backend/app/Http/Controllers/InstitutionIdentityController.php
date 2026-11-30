@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Notifications\InstitutionInvitationIssued;
+use App\Notifications\WorkspaceAlert;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -153,12 +154,31 @@ final class InstitutionIdentityController extends Controller
             $ids = DB::transaction(function () use ($slug, $request, $batch, $data) {
                 $institution = $this->invitationScope($request, $slug, true);
                 if ($batch) {
-                    $recipients = $this->eligibleInvitees()->whereKey($data['user_ids'])->orderBy('id')->lockForUpdate()->get(['name', 'email']);
+                    $recipients = $this->eligibleInvitees()->whereKey($data['user_ids'])->orderBy('id')->lockForUpdate()->get(['id', 'name', 'email']);
                     if ($recipients->count() !== count($data['user_ids'])) {
                         throw ValidationException::withMessages(['user_ids' => 'One or more accounts are no longer eligible. Refresh the list and try again.']);
                     }
                 } else {
-                    $recipients = [(object) $data];
+                    $email = Str::lower(trim($data['email']));
+                    $existing = User::query()->where('email', $email)->lockForUpdate()->first();
+                    if ($existing) {
+                        if (! $existing->isActive()) {
+                            throw ValidationException::withMessages(['email' => 'That account is suspended and cannot be invited.']);
+                        }
+                        if ($existing->role !== 'guest') {
+                            throw ValidationException::withMessages(['email' => 'That email already belongs to a non-guest account and cannot be invited as a learner.']);
+                        }
+                        if (DB::table('institution_memberships')->where('user_id', $existing->id)->exists()
+                            || DB::table('institution_access')->where('user_id', $existing->id)->exists()) {
+                            throw ValidationException::withMessages(['email' => 'That account already belongs to an institution.']);
+                        }
+                    }
+                    $recipients = [(object) [
+                        'id' => $existing?->id,
+                        'name' => $data['name'],
+                        'email' => $email,
+                        'verified' => (bool) $existing?->hasVerifiedEmail(),
+                    ]];
                 }
                 $ids = [];
                 foreach ($recipients as $recipient) {
@@ -172,8 +192,17 @@ final class InstitutionIdentityController extends Controller
                         'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(7),
                         'created_at' => now(), 'updated_at' => now(),
                     ]);
-                    DB::afterCommit(fn () => Notification::route('mail', $email)
-                        ->notify(new InstitutionInvitationIssued($institution->name, $token)));
+                    DB::afterCommit(function () use ($email, $institution, $token, $recipient, $batch): void {
+                        Notification::route('mail', $email)
+                            ->notify(new InstitutionInvitationIssued($institution->name, $token));
+                        if ($batch || (! empty($recipient->id) && ! empty($recipient->verified))) {
+                            $targetUser = User::query()->find($recipient->id);
+                            $targetUser?->notify(new WorkspaceAlert(
+                                "You were invited to join {$institution->name} on YERH. Open your account to accept.",
+                                '/account#incubation',
+                            ));
+                        }
+                    });
                 }
 
                 return $ids;
@@ -198,6 +227,38 @@ final class InstitutionIdentityController extends Controller
         return response()->noContent();
     }
 
+    public function mine(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+        if (! $actor->isActive() || ! $actor->hasVerifiedEmail() || $actor->role !== 'guest') {
+            return response()->json(['data' => []])->header('Cache-Control', 'no-store');
+        }
+
+        if (DB::table('institution_memberships')->where('user_id', $actor->id)->exists()
+            || DB::table('institution_access')->where('user_id', $actor->id)->exists()) {
+            return response()->json(['data' => []])->header('Cache-Control', 'no-store');
+        }
+
+        $rows = DB::table('institution_invitations as invite')
+            ->join('institutions as institution', 'institution.id', '=', 'invite.institution_id')
+            ->where('invite.pending_email', Str::lower($actor->email))
+            ->whereNull('invite.accepted_at')
+            ->whereNull('invite.revoked_at')
+            ->where('invite.expires_at', '>', now())
+            ->where('institution.status', 'active')
+            ->whereIn('institution.kind', ['university', 'hub'])
+            ->orderByDesc('invite.id')
+            ->get([
+                'invite.id',
+                'institution.name as institution_name',
+                'institution.slug as institution_slug',
+                'invite.expires_at',
+                'invite.created_at',
+            ]);
+
+        return response()->json(['data' => $rows])->header('Cache-Control', 'no-store');
+    }
+
     public function accept(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -205,32 +266,74 @@ final class InstitutionIdentityController extends Controller
             'location' => ['required', 'string', 'max:120'],
             'consent' => ['accepted'],
         ]);
-        $institution = DB::transaction(function () use ($request, $data) {
+
+        $institution = $this->redeemInvitation($request, ['token_hash' => hash('sha256', $data['token'])], $data['location'], 'token');
+
+        return response()->json(['data' => ['institution' => $institution, 'role' => 'entrepreneur']])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    public function acceptById(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate([
+            'location' => ['required', 'string', 'max:120'],
+            'consent' => ['accepted'],
+        ]);
+
+        $institution = $this->redeemInvitation($request, ['id' => $id], $data['location'], 'id');
+
+        return response()->json(['data' => ['institution' => $institution, 'role' => 'entrepreneur']])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * @param  array<string, mixed>  $lookup
+     */
+    private function redeemInvitation(Request $request, array $lookup, string $location, string $errorField): string
+    {
+        return DB::transaction(function () use ($request, $lookup, $location, $errorField) {
             $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
-            abort_unless($actor->hasVerifiedEmail() && $actor->isActive()
-                && in_array($actor->role, ['guest', 'entrepreneur'], true), 403);
-            $invite = DB::table('institution_invitations')->where('token_hash', hash('sha256', $data['token']))
-                ->where('pending_email', Str::lower($actor->email))->where('expires_at', '>', now())
-                ->lockForUpdate()->first();
+            abort_unless($actor->hasVerifiedEmail() && $actor->isActive(), 403);
+
+            $invite = DB::table('institution_invitations')->where($lookup)->lockForUpdate()->first();
             if (! $invite) {
-                throw ValidationException::withMessages(['token' => 'This invitation is invalid or no longer available.']);
+                throw ValidationException::withMessages([$errorField => 'This invitation is invalid or no longer available.']);
             }
+            if ($invite->accepted_at !== null) {
+                throw ValidationException::withMessages([$errorField => 'This invitation has already been accepted.']);
+            }
+            if ($invite->revoked_at !== null) {
+                throw ValidationException::withMessages([$errorField => 'This invitation has been revoked by the institution.']);
+            }
+            if (now()->greaterThanOrEqualTo($invite->expires_at)) {
+                throw ValidationException::withMessages([$errorField => 'This invitation has expired. Ask your institution coordinator for a new one.']);
+            }
+            if ($invite->pending_email === null || Str::lower((string) $invite->pending_email) !== Str::lower($actor->email)) {
+                throw ValidationException::withMessages([$errorField => 'This invitation was sent to a different email address. Sign in with the invited email address to accept it.']);
+            }
+            abort_unless($actor->role === 'guest', 403);
+
             $institution = DB::table('institutions')->where('id', $invite->institution_id)
                 ->where('status', 'active')->whereIn('kind', ['university', 'hub'])->first();
             abort_unless($institution, 403);
             abort_if(DB::table('institution_access')->where('user_id', $actor->id)->exists(), 403);
             if (DB::table('institution_memberships')->where('user_id', $actor->id)->exists()) {
-                throw ValidationException::withMessages(['token' => 'This account already has an institution affiliation.']);
+                throw ValidationException::withMessages([$errorField => 'This account already has an institution affiliation.']);
             }
+
             DB::table('institution_memberships')->insert([
                 'institution_id' => $institution->id,
                 'user_id' => $actor->id,
-                'location' => $data['location'],
+                'location' => $location,
                 'consented_at' => now(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            $actor->forceFill(['role' => 'entrepreneur'])->save();
+            $actor->forceFill([
+                'role' => 'entrepreneur',
+                'requested_institution_id' => null,
+                'location' => $actor->location ?: $location,
+            ])->save();
             DB::table('affiliation_applications')->where('pending_user_id', $actor->id)->update([
                 'status' => 'withdrawn', 'pending_user_id' => null,
                 'decision_note' => 'The learner joined an institution by invitation.', 'updated_at' => now(),
@@ -244,9 +347,6 @@ final class InstitutionIdentityController extends Controller
 
             return $institution->slug;
         }, 3);
-
-        return response()->json(['data' => ['institution' => $institution, 'role' => 'entrepreneur']])
-            ->header('Cache-Control', 'no-store');
     }
 
     private function institution(string $slug, bool $lock = false): object
