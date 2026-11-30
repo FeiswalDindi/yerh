@@ -192,33 +192,53 @@ function InstitutionStaff({ slug, changed }: { slug: string; changed: () => void
               <label>
                 Access{' '}
                 <select name="access">
-                  <option value="manage">Manage</option>
-                  <option value="view">View</option>
+                  <option value="manage">Manage — full portal, approvals &amp; invitations</option>
+                  <option value="view">View — read-only overview (hub staff can invite)</option>
                 </select>
               </label>
             </WorkspaceAction>
           }
-          rows={records.map((staff) => ({
-            id: String(staff.id),
-            search: staff.name,
-            cells: [
-              staff.name,
-              staff.access,
-              staff.suspended_at ? 'Suspended' : 'Active',
-              <WorkspaceAction
-                action="Remove"
-                title={staff.name}
-                submit="Remove staff"
-                save={async () => {
-                  await laravelWorkspace.removeStaff(slug, staff.id);
-                  reload();
-                  changed();
-                }}
-              >
-                <p>Revoke {staff.name}’s portal access for this institution?</p>
-              </WorkspaceAction>,
-            ],
-          }))}
+          rows={records.map((staff) => {
+            const nextAccess = staff.access === 'manage' ? 'view' : 'manage';
+            return {
+              id: String(staff.id),
+              search: staff.name,
+              cells: [
+                staff.name,
+                staff.access,
+                staff.suspended_at ? 'Suspended' : 'Active',
+                <div className="workspace-row-actions">
+                  <WorkspaceAction
+                    action={`Switch to ${nextAccess}`}
+                    title={staff.name}
+                    submit={`Set ${nextAccess} access`}
+                    save={async () => {
+                      await laravelWorkspace.assignStaff(slug, staff.id, nextAccess);
+                      reload();
+                      changed();
+                    }}
+                  >
+                    <p>
+                      Change {staff.name}’s portal access from <strong>{staff.access}</strong> to{' '}
+                      <strong>{nextAccess}</strong>?
+                    </p>
+                  </WorkspaceAction>
+                  <WorkspaceAction
+                    action="Remove"
+                    title={staff.name}
+                    submit="Remove staff"
+                    save={async () => {
+                      await laravelWorkspace.removeStaff(slug, staff.id);
+                      reload();
+                      changed();
+                    }}
+                  >
+                    <p>Revoke {staff.name}’s portal access for this institution?</p>
+                  </WorkspaceAction>
+                </div>,
+              ],
+            };
+          })}
         />
       )}
     </>
@@ -574,6 +594,7 @@ export function InstitutionPortal({
 }) {
   const { slug, name, kind } = institution;
   const [params] = useSearchParams();
+  const [inviteSummary, setInviteSummary] = useState<string | null>(null);
   const candidates = useCallback(
     (query: string, signal: AbortSignal) => localInstitution.candidates(slug, query, signal),
     [slug],
@@ -583,6 +604,11 @@ export function InstitutionPortal({
     [slug],
   );
   const { records, error, reload } = useWorkspaceRecords(load);
+  const canInvite = Boolean(
+    records &&
+    (records.can_invite ??
+      (records.access === 'manage' || (kind === 'hub' && records.access === 'view'))),
+  );
   return (
     <>
       <h2>{name}</h2>
@@ -769,98 +795,123 @@ export function InstitutionPortal({
                 />
               ),
             },
-            ...(records.access === 'manage'
+            ...(canInvite
               ? [
                   {
                     id: 'invitations',
                     label: 'Invitations',
                     count: records.invitations.length,
                     content: (
-                      <WorkspaceTable
-                        label="invitations"
-                        columns={['Name', 'Email', 'Invitation', 'Action']}
-                        actions={
-                          <>
-                            <WorkspaceAction
-                              action="Invite members"
-                              create
-                              submit="Send invitations"
-                              save={async (data) => {
-                                const memberIds = data
-                                  .getAll('members')
-                                  .map(Number)
-                                  .filter((id) => Number.isSafeInteger(id) && id > 0);
-                                if (!memberIds.length) {
-                                  throw new Error('Select at least one eligible guest account.');
-                                }
-                                await localInstitution.inviteMembers(slug, memberIds);
-                                reload();
-                              }}
-                            >
-                              <ExistingUserPicker
-                                multiple
-                                name="members"
-                                label="Eligible guests"
-                                load={candidates}
-                              />
-                            </WorkspaceAction>
-                            <WorkspaceAction
-                              action="Invite new member"
-                              create
-                              submit="Send invitation"
-                              save={async (data) => {
-                                await localInstitution.issue(slug, {
-                                  name: fieldValue(data, 'name'),
-                                  email: fieldValue(data, 'email'),
-                                });
-                                reload();
-                              }}
-                            >
-                              <label>
-                                Name
-                                <input name="name" required minLength={2} maxLength={80} />
-                              </label>
-                              <label>
-                                Email
-                                <input name="email" type="email" required maxLength={254} />
-                              </label>
-                            </WorkspaceAction>
-                          </>
-                        }
-                        rows={records.invitations.map((invite) => {
-                          const status = invite.accepted_at
-                            ? 'Accepted'
-                            : invite.revoked_at
-                              ? 'Revoked'
-                              : Date.parse(invite.expires_at.replace(' ', 'T') + 'Z') < Date.now()
-                                ? 'Expired'
-                                : 'Pending';
-                          return {
-                            id: String(invite.id),
-                            search: [invite.name, invite.email, status].join(' '),
-                            cells: [
-                              invite.name,
-                              invite.email,
-                              <StatusIndicator status={status} />,
-                              status === 'Pending' ? (
-                                <WorkspaceAction
-                                  action="Revoke invitation"
-                                  title={invite.name}
-                                  submit="Revoke"
-                                  save={async () => {
-                                    await localInstitution.revoke(slug, String(invite.id));
-                                    reload();
-                                  }}
-                                >
-                                  <p>The invitation code will stop working.</p>
-                                </WorkspaceAction>
-                              ) : (
-                                '—'
-                              ),
-                            ],
-                          };
-                        })}
-                      />
+                      <>
+                        {inviteSummary && (
+                          <p role="status" className="account-status">
+                            {inviteSummary}
+                          </p>
+                        )}
+                        <WorkspaceTable
+                          label="invitations"
+                          columns={['Name', 'Email', 'Invitation', 'Action']}
+                          actions={
+                            <>
+                              <WorkspaceAction
+                                action="Invite members"
+                                create
+                                submit="Send invitations"
+                                save={async (data) => {
+                                  const memberIds = data
+                                    .getAll('members')
+                                    .map(Number)
+                                    .filter((id) => Number.isSafeInteger(id) && id > 0);
+                                  if (!memberIds.length) {
+                                    throw new Error('Select at least one eligible guest account.');
+                                  }
+                                  await localInstitution.inviteMembers(slug, memberIds);
+                                  setInviteSummary(
+                                    `Sent ${memberIds.length} member invitation${memberIds.length === 1 ? '' : 's'}.`,
+                                  );
+                                  reload();
+                                }}
+                              >
+                                <ExistingUserPicker
+                                  multiple
+                                  name="members"
+                                  label="Eligible guests"
+                                  load={candidates}
+                                />
+                              </WorkspaceAction>
+                              <WorkspaceAction
+                                action="Invite by email"
+                                create
+                                submit="Send invitations"
+                                save={async (data) => {
+                                  const result = await localInstitution.issueBulkEmails(
+                                    slug,
+                                    fieldValue(data, 'emails'),
+                                  );
+                                  const skippedNote =
+                                    result.skipped.length > 0
+                                      ? ` Skipped: ${result.skipped.map((s) => `${s.email} (${s.reason})`).join('; ')}.`
+                                      : '';
+                                  setInviteSummary(
+                                    `Sent ${result.sent_count} invitation${result.sent_count === 1 ? '' : 's'}.${skippedNote}`,
+                                  );
+                                  reload();
+                                }}
+                              >
+                                <label>
+                                  Email addresses
+                                  <textarea
+                                    name="emails"
+                                    rows={4}
+                                    required
+                                    placeholder={
+                                      'alice@example.com, bob@example.com\nJane Doe <jane@example.com>'
+                                    }
+                                  />
+                                </label>
+                                <p className="source-note">
+                                  Enter one or multiple emails (up to 50) separated by commas,
+                                  semicolons, or new lines. Optionally include names as{' '}
+                                  <code>Full Name &lt;email@domain.com&gt;</code>.
+                                </p>
+                              </WorkspaceAction>
+                            </>
+                          }
+                          rows={records.invitations.map((invite) => {
+                            const status = invite.accepted_at
+                              ? 'Accepted'
+                              : invite.revoked_at
+                                ? 'Revoked'
+                                : Date.parse(invite.expires_at.replace(' ', 'T') + 'Z') < Date.now()
+                                  ? 'Expired'
+                                  : 'Pending';
+                            return {
+                              id: String(invite.id),
+                              search: [invite.name, invite.email, status].join(' '),
+                              cells: [
+                                invite.name,
+                                invite.email,
+                                <StatusIndicator status={status} />,
+                                status === 'Pending' ? (
+                                  <WorkspaceAction
+                                    action="Revoke invitation"
+                                    title={invite.name}
+                                    submit="Revoke"
+                                    save={async () => {
+                                      await localInstitution.revoke(slug, String(invite.id));
+                                      reload();
+                                    }}
+                                  >
+                                    <p>The invitation code will stop working.</p>
+                                  </WorkspaceAction>
+                                ) : (
+                                  '—'
+                                ),
+                              ],
+                            };
+                          })}
+                        />
+                      </>
                     ),
                   },
                 ]

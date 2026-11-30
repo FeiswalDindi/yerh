@@ -259,7 +259,7 @@ function SessionDashboard() {
           section('Communications', [['Emails', workspace('communications')]]),
         ]
       : []),
-    ...profile.staff.map(({ slug, name, kind }) => {
+    ...profile.staff.map(({ slug, name, kind, access }) => {
       const base = workspace('school') + '&institution=' + encodeURIComponent(slug);
       const links =
         kind === 'high-school'
@@ -268,6 +268,9 @@ function SessionDashboard() {
               ['Results & Certificates', base + '&view=cohorts&section=results'],
             ]
           : [
+              ...(kind === 'hub' || access === 'manage'
+                ? [['Invitations', base + '&view=invitations']]
+                : []),
               ['Affiliation Requests', base + '&view=requests'],
               ['Member Progress', base + '&view=progress'],
               ['Payments & Certificates', base + '&view=finance'],
@@ -286,17 +289,19 @@ function SessionDashboard() {
   const currentPath = pathname.replace(/\/$/, '');
   const portalView = params.get('view');
   const institutionTitle =
-    portalView === 'requests'
-      ? 'Affiliation Requests'
-      : portalView === 'finance'
-        ? 'Payments & Certificates'
-        : portalView === 'progress'
-          ? 'Member Progress'
-          : params.get('section') === 'results'
-            ? 'Results & Certificates'
-            : params.get('section') === 'teams'
-              ? 'Incubation Pathway'
-              : 'Portal';
+    portalView === 'invitations'
+      ? 'Invitations'
+      : portalView === 'requests'
+        ? 'Affiliation Requests'
+        : portalView === 'finance'
+          ? 'Payments & Certificates'
+          : portalView === 'progress'
+            ? 'Member Progress'
+            : params.get('section') === 'results'
+              ? 'Results & Certificates'
+              : params.get('section') === 'teams'
+                ? 'Incubation Pathway'
+                : 'Portal';
   const title =
     (view === 'school'
       ? institutionTitle

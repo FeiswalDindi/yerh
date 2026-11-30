@@ -97,6 +97,7 @@ export interface InstitutionRecord extends InstitutionChoice {
 
 export interface InstitutionPortalData {
   access: 'view' | 'manage';
+  can_invite?: boolean;
   agreement: string | null;
   paths: { id: number; venture_id: number; graduated_at: string | null }[];
   stages: {
@@ -294,7 +295,8 @@ export const laravelWorkspace = {
       method: 'POST',
       data,
     }),
-  careerApplications: (signal?: AbortSignal) => get<CareerApplication[]>('career-applications', signal),
+  careerApplications: (signal?: AbortSignal) =>
+    get<CareerApplication[]>('career-applications', signal),
   reviewCareerApplication: (
     id: number,
     decision: 'approved' | 'rejected',

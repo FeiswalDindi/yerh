@@ -72,7 +72,8 @@ final class InstitutionIdentityController extends Controller
             ->orderBy('users.name')->get(['users.id', 'users.name', 'membership.location', 'membership.created_at']);
         $ventures = DB::table('ventures')->where('institution_id', $institution->id)
             ->orderBy('name')->get(['id', 'owner_id', 'name', 'sector', 'status']);
-        $invitations = $access === 'manage'
+        $canInvite = $this->canManageInvitations($request->user(), $institution);
+        $invitations = $canInvite
             ? DB::table('institution_invitations')->where('institution_id', $institution->id)->latest('id')
                 ->get(['id', 'name', 'email', 'expires_at', 'accepted_at', 'revoked_at'])
             : [];
@@ -105,15 +106,38 @@ final class InstitutionIdentityController extends Controller
             ->get(['path_id', 'kind', 'issued_at']);
         $agreement = $institution->agreement_reference;
 
-        return response()->json(['data' => compact('access', 'members', 'ventures', 'invitations', 'applications', 'paths', 'stages', 'payments', 'credentials', 'agreement')])
-            ->header('Cache-Control', 'no-store');
+        return response()->json(['data' => [
+            'access' => $access,
+            'can_invite' => $canInvite,
+            'members' => $members,
+            'ventures' => $ventures,
+            'invitations' => $invitations,
+            'applications' => $applications,
+            'paths' => $paths,
+            'stages' => $stages,
+            'payments' => $payments,
+            'credentials' => $credentials,
+            'agreement' => $agreement,
+        ]])->header('Cache-Control', 'no-store');
+    }
+
+    private function canManageInvitations(User $actor, object $institution): bool
+    {
+        $access = $this->staffAccess($actor, (int) $institution->id);
+        if ($institution->kind === 'university') {
+            return $access === 'manage';
+        }
+        if ($institution->kind === 'hub') {
+            return in_array($access, ['view', 'manage'], true);
+        }
+
+        return false;
     }
 
     private function invitationScope(Request $request, string $slug, bool $lock = false): object
     {
         $institution = $this->institution($slug, $lock);
-        abort_unless(in_array($institution->kind, ['university', 'hub'], true)
-            && $this->staffAccess($request->user(), $institution->id) === 'manage', 403);
+        abort_unless($this->canManageInvitations($request->user(), $institution), 403);
 
         return $institution;
     }
@@ -139,24 +163,153 @@ final class InstitutionIdentityController extends Controller
             ->orderBy('name')->orderBy('id')->limit(50)->get(['id', 'name'])])->header('Cache-Control', 'no-store');
     }
 
+    /**
+     * @param  string|array<int, string>  $raw
+     * @return array<int, array{name: string, email: string}>
+     */
+    private function parseBulkEmailEntries(string|array $raw): array
+    {
+        $chunks = is_array($raw)
+            ? $raw
+            : (preg_split('/[\r\n,;]+/', $raw) ?: []);
+
+        $entries = [];
+        foreach ($chunks as $chunk) {
+            if (! is_string($chunk)) {
+                throw ValidationException::withMessages(['emails' => 'Invalid email entry provided.']);
+            }
+            $trimmed = trim($chunk);
+            if ($trimmed === '') {
+                continue;
+            }
+            $displayName = '';
+            $candidateEmail = $trimmed;
+            if (preg_match('/^(.*)<([^<>]+)>$/', $trimmed, $matches)) {
+                $displayName = trim(trim($matches[1]), "\"' ");
+                $candidateEmail = trim($matches[2]);
+            }
+            $email = Str::lower($candidateEmail);
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 254) {
+                throw ValidationException::withMessages(['emails' => "Invalid email address: {$trimmed}"]);
+            }
+            if (isset($entries[$email])) {
+                continue;
+            }
+            if (mb_strlen($displayName) < 2) {
+                $derived = ucwords(trim((string) preg_replace('/[._+-]+/', ' ', Str::before($email, '@'))));
+                $displayName = mb_strlen($derived) >= 2 ? $derived : 'Invited Member';
+            }
+            $entries[$email] = [
+                'name' => Str::limit($displayName, 80, ''),
+                'email' => $email,
+            ];
+        }
+
+        if ($entries === []) {
+            throw ValidationException::withMessages(['emails' => 'Enter at least one valid email address.']);
+        }
+        if (count($entries) > 50) {
+            throw ValidationException::withMessages(['emails' => 'You can invite up to 50 email addresses at once.']);
+        }
+
+        return array_values($entries);
+    }
+
     public function issue(Request $request, string $slug): JsonResponse
     {
         $this->invitationScope($request, $slug);
         $batch = $request->has('user_ids');
-        $data = $request->validate($batch ? [
-            'user_ids' => ['required', 'array', 'min:1', 'max:50'],
-            'user_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
-        ] : [
-            'email' => ['required', 'email', 'max:254'],
-            'name' => ['required', 'string', 'min:2', 'max:80'],
-        ]);
+        $multiEmail = ! $batch && $request->has('emails');
+
+        if ($batch) {
+            $data = $request->validate([
+                'user_ids' => ['required', 'array', 'min:1', 'max:50'],
+                'user_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+            ]);
+            $parsedEmails = [];
+        } elseif ($multiEmail) {
+            $rawEmails = $request->input('emails');
+            if (! is_string($rawEmails) && ! is_array($rawEmails)) {
+                throw ValidationException::withMessages(['emails' => 'Provide one or more email addresses separated by commas or new lines.']);
+            }
+            $parsedEmails = $this->parseBulkEmailEntries($rawEmails);
+            $data = [];
+        } else {
+            $data = $request->validate([
+                'email' => ['required', 'email', 'max:254'],
+                'name' => ['required', 'string', 'min:2', 'max:80'],
+            ]);
+            $parsedEmails = [];
+        }
+
+        $errorField = $batch ? 'user_ids' : ($multiEmail ? 'emails' : 'email');
+
         try {
-            $ids = DB::transaction(function () use ($slug, $request, $batch, $data) {
+            $result = DB::transaction(function () use ($request, $slug, $batch, $multiEmail, $data, $parsedEmails) {
                 $institution = $this->invitationScope($request, $slug, true);
+                $skipped = [];
+
                 if ($batch) {
                     $recipients = $this->eligibleInvitees()->whereKey($data['user_ids'])->orderBy('id')->lockForUpdate()->get(['id', 'name', 'email']);
                     if ($recipients->count() !== count($data['user_ids'])) {
                         throw ValidationException::withMessages(['user_ids' => 'One or more accounts are no longer eligible. Refresh the list and try again.']);
+                    }
+                } elseif ($multiEmail) {
+                    $recipients = [];
+                    $emailList = array_column($parsedEmails, 'email');
+                    DB::table('institution_invitations')
+                        ->whereIn('pending_email', $emailList)
+                        ->where('expires_at', '<=', now())
+                        ->update(['pending_email' => null]);
+
+                    $existingUsers = User::query()
+                        ->whereIn('email', $emailList)
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy(fn (User $u) => Str::lower($u->email));
+
+                    $alreadyPending = DB::table('institution_invitations')
+                        ->whereIn('pending_email', $emailList)
+                        ->where('expires_at', '>', now())
+                        ->pluck('pending_email')
+                        ->map(fn ($e) => Str::lower((string) $e))
+                        ->flip();
+
+                    foreach ($parsedEmails as $entry) {
+                        $email = $entry['email'];
+                        if ($alreadyPending->has($email)) {
+                            $skipped[] = ['email' => $email, 'reason' => 'Already has a pending invitation'];
+                            continue;
+                        }
+                        $existing = $existingUsers->get($email);
+                        if ($existing) {
+                            if (! $existing->isActive()) {
+                                $skipped[] = ['email' => $email, 'reason' => 'Account is suspended'];
+                                continue;
+                            }
+                            if ($existing->role !== 'guest') {
+                                $skipped[] = ['email' => $email, 'reason' => 'Account already holds a non-guest role'];
+                                continue;
+                            }
+                            if (DB::table('institution_memberships')->where('user_id', $existing->id)->exists()
+                                || DB::table('institution_access')->where('user_id', $existing->id)->exists()) {
+                                $skipped[] = ['email' => $email, 'reason' => 'Account already belongs to an institution'];
+                                continue;
+                            }
+                        }
+                        $recipients[] = (object) [
+                            'id' => $existing?->id,
+                            'name' => $entry['name'],
+                            'email' => $email,
+                            'verified' => (bool) $existing?->hasVerifiedEmail(),
+                        ];
+                    }
+
+                    if ($recipients === []) {
+                        $summary = collect($skipped)
+                            ->map(fn (array $item) => "{$item['email']} ({$item['reason']})")
+                            ->implode('; ');
+                        throw ValidationException::withMessages(['emails' => "No invitations were sent: {$summary}."]);
                     }
                 } else {
                     $email = Str::lower(trim($data['email']));
@@ -180,6 +333,7 @@ final class InstitutionIdentityController extends Controller
                         'verified' => (bool) $existing?->hasVerifiedEmail(),
                     ]];
                 }
+
                 $ids = [];
                 foreach ($recipients as $recipient) {
                     $email = Str::lower(trim($recipient->email));
@@ -205,19 +359,30 @@ final class InstitutionIdentityController extends Controller
                     });
                 }
 
-                return $ids;
+                return ['ids' => $ids, 'skipped' => $skipped];
             }, 3);
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages([$batch ? 'user_ids' : 'email' => 'A recipient already has a pending invitation.']);
+            throw ValidationException::withMessages([$errorField => 'A recipient already has a pending invitation.']);
         }
 
-        return response()->json(['data' => $batch ? ['ids' => $ids] : ['id' => $ids[0]]], 201)->header('Cache-Control', 'no-store');
+        if ($batch) {
+            return response()->json(['data' => ['ids' => $result['ids']]], 201)->header('Cache-Control', 'no-store');
+        }
+        if ($multiEmail) {
+            return response()->json(['data' => [
+                'ids' => $result['ids'],
+                'sent_count' => count($result['ids']),
+                'skipped' => $result['skipped'],
+            ]], 201)->header('Cache-Control', 'no-store');
+        }
+
+        return response()->json(['data' => ['id' => $result['ids'][0]]], 201)->header('Cache-Control', 'no-store');
     }
 
     public function revoke(Request $request, string $slug, int $id): Response
     {
         $institution = $this->institution($slug);
-        abort_unless($this->staffAccess($request->user(), $institution->id) === 'manage', 403);
+        abort_unless($this->canManageInvitations($request->user(), $institution), 403);
         $changed = DB::table('institution_invitations')->where('id', $id)
             ->where('institution_id', $institution->id)->whereNotNull('pending_email')
             ->where('expires_at', '>', now())

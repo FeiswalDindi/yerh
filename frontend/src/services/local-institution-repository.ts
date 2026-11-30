@@ -93,6 +93,18 @@ export const localInstitution = {
     return (await read<{ data: { id: number } }>(response)).data.id;
   },
 
+  async issueBulkEmails(
+    slug: string,
+    emails: string,
+  ): Promise<{ ids: number[]; sent_count: number; skipped: { email: string; reason: string }[] }> {
+    const response = await request(scopePath(slug) + '/invitations', 'POST', { emails });
+    return (
+      await read<{
+        data: { ids: number[]; sent_count: number; skipped: { email: string; reason: string }[] };
+      }>(response)
+    ).data;
+  },
+
   async revoke(slug: string, id: string): Promise<void> {
     const response = await request(
       scopePath(slug) + '/invitations/' + encodeURIComponent(id),

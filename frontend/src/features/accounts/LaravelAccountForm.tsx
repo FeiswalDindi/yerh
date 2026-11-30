@@ -65,6 +65,8 @@ export function LaravelAccountForm({
   const redirectTarget = queryParams.get('redirect') ?? undefined;
   const [busy, setBusy] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
+  const [emailInput, setEmailInput] = useState('');
+  const [needsPasswordReset, setNeedsPasswordReset] = useState(false);
   const [resetSentEmail, setResetSentEmail] = useState('');
   const [resendCountdown, setResendCountdown] = useState(0);
   const [termsOpen, setTermsOpen] = useState(false);
@@ -131,14 +133,31 @@ export function LaravelAccountForm({
     setBusy(true);
     setNotice('');
     setError('');
+    setNeedsPasswordReset(false);
     try {
       await action();
     } catch (failure) {
-      setError(errorMessage(failure));
+      const msg = errorMessage(failure);
+      if (/8 characters|reset your password/i.test(msg)) {
+        setNeedsPasswordReset(true);
+      }
+      setError(msg);
       onErrorFeedback?.();
     } finally {
       setBusy(false);
     }
+  }
+
+  function openForgotPassword(prefillEmail?: string) {
+    if (prefillEmail !== undefined) {
+      setEmailInput(prefillEmail);
+    }
+    setForgotMode(true);
+    setNeedsPasswordReset(false);
+    setResetSentEmail('');
+    setResendCountdown(0);
+    setError('');
+    setNotice('');
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -148,6 +167,7 @@ export function LaravelAccountForm({
 
     if (forgotMode) {
       const targetEmail = field('email').trim();
+      setEmailInput(targetEmail);
       void perform(async () => {
         const message = await localLaravelIdentity.forgotPassword(targetEmail);
         setResetSentEmail(targetEmail);
@@ -156,6 +176,9 @@ export function LaravelAccountForm({
       });
       return;
     }
+
+    const submittedEmail = field('email').trim();
+    setEmailInput(submittedEmail);
 
     if (register) {
       setSubmitted(true);
@@ -173,9 +196,17 @@ export function LaravelAccountForm({
         onErrorFeedback?.();
         return;
       }
+    } else if (field('password').length < 8) {
+      setNotice('');
+      setNeedsPasswordReset(true);
+      setError(
+        'Invalid password. Passwords must be at least 8 characters (required for YERH and Moodle). Reset your password now to continue.',
+      );
+      onErrorFeedback?.();
+      return;
     }
 
-    const credentials = { email: field('email').trim(), password: field('password') };
+    const credentials = { email: submittedEmail, password: field('password') };
     const firstName = field('first_name').trim();
     const lastName = field('last_name').trim();
     void perform(async () => {
@@ -221,10 +252,21 @@ export function LaravelAccountForm({
   const feedbackBanner = (
     <>
       {error && (
-        <p className="account-error" role="alert">
-          <CircleAlert size={17} aria-hidden="true" />
-          {error}
-        </p>
+        <div className="account-error-box" role="alert">
+          <p className="account-error">
+            <CircleAlert size={17} aria-hidden="true" />
+            <span>{error}</span>
+          </p>
+          {needsPasswordReset && !forgotMode && !register && (
+            <button
+              type="button"
+              className="account-link account-error-action"
+              onClick={() => openForgotPassword(emailInput)}
+            >
+              Reset password now
+            </button>
+          )}
+        </div>
       )}
       {notice && (
         <p className="account-status" role="status">
@@ -246,7 +288,7 @@ export function LaravelAccountForm({
               ? `We sent password reset instructions to ${resetSentEmail}.`
               : 'Enter your email address and we will send you a password reset link.'
             : register
-              ? 'Create your Youth Entrepreneurship Resource Hub account.'
+              ? 'Youth Entrepreneurship Resource Hub account.'
               : 'Access your YERH workspace.'}
         </p>
         {!register &&
@@ -394,6 +436,7 @@ export function LaravelAccountForm({
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck={false}
+                  defaultValue={emailInput}
                   required
                   maxLength={254}
                 />
@@ -480,6 +523,8 @@ export function LaravelAccountForm({
                 autoComplete="email"
                 autoCapitalize="none"
                 spellCheck={false}
+                value={emailInput}
+                onChange={(event) => setEmailInput(event.target.value)}
                 required
                 maxLength={254}
               />
@@ -589,13 +634,7 @@ export function LaravelAccountForm({
                 <button
                   type="button"
                   className="account-link"
-                  onClick={() => {
-                    setForgotMode(true);
-                    setResetSentEmail('');
-                    setResendCountdown(0);
-                    setError('');
-                    setNotice('');
-                  }}
+                  onClick={() => openForgotPassword(emailInput)}
                 >
                   Forgot password?
                 </button>
@@ -608,7 +647,17 @@ export function LaravelAccountForm({
           </form>
           <p className="account-switch">
             {register ? 'Already have an account?' : 'New to YERH?'}{' '}
-            <button className="account-link" type="button" disabled={busy} onClick={onSwitch}>
+            <button
+              className="account-link"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setNeedsPasswordReset(false);
+                setError('');
+                setNotice('');
+                onSwitch();
+              }}
+            >
               {register ? 'Sign in' : 'Create an account'}
             </button>
           </p>

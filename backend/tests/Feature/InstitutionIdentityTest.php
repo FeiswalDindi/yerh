@@ -84,6 +84,40 @@ final class InstitutionIdentityTest extends TestCase
         $this->assertDatabaseCount('institution_memberships', 0);
     }
 
+    public function test_hub_staff_can_issue_bulk_email_and_manage_invitations(): void
+    {
+        Notification::fake();
+        $hubStaff = User::factory()->create(['role' => 'school_admin']);
+        $hub = $this->institution('innovation-hub', 'hub');
+        DB::table('institution_access')->insert([
+            'user_id' => $hubStaff->id, 'institution_id' => $hub, 'access' => 'view',
+        ]);
+        $eligible = User::factory()->create(['email' => 'guest1@example.test']);
+        $adminUser = User::factory()->create(['role' => 'admin', 'email' => 'admin-skip@example.test']);
+
+        $this->actingAs($hubStaff)->getJson(self::API.'/institutions/innovation-hub/access')
+            ->assertOk()->assertJsonPath('data.access', 'view');
+
+        $response = $this->actingAs($hubStaff)->postJson(self::API.'/institutions/innovation-hub/invitations', [
+            'emails' => "guest1@example.test\nJane Doe <jane.doe@example.test>, {$adminUser->email}",
+        ])->assertCreated()
+            ->assertJsonPath('data.sent_count', 2)
+            ->assertJsonCount(2, 'data.ids')
+            ->assertJsonPath('data.skipped.0.email', $adminUser->email);
+
+        $firstId = $response->json('data.ids.0');
+        $this->assertDatabaseHas('institution_invitations', [
+            'institution_id' => $hub,
+            'email' => $eligible->email,
+        ]);
+        $this->assertDatabaseHas('institution_invitations', [
+            'institution_id' => $hub,
+            'name' => 'Jane Doe',
+            'email' => 'jane.doe@example.test',
+        ]);
+        $this->deleteJson(self::API.'/institutions/innovation-hub/invitations/'.$firstId)->assertNoContent();
+    }
+
     private function institution(string $slug, string $kind): int
     {
         return DB::table('institutions')->insertGetId([

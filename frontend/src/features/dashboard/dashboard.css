@@ -264,8 +264,8 @@
 
 .dashboard-drawer {
   position: fixed;
-  width: min(345px, 50vw);
-  max-width: 50vw;
+  width: min(420px, 70vw);
+  max-width: 70vw;
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
@@ -287,6 +287,9 @@ html:has(.dashboard-drawer[open], .dashboard-notifications-dialog[open]) {
 }
 
 .dashboard-drawer-inner {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   padding: 12px 14px 24px;
 }
 

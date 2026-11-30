@@ -943,8 +943,8 @@ html:has(.site-navigation-frame .breadcrumb) {
   top: 0;
   bottom: 0;
   right: 0;
-  width: 50vw;
-  max-width: min(380px, 50vw);
+  width: 70vw;
+  max-width: min(420px, 70vw);
   background: var(--yerh-navy-surface);
   color: white;
   z-index: 110;
@@ -958,43 +958,15 @@ html:has(.site-navigation-frame .breadcrumb) {
   visibility: hidden;
 }
 
-@media (max-width: 640px) {
-  .feiso-drawer-inner {
-    padding: 16px 12px 24px;
-  }
-  .feiso-account-card {
-    padding: 12px 10px;
-    margin-bottom: 16px;
-  }
-  .feiso-account-avatar {
-    width: 34px;
-    height: 34px;
-    font-size: 14px;
-    border-width: 2px;
-  }
-  .feiso-menu-list {
-    --drawer-link-size: 1rem;
-    --drawer-link-padding: 10px;
-  }
-  .feiso-accordion-panel {
-    --drawer-link-size: 0.92rem;
-    padding-left: 10px;
-  }
-  .feiso-wa-pill {
-    padding: 8px 10px;
-    gap: 8px;
-  }
-  .feiso-wa-number {
-    font-size: 11px;
-  }
-}
-
 .feiso-mobile-drawer.open {
   transform: translateX(0);
   visibility: visible;
 }
 
 .feiso-drawer-inner {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   padding: 24px 20px 32px;
   display: flex;
   flex-direction: column;
@@ -1032,6 +1004,7 @@ html:has(.site-navigation-frame .breadcrumb) {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   margin-bottom: 12px;
 }
 
@@ -1100,15 +1073,20 @@ html:has(.site-navigation-frame .breadcrumb) {
   padding: 10px;
   font-size: 13px;
   font-weight: 750;
+  white-space: normal;
+  line-height: 1.3;
+  text-align: center;
 }
 
 .feiso-account-row-btns {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .feiso-sub-btn {
-  flex: 1;
+  flex: 1 1 92px;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1119,6 +1097,7 @@ html:has(.site-navigation-frame .breadcrumb) {
   font-size: 12px;
   font-weight: 600;
   border-radius: 2px;
+  white-space: nowrap;
   transition: all 0.2s ease;
   text-decoration: none;
 }
@@ -1176,6 +1155,9 @@ html:has(.site-navigation-frame .breadcrumb) {
   font-size: 13px;
   font-weight: 700;
   border-radius: 2px;
+  white-space: normal;
+  line-height: 1.3;
+  text-align: center;
   transition: all 0.2s ease;
   text-decoration: none;
 }
@@ -1191,6 +1173,8 @@ html:has(.site-navigation-frame .breadcrumb) {
   padding: 10px;
   font-size: 13px;
   font-weight: 750;
+  white-space: normal;
+  line-height: 1.3;
 }
 
 /* Accordion menu items */
@@ -1216,12 +1200,16 @@ html:has(.site-navigation-frame .breadcrumb) {
 .feiso-accordion-trigger {
   display: flex;
   align-items: center;
+  min-width: 0;
   min-height: 44px;
+  gap: 8px;
   padding: var(--drawer-link-padding) 0;
   color: var(--drawer-link-color);
   font-size: var(--drawer-link-size);
   font-weight: var(--drawer-link-weight);
   line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   text-decoration: none;
   transition: color 0.2s ease;
 }
@@ -1244,6 +1232,11 @@ html:has(.site-navigation-frame .breadcrumb) {
   border: none;
   cursor: pointer;
   text-align: left;
+}
+
+.feiso-accordion-trigger > span {
+  min-width: 0;
+  flex: 1;
 }
 
 .feiso-chevron {
@@ -1289,6 +1282,8 @@ html:has(.site-navigation-frame .breadcrumb) {
   padding: 12px;
   font-size: 14px;
   font-weight: 750;
+  white-space: normal;
+  line-height: 1.3;
   text-decoration: none;
 }
 
@@ -1309,6 +1304,7 @@ html:has(.site-navigation-frame .breadcrumb) {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   transition: background 0.2s ease;
   text-decoration: none;
 }
@@ -1330,6 +1326,8 @@ html:has(.site-navigation-frame .breadcrumb) {
 .feiso-wa-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .feiso-wa-label {
@@ -1342,11 +1340,14 @@ html:has(.site-navigation-frame .breadcrumb) {
 .feiso-wa-number {
   font-size: 13px;
   font-weight: 750;
+  overflow-wrap: anywhere;
 }
 
 .feiso-contact-quick-links {
   display: flex;
-  justify-content: space-around;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
@@ -1362,6 +1363,47 @@ html:has(.site-navigation-frame .breadcrumb) {
 
 .feiso-contact-item:hover {
   color: var(--yerh-gold);
+}
+
+@media (max-width: 640px) {
+  .feiso-drawer-inner {
+    padding: 16px 14px 24px;
+  }
+  .feiso-drawer-header {
+    margin-bottom: 12px;
+  }
+  .feiso-account-card {
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+  .feiso-account-avatar {
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+    border-width: 2px;
+  }
+  .feiso-menu-list {
+    --drawer-link-size: 1.05rem;
+    --drawer-link-padding: 10px;
+  }
+  .feiso-accordion-panel {
+    --drawer-link-size: 0.95rem;
+    padding-left: 10px;
+    margin-bottom: 10px;
+  }
+  .feiso-cta-wrapper {
+    padding-top: 16px;
+  }
+  .feiso-drawer-footer {
+    padding-top: 20px;
+  }
+  .feiso-wa-pill {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+  .feiso-wa-number {
+    font-size: 12px;
+  }
 }
 
 /* ==========================================================================

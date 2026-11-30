@@ -112,6 +112,12 @@ final class IdentityController extends Controller
         ]);
         $credentials = ['email' => $data['email'], 'password' => $data['password']];
 
+        if (mb_strlen($data['password']) < 8) {
+            throw ValidationException::withMessages([
+                'password' => 'Invalid password. Passwords must be at least 8 characters to sign in and use Moodle learning. Please reset your password now to set an 8+ character password.',
+            ]);
+        }
+
         if (! Auth::attempt([...$credentials, 'suspended_at' => null], (bool) ($data['remember'] ?? false))) {
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }

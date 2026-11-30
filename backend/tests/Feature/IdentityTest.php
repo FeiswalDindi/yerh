@@ -212,4 +212,17 @@ final class IdentityTest extends TestCase
         $created = User::query()->where('email', 'jk@example.test')->sole();
         $this->assertNotNull($created->terms_accepted_at);
     }
+
+    public function test_login_rejects_legacy_passwords_shorter_than_8_characters_and_prompts_reset(): void
+    {
+        $user = User::factory()->create([
+            'password' => '123456',
+        ]);
+
+        $this->postJson(self::API.'/login', [
+            'email' => $user->email,
+            'password' => '123456',
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->assertGuest();
+    }
 }

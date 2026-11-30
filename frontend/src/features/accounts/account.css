@@ -500,6 +500,16 @@ html:has(.account-dialog[open]) {
   margin-top: 12px;
 }
 
+.account-error-box {
+  display: grid;
+  gap: 8px;
+}
+
+.account-error-action {
+  justify-self: start;
+  font-size: 13px;
+}
+
 .account-error {
   display: flex;
   align-items: flex-start;
