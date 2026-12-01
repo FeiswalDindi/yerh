@@ -2,13 +2,18 @@ import { useState, type FormEvent } from 'react';
 import { Award, CheckCircle2, FileCheck2, MapPin, Package, Printer, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLaravelSession } from '../../../app/useLaravelSession';
-import { findKenyaCounty, KENYA_COUNTIES } from '../../../domain/kenya-locations';
+import {
+  findKenyaCounty,
+  OUTSIDE_KENYA_VALUE,
+  parseKenyaLocation,
+} from '../../../domain/kenya-locations';
 import {
   learningRepository,
   type CertificateDeliveryRecord,
   type CourseDetail,
 } from '../../../services/laravel-learning-repository';
 import { AccountLink } from '../../accounts/AccountLink';
+import { KenyaLocationField } from '../../../shared/KenyaLocationField';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { errorText } from './WorkspaceActions';
 
@@ -41,13 +46,32 @@ export function CourseCertificateCard({
   const delivery = enrolment?.delivery ?? null;
   const isLocked = delivery?.status === 'dispatched' || delivery?.status === 'delivered';
 
+  const initialLocationString = delivery
+    ? [delivery.county, delivery.town_city].filter(Boolean).join(' · ')
+    : (profile?.location ?? '');
+  const initialParsed = parseKenyaLocation(initialLocationString);
+
   const [editing, setEditing] = useState(false);
   const [recipientName, setRecipientName] = useState(
     delivery?.recipient_name ?? profile?.name ?? '',
   );
   const [phone, setPhone] = useState(delivery?.phone ?? '');
-  const [county, setCounty] = useState(delivery?.county ?? profile?.location ?? '');
-  const [townCity, setTownCity] = useState(delivery?.town_city ?? '');
+  const [locationPickerValue, setLocationPickerValue] = useState(initialLocationString);
+  const [county, setCounty] = useState(
+    delivery?.county ??
+      (initialParsed.county === OUTSIDE_KENYA_VALUE
+        ? initialParsed.outsideText
+        : initialParsed.county),
+  );
+  const [townCity, setTownCity] = useState(
+    delivery?.town_city ??
+      ([initialParsed.subCounty, initialParsed.constituency]
+        .filter((v, i, arr) => v && arr.indexOf(v) === i)
+        .join(' · ') ||
+        initialParsed.outsideText ||
+        findKenyaCounty(initialParsed.county)?.capital ||
+        ''),
+  );
   const [deliveryAddress, setDeliveryAddress] = useState(delivery?.delivery_address ?? '');
   const [postalCode, setPostalCode] = useState(delivery?.postal_code ?? '');
   const [deliveryNotes, setDeliveryNotes] = useState(delivery?.delivery_notes ?? '');
@@ -193,6 +217,9 @@ export function CourseCertificateCard({
                     onClick={() => {
                       setRecipientName(delivery.recipient_name);
                       setPhone(delivery.phone);
+                      setLocationPickerValue(
+                        [delivery.county, delivery.town_city].filter(Boolean).join(' · '),
+                      );
                       setCounty(delivery.county);
                       setTownCity(delivery.town_city);
                       setDeliveryAddress(delivery.delivery_address);
@@ -291,56 +318,28 @@ export function CourseCertificateCard({
                     placeholder="e.g. +254 712 345 678"
                   />
                 </label>
-                <label>
-                  County
-                  <select
-                    name="county"
+                <div className="course-delivery-wide">
+                  <KenyaLocationField
+                    name="delivery_location"
+                    label="Delivery County, Sub-County & Constituency"
+                    value={locationPickerValue}
                     required
-                    value={county}
-                    onChange={(e) => {
-                      setCounty(e.target.value);
-                      setTownCity('');
+                    compact
+                    onChange={(formatted, parts) => {
+                      setLocationPickerValue(formatted);
+                      if (parts.county === OUTSIDE_KENYA_VALUE) {
+                        setCounty(parts.outsideText);
+                        setTownCity(parts.outsideText);
+                      } else {
+                        setCounty(parts.county);
+                        const sub = [parts.subCounty, parts.constituency]
+                          .filter((v, i, arr) => v && arr.indexOf(v) === i)
+                          .join(' · ');
+                        setTownCity(sub || findKenyaCounty(parts.county)?.capital || parts.county);
+                      }
                     }}
-                  >
-                    <option value="">Select county</option>
-                    {KENYA_COUNTIES.map((item) => (
-                      <option key={item.code} value={item.name}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Sub-County / Town
-                  {findKenyaCounty(county)?.subCounties.length ? (
-                    <select
-                      name="town_city"
-                      required
-                      value={townCity}
-                      onChange={(e) => setTownCity(e.target.value)}
-                    >
-                      <option value="">Select sub-county</option>
-                      {findKenyaCounty(county)!.subCounties.map((sub) => (
-                        <option key={sub.name} value={sub.name}>
-                          {sub.name}
-                          {sub.constituency && sub.constituency !== sub.name
-                            ? ` (${sub.constituency})`
-                            : ''}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      name="town_city"
-                      required
-                      minLength={2}
-                      maxLength={100}
-                      value={townCity}
-                      onChange={(e) => setTownCity(e.target.value)}
-                      placeholder="e.g. Westlands / Nakuru CBD"
-                    />
-                  )}
-                </label>
+                  />
+                </div>
                 <label className="course-delivery-wide">
                   Street address, building, campus, or pickup station
                   <input

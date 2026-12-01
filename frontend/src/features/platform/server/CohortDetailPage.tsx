@@ -343,6 +343,7 @@ function CohortApplyModalBody({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [justVerified, setJustVerified] = useState(false);
   const [proposalFile, setProposalFile] = useState<File | null>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const choices = useWorkspaceRecords(
@@ -449,9 +450,8 @@ function CohortApplyModalBody({
         const res = await laravelWorkspace.apply(form);
         await session?.refresh();
         if (res.data?.auto_approved) {
-          setNotice(
-            `Membership verified with ${cohort.institution_name}! You can now submit your innovation proposal below.`,
-          );
+          setProofFile(null);
+          setJustVerified(true);
         } else {
           setNotice(
             `Your membership verification request was sent to ${cohort.institution_name}. Once approved, return here to submit your cohort venture proposal.`,
@@ -579,6 +579,12 @@ function CohortApplyModalBody({
 
   return (
     <form className="incubation-waitlist-form" onSubmit={(e) => void handleSubmitVenture(e)}>
+      {justVerified && (
+        <p role="status" className="form-success">
+          Membership verified with {cohort.institution_name}! Step 2 of 2: submit your innovation
+          proposal below.
+        </p>
+      )}
       <div className="incubation-waitlist-banner">
         <Rocket size={20} aria-hidden="true" />
         <div>

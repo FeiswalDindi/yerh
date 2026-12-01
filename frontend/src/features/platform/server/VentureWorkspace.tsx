@@ -307,6 +307,9 @@ function VentureForm({
         const proposalEntry = data.get('proposal_document');
         const proposalFile =
           proposalEntry instanceof File && proposalEntry.size > 0 ? proposalEntry : null;
+        if (!proposalFile && (!venture || !venture.has_proposal_document)) {
+          throw new Error('Upload an innovation or venture proposal document before submitting.');
+        }
         await laravelWorkspace.saveVenture(
           {
             name: fieldValue(data, 'name'),
@@ -379,22 +382,34 @@ function VentureForm({
           defaultValue={venture?.description}
         />
       </label>
-      <VentureProposalFileInput existingName={venture?.proposal_document_name} />
+      <VentureProposalFileInput
+        existingName={venture?.proposal_document_name}
+        required={!isResubmit || !venture?.has_proposal_document}
+      />
     </WorkspaceAction>
   );
 }
 
-function VentureProposalFileInput({ existingName }: { existingName?: string | null }) {
+function VentureProposalFileInput({
+  existingName,
+  required,
+}: {
+  existingName?: string | null;
+  required: boolean;
+}) {
   const [file, setFile] = useState<File | null>(null);
   return (
     <div className="affiliation-upload-box">
       <div className="affiliation-upload-head">
         <strong>Innovation / Venture Proposal Document</strong>
-        <span className="affiliation-upload-badge">PDF, DOCX, JPG, PNG · max 5 MB</span>
+        <span className="affiliation-upload-badge">
+          {required ? 'Required · ' : 'Optional replace · '}PDF, DOCX, JPG, PNG · max 5 MB
+        </span>
       </div>
       <p className="affiliation-upload-copy">
-        Upload a document describing your innovation or venture idea for your institution
-        administrator to review before accepting you into incubation.
+        {existingName
+          ? 'Your existing innovation proposal remains attached unless you upload a revised version.'
+          : 'Upload a document describing your innovation or venture idea for your institution administrator to review before accepting you into incubation.'}
       </p>
       <label className="affiliation-upload-trigger">
         {file ? (
@@ -412,6 +427,7 @@ function VentureProposalFileInput({ existingName }: { existingName?: string | nu
         <input
           name="proposal_document"
           type="file"
+          required={required}
           accept="application/pdf,.doc,.docx,image/jpeg,image/png,image/webp"
           onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)}
         />

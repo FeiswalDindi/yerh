@@ -47,15 +47,22 @@ final class WorkspaceLifecycleTest extends TestCase
 
         $this->actingAs($guest->fresh())->getJson('/api/v1/auth/me')
             ->assertJsonPath('data.role', 'guest')->assertJsonPath('data.affiliation.slug', $school);
+        Storage::fake('local');
         $cohortId = $this->actingAs($admin)->postJson(self::WORKSPACE."/institutions/{$school}/cohorts", [
             'name' => 'JAN-APR 2027', 'term_code' => 'jan-apr',
             'starts_on' => now()->toDateString(), 'ends_on' => now()->addMonths(4)->toDateString(),
             'status' => 'open',
         ])->assertCreated()->json('data.id');
         $venture['cohort_id'] = $cohortId;
-        $this->actingAs($guest->fresh())->postJson(self::WORKSPACE.'/ventures', [...$venture, 'sector' => 'Unlisted sector'])
-            ->assertUnprocessable()->assertJsonValidationErrors('sector');
-        $id = $this->postJson(self::WORKSPACE.'/ventures', $venture)->assertCreated()->json('data.id');
+        $this->actingAs($guest->fresh())->post(self::WORKSPACE.'/ventures', [
+            ...$venture,
+            'sector' => 'Unlisted sector',
+            'proposal_document' => UploadedFile::fake()->create('proposal.pdf', 30, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('sector');
+        $id = $this->post(self::WORKSPACE.'/ventures', [
+            ...$venture,
+            'proposal_document' => UploadedFile::fake()->create('proposal.pdf', 30, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
         $this->actingAs($admin)->postJson(self::WORKSPACE."/ventures/$id/review", ['decision' => 'rejected', 'note' => 'Explain your delivery plan.'])
             ->assertOk();
         $this->assertSame('guest', $guest->fresh()->role);

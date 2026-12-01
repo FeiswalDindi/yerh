@@ -108,6 +108,18 @@ class IncubationPromotionGeoAndGuidesTest extends TestCase
             ->assertJsonPath('data.institution.slug', 'kca-university')
             ->assertJsonPath('data.open_cohorts_count', 1);
 
+        // Affiliated guest CANNOT submit without an innovation proposal document (422).
+        $this->actingAs($student)
+            ->postJson('/api/v1/workspace/ventures', [
+                'cohort_id' => $cohortId,
+                'name' => 'Missing Proposal Venture',
+                'sector' => 'Agribusiness',
+                'location' => 'Uasin Gishu · Soy',
+                'description' => 'Low-cost solar drip irrigation kits for smallholder farmers.',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('proposal_document');
+
         // Affiliated guest submits venture application WITH an innovation proposal PDF.
         $ventureId = $this->actingAs($student)
             ->post('/api/v1/workspace/ventures', [
@@ -158,8 +170,10 @@ class IncubationPromotionGeoAndGuidesTest extends TestCase
             ], ['Accept' => 'application/json'])
             ->assertOk();
 
-        // Coordinator accepts -> student is promoted to 'entrepreneur' and notified!
-        $this->actingAs($coordinator)
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        // Coordinator accepts -> student is promoted to 'entrepreneur', incubation pathway is auto-launched, and admin + student are notified!
+        $approvalResponse = $this->actingAs($coordinator)
             ->postJson("/api/v1/workspace/institutions/kca-university/reviews/ventures/{$ventureId}", [
                 'decision' => 'approved',
                 'note' => 'Strong innovation proposal. Welcome to the cohort!',
@@ -167,10 +181,89 @@ class IncubationPromotionGeoAndGuidesTest extends TestCase
                 'review_version' => 2,
             ])
             ->assertOk()
-            ->assertJsonPath('data.promoted_to_entrepreneur', true);
+            ->assertJsonPath('data.promoted_to_entrepreneur', true)
+            ->assertJsonPath('data.demoted_to_guest', false);
 
+        $autoPathId = $approvalResponse->json('data.incubation_path_id');
+        $this->assertNotNull($autoPathId);
+        $this->assertDatabaseHas('incubation_paths', ['id' => $autoPathId, 'venture_id' => $ventureId]);
         $this->assertSame('entrepreneur', $student->fresh()->role);
         Notification::assertSentTo($student, WorkspaceAlert::class);
+        Notification::assertSentTo($admin, WorkspaceAlert::class);
+
+        // Approval reversal safeguard: reversing the student's ONLY approved venture cleans up the un-graduated path and demotes back to 'guest'.
+        $this->actingAs($coordinator)
+            ->postJson("/api/v1/workspace/institutions/kca-university/reviews/ventures/{$ventureId}", [
+                'decision' => 'rejected',
+                'note' => 'Reversed after verification issue.',
+                'expected_status' => 'approved',
+                'review_version' => 3,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.demoted_to_guest', true);
+
+        $this->assertSame('guest', $student->fresh()->role);
+        $this->assertDatabaseMissing('incubation_paths', ['id' => $autoPathId]);
+
+        // Re-approving restores entrepreneur + auto-launches; adding a 2nd approved venture protects entrepreneur role when 1st is later rejected.
+        $this->actingAs($student->fresh())
+            ->patchJson("/api/v1/workspace/ventures/{$ventureId}", [
+                'cohort_id' => $cohortId,
+                'name' => 'Smart Drip Kenya v3',
+                'sector' => 'Agribusiness',
+                'location' => 'Uasin Gishu · Soy',
+                'description' => 'Existing proposal document preserved on resubmit without re-uploading.',
+            ])
+            ->assertOk();
+        $this->actingAs($coordinator)
+            ->postJson("/api/v1/workspace/institutions/kca-university/reviews/ventures/{$ventureId}", [
+                'decision' => 'approved',
+                'expected_status' => 'pending',
+                'review_version' => 5,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.promoted_to_entrepreneur', true);
+
+        $cohortTwoId = DB::table('institution_cohorts')->insertGetId([
+            'institution_id' => $instId,
+            'name' => 'MAY-AUG 2026 Cohort',
+            'term_code' => 'MAY-AUG',
+            'starts_on' => now()->addMonths(4)->toDateString(),
+            'ends_on' => now()->addMonths(8)->toDateString(),
+            'status' => 'open',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $secondVentureId = $this->actingAs($student->fresh())
+            ->post('/api/v1/workspace/ventures', [
+                'cohort_id' => $cohortTwoId,
+                'name' => 'ColdBox Kenya',
+                'sector' => 'Agribusiness',
+                'location' => 'Nairobi · Ruaraka',
+                'description' => 'Modular cold storage units for urban fresh produce markets.',
+                'proposal_document' => UploadedFile::fake()->create('coldbox.pdf', 80, 'application/pdf'),
+            ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->json('data.id');
+        $this->actingAs($coordinator)
+            ->postJson("/api/v1/workspace/institutions/kca-university/reviews/ventures/{$secondVentureId}", [
+                'decision' => 'approved',
+                'expected_status' => 'pending',
+                'review_version' => 0,
+            ])
+            ->assertOk();
+
+        // Reversing first venture while second remains approved MUST keep entrepreneur role!
+        $this->actingAs($coordinator)
+            ->postJson("/api/v1/workspace/institutions/kca-university/reviews/ventures/{$ventureId}", [
+                'decision' => 'rejected',
+                'note' => 'Paused first idea to focus on second.',
+                'expected_status' => 'approved',
+                'review_version' => 6,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.demoted_to_guest', false);
+        $this->assertSame('entrepreneur', $student->fresh()->role);
     }
 
     public function test_high_school_facilitator_guide_is_never_public_and_restricted_to_active_high_school_admins(): void

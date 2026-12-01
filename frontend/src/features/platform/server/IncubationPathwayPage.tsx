@@ -112,7 +112,7 @@ function CohortWaitlistDialog({
             <p style={{ margin: 0 }}>{confirmation}</p>
             <p className="source-note" style={{ margin: 0 }}>
               As soon as your university or innovation hub opens its next cohort intake, we will
-              email you automatically so you can submit your venture from your dashboard.
+              email you automatically so you can submit your venture from your account or portal.
             </p>
             <div className="incubation-actions">
               <button type="button" className="button" onClick={() => finish(true)}>

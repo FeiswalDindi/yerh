@@ -6,9 +6,11 @@ use App\Jobs\DeliverInstitutionEmail;
 use App\Models\User;
 use App\Notifications\CommunicationEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 final class InstitutionOperationsTest extends TestCase
@@ -17,6 +19,7 @@ final class InstitutionOperationsTest extends TestCase
 
     public function test_reviewers_see_their_institution_and_cannot_review_an_old_version_or_a_platform_hold(): void
     {
+        Storage::fake('local');
         Notification::fake();
         [$manager, $viewer, $member] = $this->institution('demo-university', 'university');
         [$hubManager, , $hubMember] = $this->institution('demo-hub', 'hub');
@@ -36,10 +39,16 @@ final class InstitutionOperationsTest extends TestCase
             'starts_on' => now()->toDateString(), 'ends_on' => now()->addMonths(4)->toDateString(),
             'status' => 'open',
         ])->assertCreated()->json('data.id');
-        $venture = $this->actingAs($member)->postJson('/api/v1/workspace/ventures', [...$ventureData, 'cohort_id' => $uniCohort])
-            ->assertCreated()->json('data.id');
-        $hubVenture = $this->actingAs($hubMember)->postJson('/api/v1/workspace/ventures', [...$ventureData, 'cohort_id' => $hubCohort])
-            ->assertCreated()->json('data.id');
+        $venture = $this->actingAs($member)->post('/api/v1/workspace/ventures', [
+            ...$ventureData,
+            'cohort_id' => $uniCohort,
+            'proposal_document' => UploadedFile::fake()->create('uni-proposal.pdf', 40, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+        $hubVenture = $this->actingAs($hubMember)->post('/api/v1/workspace/ventures', [
+            ...$ventureData,
+            'cohort_id' => $hubCohort,
+            'proposal_document' => UploadedFile::fake()->create('hub-proposal.pdf', 40, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
         $base = '/api/v1/workspace/institutions/demo-university/reviews';
         $decision = ['decision' => 'approved', 'review_version' => 0];
         $this->actingAs($viewer)->getJson($base.'/ventures')->assertOk()->assertJsonCount(1, 'data');

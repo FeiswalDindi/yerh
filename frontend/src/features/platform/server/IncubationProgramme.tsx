@@ -179,6 +179,19 @@ function PathwayDirectory({ role }: { role: ProgrammeRole }) {
 
 function LaunchPathway({ paths, reload }: { paths: Pathway[]; reload: () => void }) {
   const [params] = useSearchParams();
+  const ventures = useWorkspaceRecords(laravelWorkspace.ventures);
+  const unlaunched =
+    ventures.records?.filter(
+      (venture) =>
+        venture.status === 'approved' &&
+        venture.cohort_status !== 'archived' &&
+        !paths.some((path) => path.venture_id === venture.id),
+    ) ?? [];
+
+  if (unlaunched.length === 0 && !params.has('launch')) {
+    return null;
+  }
+
   return (
     <WorkspaceAction
       initialOpen={params.has('launch')}
@@ -191,29 +204,34 @@ function LaunchPathway({ paths, reload }: { paths: Pathway[]; reload: () => void
           data.getAll('product').map(Number),
         );
         reload();
+        ventures.reload();
       }}
     >
-      <LaunchFields paths={paths} />
+      <LaunchFields
+        ventures={unlaunched}
+        venturesError={ventures.error}
+        venturesLoading={ventures.records === null}
+      />
     </WorkspaceAction>
   );
 }
 
-function LaunchFields({ paths }: { paths: Pathway[] }) {
-  const ventures = useWorkspaceRecords(laravelWorkspace.ventures);
+function LaunchFields({
+  ventures,
+  venturesError,
+  venturesLoading,
+}: {
+  ventures: { id: number; name: string; cohort_name?: string | null }[];
+  venturesError: string;
+  venturesLoading: boolean;
+}) {
   const products = useWorkspaceRecords(laravelProgramme.products);
   return (
     <LaunchSelection
-      ventures={
-        ventures.records?.filter(
-          (venture) =>
-            venture.status === 'approved' &&
-            venture.cohort_status !== 'archived' &&
-            !paths.some((path) => path.venture_id === venture.id),
-        ) ?? []
-      }
+      ventures={ventures}
       products={products.records ?? []}
-      error={ventures.error || products.error}
-      loading={ventures.records === null || products.records === null}
+      error={venturesError || products.error}
+      loading={venturesLoading || products.records === null}
     />
   );
 }

@@ -245,6 +245,7 @@ a.collection-card:hover {
 .workspace-form label {
   display: grid;
   gap: 7px;
+  align-content: start;
   font-size: 14px;
   font-weight: 550;
 }

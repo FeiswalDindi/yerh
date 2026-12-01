@@ -145,7 +145,7 @@ export function ProfileForm({
           )}
           <KenyaLocationField
             name="location"
-            label="Location (County, Sub-County & Constituency)"
+            label="Location"
             value={location}
             onChange={(formatted) => update('location', formatted)}
             required

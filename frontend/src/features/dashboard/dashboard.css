@@ -526,12 +526,17 @@ html:has(.dashboard-drawer[open], .dashboard-notifications-dialog[open]) {
 
 .dashboard-profile-fields {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  align-items: start;
   gap: 12px;
 }
 
-.dashboard-profile-fields :is(input, textarea) {
+.dashboard-profile-fields :is(input, select, textarea) {
   padding: 9px 10px;
   background: var(--yerh-surface);
+}
+
+.dashboard-profile-fields :is(input:not([type='checkbox'], [type='radio']), select) {
+  min-height: 40px;
 }
 
 .dashboard-profile-actions {

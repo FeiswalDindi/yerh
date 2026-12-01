@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Notifications\CohortIntakeOpened;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 final class InstitutionCohortTest extends TestCase
@@ -44,11 +46,20 @@ final class InstitutionCohortTest extends TestCase
 
     public function test_strict_cohort_enforcement_one_venture_per_cohort_capacity_and_scoping(): void
     {
+        Storage::fake('local');
         Notification::fake();
         $admin = User::factory()->create(['role' => 'admin']);
         [, $uniManager, $uniViewer, $uniFounder, $uniFounderTwo] = $this->seedInstitution('kca-uni', 'university');
         [, $hubManager, , $hubFounder] = $this->seedInstitution('eldo-hub', 'hub');
 
+        $venturePayload = fn (array $extra = []): array => [
+            'name' => 'AgriSense',
+            'sector' => 'Technology',
+            'location' => 'Nairobi',
+            'description' => 'Smart irrigation monitors for smallholder farms.',
+            'proposal_document' => UploadedFile::fake()->create('proposal.pdf', 40, 'application/pdf'),
+            ...$extra,
+        ];
         $payload = [
             'name' => 'AgriSense',
             'sector' => 'Technology',
@@ -57,7 +68,7 @@ final class InstitutionCohortTest extends TestCase
         ];
 
         // 1. Strict mode: founder cannot submit a venture with no cohort or nonexistent cohort.
-        $this->actingAs($uniFounder)->postJson('/api/v1/workspace/ventures', $payload)
+        $this->actingAs($uniFounder)->post('/api/v1/workspace/ventures', $venturePayload(), ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
 
         // Founder's my-cohorts shows 0 open cohorts initially.
@@ -84,7 +95,7 @@ final class InstitutionCohortTest extends TestCase
         // 3. Manager creates upcoming cohort -> founder still blocked because it is upcoming.
         $uniCohortId = $this->actingAs($uniManager)->postJson('/api/v1/workspace/institutions/kca-uni/cohorts', $cohortPayload)
             ->assertCreated()->json('data.id');
-        $this->actingAs($uniFounder)->postJson('/api/v1/workspace/ventures', [...$payload, 'cohort_id' => $uniCohortId])
+        $this->actingAs($uniFounder)->post('/api/v1/workspace/ventures', $venturePayload(['cohort_id' => $uniCohortId]), ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
 
         // 4. Hub manager creates open cohort in EldoHub -> KCA founder cannot submit into EldoHub's cohort!
@@ -95,7 +106,7 @@ final class InstitutionCohortTest extends TestCase
             'capacity' => 5,
             'status' => 'open',
         ])->assertCreated()->json('data.id');
-        $this->actingAs($uniFounder)->postJson('/api/v1/workspace/ventures', [...$payload, 'cohort_id' => $hubCohortId])
+        $this->actingAs($uniFounder)->post('/api/v1/workspace/ventures', $venturePayload(['cohort_id' => $hubCohortId]), ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
 
         // 5. KCA founder joins waitlist before KCA cohort opens, then KCA opens cohort -> waitlist & members notified ONCE.
@@ -123,24 +134,22 @@ final class InstitutionCohortTest extends TestCase
         Notification::assertSentOnDemandTimes(CohortIntakeOpened::class, 1);
 
         // 6. KCA founder submits venture into open cohort -> succeeds.
-        $ventureId = $this->actingAs($uniFounder)->postJson('/api/v1/workspace/ventures', [...$payload, 'cohort_id' => $uniCohortId])
+        $ventureId = $this->actingAs($uniFounder)->post('/api/v1/workspace/ventures', $venturePayload(['cohort_id' => $uniCohortId]), ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.cohort_id', $uniCohortId)
             ->json('data.id');
 
         // 7. Second venture in SAME cohort by same founder -> blocked (1 venture per cohort).
-        $this->actingAs($uniFounder)->postJson('/api/v1/workspace/ventures', [
-            ...$payload,
+        $this->actingAs($uniFounder)->post('/api/v1/workspace/ventures', $venturePayload([
             'name' => 'Second Idea',
             'cohort_id' => $uniCohortId,
-        ])->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
+        ]), ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
 
         // 8. Capacity is 1 -> second founder is blocked while first venture is pending/approved.
-        $this->actingAs($uniFounderTwo)->postJson('/api/v1/workspace/ventures', [
-            ...$payload,
+        $this->actingAs($uniFounderTwo)->post('/api/v1/workspace/ventures', $venturePayload([
             'name' => 'Other Founder Venture',
             'cohort_id' => $uniCohortId,
-        ])->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
+        ]), ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('cohort_id');
 
         // 9. Cannot delete cohort that has ventures (409) and cannot shrink capacity below active ventures (422).
         $this->actingAs($uniManager)->deleteJson("/api/v1/workspace/institutions/kca-uni/cohorts/{$uniCohortId}")
@@ -150,11 +159,10 @@ final class InstitutionCohortTest extends TestCase
             'capacity' => 2,
             'status' => 'open',
         ])->assertOk();
-        $this->actingAs($uniFounderTwo)->postJson('/api/v1/workspace/ventures', [
-            ...$payload,
+        $this->actingAs($uniFounderTwo)->post('/api/v1/workspace/ventures', $venturePayload([
             'name' => 'Other Founder Venture',
             'cohort_id' => $uniCohortId,
-        ])->assertCreated();
+        ]), ['Accept' => 'application/json'])->assertCreated();
         $this->actingAs($uniManager)->patchJson("/api/v1/workspace/institutions/kca-uni/cohorts/{$uniCohortId}", [
             ...$cohortPayload,
             'capacity' => 1,
@@ -180,11 +188,10 @@ final class InstitutionCohortTest extends TestCase
             'capacity' => 10,
             'status' => 'open',
         ])->assertCreated()->json('data.id');
-        $this->actingAs($uniFounder)->postJson('/api/v1/workspace/ventures', [
-            ...$payload,
+        $this->actingAs($uniFounder)->post('/api/v1/workspace/ventures', $venturePayload([
             'name' => 'Next Term Venture',
             'cohort_id' => $secondCohortId,
-        ])->assertCreated();
+        ]), ['Accept' => 'application/json'])->assertCreated();
 
         // 12. Rejected venture can be resubmitted in open/in_progress cohort, but blocked if cohort completed unless switched to open cohort.
         $this->actingAs($uniManager)->postJson("/api/v1/workspace/institutions/kca-uni/reviews/ventures/{$ventureId}", [
@@ -248,21 +255,22 @@ final class InstitutionCohortTest extends TestCase
             'status' => 'open',
         ])->assertCreated()->json('data.id');
 
-        $ventureId = $this->actingAs($founder)->postJson('/api/v1/workspace/ventures', [
+        Storage::fake('local');
+        $ventureId = $this->actingAs($founder)->post('/api/v1/workspace/ventures', [
             'name' => 'Solar Coldchain',
             'sector' => 'Technology',
             'location' => 'Eldoret',
             'description' => 'Off-grid solar cold rooms for horticulture farmers.',
             'cohort_id' => $cohortId,
-        ])->assertCreated()->json('data.id');
+            'proposal_document' => UploadedFile::fake()->create('solar-coldchain.pdf', 50, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
 
-        $this->actingAs($manager)->postJson("/api/v1/workspace/institutions/moodle-hub/reviews/ventures/{$ventureId}", [
+        // Approving a cohort venture automatically launches its incubation pathway!
+        $pathId = $this->actingAs($manager)->postJson("/api/v1/workspace/institutions/moodle-hub/reviews/ventures/{$ventureId}", [
             'decision' => 'approved',
             'review_version' => 0,
-        ])->assertOk();
-
-        $pathId = $this->actingAs($founder)->postJson("/api/v1/workspace/ventures/{$ventureId}/launch", [])
-            ->assertCreated()->json('data.id');
+        ])->assertOk()->json('data.incubation_path_id');
+        $this->assertNotNull($pathId);
 
         $createdGroups = [];
         Http::fake(function ($request) use (&$createdGroups) {

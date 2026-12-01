@@ -420,6 +420,7 @@ function IncubationModalBody({
   const [localError, setLocalError] = useState('');
   const [selectedSlug, setSelectedSlug] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [justAffiliated, setJustAffiliated] = useState(false);
   const isGuest = Boolean(profile && profile.role === 'guest' && profile.staff.length === 0);
   const isAffiliatedGuest = Boolean(isGuest && profile?.affiliation);
   const applications = useWorkspaceRecords(
@@ -572,10 +573,16 @@ function IncubationModalBody({
     return (
       <form className="workspace-form" onSubmit={(e) => void submitCohortApplication(e)}>
         <RecordsFeedback error={myCohorts.error} loading={myCohorts.records === null} />
-        <p className="account-status" role="status">
+        <p className={justAffiliated ? 'form-success' : 'account-status'} role="status">
           <Rocket size={15} aria-hidden="true" style={{ verticalAlign: 'text-bottom' }} />{' '}
-          Affiliated with <strong>{profile.affiliation.name}</strong>. Select an open cohort and
-          submit your innovation proposal for administrator review.
+          {justAffiliated ? (
+            `Membership verified with ${profile.affiliation.name}! Step 2 of 2: select an open cohort below and upload your innovation proposal.`
+          ) : (
+            <>
+              Affiliated with <strong>{profile.affiliation.name}</strong>. Select an open cohort and
+              submit your innovation proposal for administrator review.
+            </>
+          )}
         </p>
 
         {myCohorts.records && eligibleCohorts.length === 0 ? (
@@ -747,8 +754,9 @@ function IncubationModalBody({
       }
       const res = await laravelWorkspace.apply(form);
       if (res.data?.auto_approved) {
+        setSelectedFile(null);
+        setJustAffiliated(true);
         await refreshProfile();
-        onDone();
         return;
       }
       applications.reload();

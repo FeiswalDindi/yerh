@@ -108,7 +108,7 @@ final class VentureController extends Controller
             ->value('institution.id');
         abort_unless($institutionId, 403, 'An active institution affiliation is required.');
 
-        $data = $this->validateVenture($request, requireCohort: true);
+        $data = $this->validateVenture($request, requireCohort: true, requireProposal: true);
         $cohortId = (int) $data['cohort_id'];
 
         $proposalFile = $request->file('proposal_document');
@@ -212,6 +212,12 @@ final class VentureController extends Controller
                     'id', 'institution_id', 'cohort_id', 'status', 'platform_hold', 'proposal_document_path',
                 ]) ?? abort(404);
                 abort_unless($record->status === 'rejected' && ! $record->platform_hold, 409, 'Only a rejected venture can be resubmitted.');
+
+                if ($storedPath === null && empty($record->proposal_document_path)) {
+                    throw ValidationException::withMessages([
+                        'proposal_document' => 'Upload an innovation or venture proposal document before resubmitting.',
+                    ]);
+                }
 
                 $currentCohortId = $record->cohort_id ? (int) $record->cohort_id : null;
                 $requestedCohortId = isset($data['cohort_id']) ? (int) $data['cohort_id'] : $currentCohortId;
@@ -364,12 +370,15 @@ final class VentureController extends Controller
             'platform_hold' => ['sometimes', Rule::prohibitedIf($institution !== null), 'boolean'],
         ]);
 
-        [$record, $promotedOwner] = DB::transaction(function () use ($request, $actor, $id, $institution, $data): array {
+        [$record, $promotedOwner, $demotedOwner, $autoPathId, $existingPathId, $ownerName, $detachedMoodle] = DB::transaction(function () use ($request, $actor, $id, $institution, $data): array {
             $venture = DB::table('ventures')->where('id', $id);
             if ($institution) {
                 $venture->where('institution_id', $institution->id);
             }
-            $record = (clone $venture)->lockForUpdate()->first(['owner_id', 'name', 'platform_hold']) ?? abort(404);
+            $record = (clone $venture)->lockForUpdate()->first([
+                'owner_id', 'name', 'status', 'cohort_id', 'platform_hold',
+            ]) ?? abort(404);
+            $previousStatus = (string) $record->status;
             abort_if($institution && $record->platform_hold, 409, 'This venture is on hold by YERH.');
             abort_if($institution && (int) $record->owner_id === $actor->id, 403);
             if (isset($data['review_version'])) {
@@ -386,9 +395,15 @@ final class VentureController extends Controller
             ]);
             abort_unless($changed === 1, 409, 'The venture has changed. Refresh the registry before reviewing again.');
 
+            $owner = User::query()->lockForUpdate()->find($record->owner_id);
+            $ownerName = $owner?->name ?? 'A founder';
             $promotedOwner = null;
+            $demotedOwner = null;
+            $autoPathId = null;
+            $existingPathId = null;
+            $detachedMoodle = null;
+
             if ($data['decision'] === 'approved') {
-                $owner = User::query()->lockForUpdate()->find($record->owner_id);
                 if ($owner && $owner->role === 'guest' && $owner->isActive() && $owner->hasVerifiedEmail()) {
                     $owner->forceFill([
                         'role' => 'entrepreneur',
@@ -396,24 +411,142 @@ final class VentureController extends Controller
                     ])->save();
                     $promotedOwner = $owner;
                 }
+
+                // Auto-launch cohort ventures straight into incubation so accepted founders
+                // never stall behind a redundant manual "Launch venture" click.
+                $existingPath = DB::table('incubation_paths')->where('venture_id', $id)->first(['id']);
+                if ($existingPath) {
+                    $existingPathId = (int) $existingPath->id;
+                } elseif (! empty($record->cohort_id)) {
+                    $cohortStatus = DB::table('institution_cohorts')->where('id', $record->cohort_id)->value('status');
+                    if ($cohortStatus !== 'archived') {
+                        $autoPathId = DB::table('incubation_paths')->insertGetId([
+                            'venture_id' => $id,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+            } elseif ($previousStatus === 'approved' && $data['decision'] !== 'approved') {
+                // Reversal safeguard: clean up any un-graduated pathway and demote back to guest
+                // if the founder has no remaining approved ventures or graduated pathways.
+                $path = DB::table('incubation_paths')
+                    ->where('venture_id', $id)
+                    ->lockForUpdate()
+                    ->first(['id', 'mentor_id', 'graduated_at', 'moodle_course_id', 'moodle_group_id']);
+                if ($path && $path->graduated_at === null) {
+                    $hasPayments = DB::table('programme_payments')->where('path_id', $path->id)->exists();
+                    $hasCredentials = DB::table('venture_credentials')->where('path_id', $path->id)->exists();
+                    $hasOtherCoursePath = ! empty($path->moodle_course_id)
+                        ? DB::table('incubation_paths as p')
+                            ->join('ventures as v', 'v.id', '=', 'p.venture_id')
+                            ->where('v.owner_id', $record->owner_id)
+                            ->where('p.id', '!=', $path->id)
+                            ->where('p.moodle_course_id', $path->moodle_course_id)
+                            ->exists()
+                        : false;
+
+                    if (! empty($path->moodle_course_id) || ! empty($path->moodle_group_id)) {
+                        $detachedMoodle = [
+                            'owner_moodle_id' => $owner?->moodle_user_id ? (int) $owner->moodle_user_id : null,
+                            'moodle_course_id' => $path->moodle_course_id ? (int) $path->moodle_course_id : null,
+                            'moodle_group_id' => $path->moodle_group_id ? (int) $path->moodle_group_id : null,
+                            'unenrol_from_course' => ! $hasOtherCoursePath,
+                        ];
+                    }
+
+                    if (! $hasPayments && ! $hasCredentials) {
+                        DB::table('venture_products')
+                            ->where('included_path_id', $path->id)
+                            ->update(['included_path_id' => null, 'updated_at' => now()]);
+                        DB::table('incubation_paths')->where('id', $path->id)->delete();
+                    } elseif ($path->mentor_id !== null) {
+                        DB::table('incubation_paths')
+                            ->where('id', $path->id)
+                            ->update(['mentor_id' => null, 'updated_at' => now()]);
+                    }
+                }
+
+                if ($owner && $owner->role === 'entrepreneur') {
+                    $hasOtherApprovedVenture = DB::table('ventures')
+                        ->where('owner_id', $owner->id)
+                        ->where('status', 'approved')
+                        ->exists();
+                    $hasGraduatedPath = DB::table('incubation_paths as p')
+                        ->join('ventures as v', 'v.id', '=', 'p.venture_id')
+                        ->where('v.owner_id', $owner->id)
+                        ->whereNotNull('p.graduated_at')
+                        ->exists();
+
+                    if (! $hasOtherApprovedVenture && ! $hasGraduatedPath) {
+                        $owner->forceFill(['role' => 'guest'])->save();
+                        $demotedOwner = $owner;
+                    }
+                }
             }
 
-            return [$record, $promotedOwner];
+            return [$record, $promotedOwner, $demotedOwner, $autoPathId, $existingPathId, $ownerName, $detachedMoodle];
         }, 3);
 
         if ($promotedOwner instanceof User) {
             $moodle->syncUserProfile($promotedOwner);
+        } elseif ($demotedOwner instanceof User) {
+            $moodle->syncUserProfile($demotedOwner);
+        }
+
+        if ($detachedMoodle && ! empty($detachedMoodle['owner_moodle_id']) && $moodle->isConfigured()) {
+            if (! empty($detachedMoodle['moodle_group_id'])) {
+                try {
+                    $moodle->removeGroupMembers($detachedMoodle['moodle_group_id'], [$detachedMoodle['owner_moodle_id']]);
+                } catch (Throwable) {
+                    // Best-effort Moodle group cleanup.
+                }
+            }
+            if (! empty($detachedMoodle['moodle_course_id']) && ! empty($detachedMoodle['unenrol_from_course'])) {
+                try {
+                    $moodle->unenrolUser($detachedMoodle['owner_moodle_id'], $detachedMoodle['moodle_course_id']);
+                } catch (Throwable) {
+                    // Best-effort Moodle unenrolment.
+                }
+            }
+        }
+
+        if ($autoPathId !== null) {
+            WorkspaceNotifier::notifyAdmins(
+                "{$ownerName}'s cohort venture {$record->name} was accepted into incubation and is ready for mentor assignment.",
+                '/dashboard/workspace?tab=approvals&view=incubation',
+            );
         }
 
         if ($data['decision'] !== 'pending') {
             $noteSuffix = ! empty($data['note']) ? ' Note: '.$data['note'] : '';
+            $pathId = $autoPathId ?? $existingPathId;
             if ($promotedOwner instanceof User) {
+                $launchSentence = $pathId
+                    ? ' Your incubation pathway is now active and our team has been notified to assign your mentor.'
+                    : '';
                 WorkspaceNotifier::notifyUser(
                     (int) $record->owner_id,
-                    "Congratulations! Your incubation application for {$record->name} was accepted. Your YERH Entrepreneur portal is now unlocked.{$noteSuffix}",
-                    '/dashboard',
+                    "Congratulations! Your incubation application for {$record->name} was accepted. Your YERH Entrepreneur portal is now unlocked.{$launchSentence}{$noteSuffix}",
+                    $pathId ? "/dashboard/workspace?tab=incubation&path={$pathId}" : '/dashboard',
                     "Welcome to incubation — {$record->name} accepted!",
                     'Open Entrepreneur Portal',
+                );
+            } elseif ($demotedOwner instanceof User) {
+                WorkspaceNotifier::notifyUser(
+                    (int) $record->owner_id,
+                    "Your venture {$record->name} decision was updated to {$data['decision']}. Because you have no other approved ventures, your account has returned to affiliated member status until a venture is approved.{$noteSuffix}",
+                    '/account',
+                    "Venture status updated — {$record->name}",
+                    'Review in My Account',
+                );
+            } elseif ($data['decision'] === 'approved' && $autoPathId !== null) {
+                WorkspaceNotifier::notifyUser(
+                    (int) $record->owner_id,
+                    "Your venture {$record->name} was approved and automatically launched into incubation—our team has been notified to assign a mentor.{$noteSuffix}",
+                    "/dashboard/workspace?tab=incubation&path={$autoPathId}",
+                    "Venture approved — {$record->name}",
+                    'Open Incubation Pathway',
                 );
             } else {
                 WorkspaceNotifier::notifyUser(
@@ -428,18 +561,20 @@ final class VentureController extends Controller
             'data' => [
                 'status' => $data['decision'],
                 'promoted_to_entrepreneur' => $promotedOwner !== null,
+                'demoted_to_guest' => $demotedOwner !== null,
+                'incubation_path_id' => $autoPathId ?? $existingPathId,
             ],
         ]);
     }
 
-    private function validateVenture(Request $request, bool $requireCohort = true): array
+    private function validateVenture(Request $request, bool $requireCohort = true, bool $requireProposal = false): array
     {
         return $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'sector' => ['required', 'string', 'max:100', 'exists:marketplace_sectors,name'],
             'location' => ['required', 'string', 'max:120'],
             'description' => ['required', 'string', 'min:10', 'max:2000'],
-            'proposal_document' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpeg,jpg,png,webp', 'max:5120'],
+            'proposal_document' => [$requireProposal ? 'required' : 'nullable', 'file', 'mimes:pdf,doc,docx,jpeg,jpg,png,webp', 'max:5120'],
             'cohort_id' => $requireCohort
                 ? ['required', 'integer', 'min:1']
                 : ['sometimes', 'nullable', 'integer', 'min:1'],

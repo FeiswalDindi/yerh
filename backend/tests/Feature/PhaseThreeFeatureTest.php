@@ -138,11 +138,13 @@ final class PhaseThreeFeatureTest extends TestCase
             'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $ventureId = $this->actingAs($founder)->postJson('/api/v1/workspace/ventures', [
+        $ventureId = $this->actingAs($founder)->post('/api/v1/workspace/ventures', [
             'name' => 'Solar Pack', 'sector' => 'Technology', 'location' => 'Nairobi', 'description' => 'Modular solar kits for campuses.', 'cohort_id' => $cohortId,
-        ])->assertCreated()->json('data.id');
-        $this->actingAs($admin)->postJson("/api/v1/workspace/ventures/{$ventureId}/review", ['decision' => 'approved'])->assertOk();
-        $pathId = $this->actingAs($founder)->postJson("/api/v1/workspace/ventures/{$ventureId}/launch", [])->assertCreated()->json('data.id');
+            'proposal_document' => UploadedFile::fake()->create('solar-pack.pdf', 30, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+        $pathId = $this->actingAs($admin)->postJson("/api/v1/workspace/ventures/{$ventureId}/review", ['decision' => 'approved'])
+            ->assertOk()->json('data.incubation_path_id');
+        $this->assertNotNull($pathId);
         $this->actingAs($admin)->postJson("/api/v1/workspace/incubation/{$pathId}/mentor", ['mentor_id' => $mentor->id])->assertOk();
 
         $steps = app(Curriculum::class)->stage('getting-started')['steps'];
@@ -374,15 +376,18 @@ final class PhaseThreeFeatureTest extends TestCase
             'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $ventureId = $this->actingAs($founder)->postJson('/api/v1/workspace/ventures', [
+        Storage::fake('local');
+        $ventureId = $this->actingAs($founder)->post('/api/v1/workspace/ventures', [
             'name' => 'Notify Venture', 'sector' => 'Technology', 'location' => 'Nairobi', 'description' => 'Automated notification test venture.', 'cohort_id' => $cohortId,
-        ])->assertCreated()->json('data.id');
+            'proposal_document' => UploadedFile::fake()->create('notify-venture.pdf', 30, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
         $this->assertGreaterThanOrEqual(1, $admin->notifications()->count());
 
-        $this->actingAs($admin)->postJson("/api/v1/workspace/ventures/{$ventureId}/review", ['decision' => 'approved'])->assertOk();
+        $pathId = $this->actingAs($admin)->postJson("/api/v1/workspace/ventures/{$ventureId}/review", ['decision' => 'approved'])
+            ->assertOk()->json('data.incubation_path_id');
+        $this->assertNotNull($pathId);
         $this->assertGreaterThanOrEqual(1, $founder->notifications()->count());
 
-        $pathId = $this->actingAs($founder)->postJson("/api/v1/workspace/ventures/{$ventureId}/launch", [])->assertCreated()->json('data.id');
         $this->actingAs($admin)->postJson("/api/v1/workspace/incubation/{$pathId}/mentor", ['mentor_id' => $mentor->id])->assertOk();
         $this->assertGreaterThanOrEqual(1, $mentor->notifications()->count());
         $this->assertGreaterThanOrEqual(2, $founder->notifications()->count());
