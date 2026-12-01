@@ -2,7 +2,7 @@
 
 YERH helps young founders turn venture ideas into tested products. Visitors discover events and courses, verified guests can learn, and affiliated entrepreneurs take individual ventures through incubation with a mentor. Universities and hubs use YERH to follow their founders’ progress. High schools use it to organise physical classes, record students’ marks and request certificates from YERH.
 
-**Develop on `yerh-laravel`.** This branch contains the React interface and the Laravel API that backs it. The `main` branch is the reference for the original frontend experience. Git deployments to Vercel are disabled in this branch’s [configuration](vercel.json).
+**Develop on `yerh-laravel`.** This branch contains the React interface and its Laravel API. Publish tested changes to `main` for [Vercel](vercel.json) and [Contabo](.github/workflows/deploy-vps.yml) deployment.
 
 ## Set up a fresh laptop
 

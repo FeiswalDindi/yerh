@@ -33,7 +33,7 @@ async function loadQueue(signal: AbortSignal) {
     laravelProgramme.products(signal),
     laravelProgramme.paths(signal),
     laravelWorkspace.applications(signal),
-    laravelWorkspace.ventures(signal),
+    laravelWorkspace.ventureExceptions(signal),
     laravelWorkspace.institutionApplications(signal),
     laravelWorkspace.careerApplications(signal),
     learningRepository.registry(signal),
@@ -56,7 +56,9 @@ async function loadQueue(signal: AbortSignal) {
 export function ApprovalQueue() {
   const { records, error, reload } = useWorkspaceRecords(loadQueue);
   if (!records) return <RecordsFeedback loading error={error} />;
-  const listings = records.products.filter((p) => p.moderation === 'pending');
+  const listings = records.products.filter(
+    (p) => p.moderation === 'pending' && p.needs_platform_review,
+  );
   const evidence = records.products.filter((p) => p.evidence_status === 'pending');
   const requests = records.applications.filter((a) => a.status === 'pending');
   const onboarding = records.onboarding.filter((a) => a.status === 'pending');
@@ -370,7 +372,14 @@ export function ApprovalQueue() {
             content: (
               <WorkspaceTable
                 label="career, partnership, mentorship and investor requests"
-                columns={['Applicant', 'Pathway', 'Organization & focus', 'Message', 'Status', 'Action']}
+                columns={[
+                  'Applicant',
+                  'Pathway',
+                  'Organization & focus',
+                  'Message',
+                  'Status',
+                  'Action',
+                ]}
                 empty="No partnership, mentorship, or investor requests yet."
                 rows={records.careerRequests.map((req) => ({
                   id: String(req.id),

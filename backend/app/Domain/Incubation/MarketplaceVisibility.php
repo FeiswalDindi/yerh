@@ -23,7 +23,9 @@ final class MarketplaceVisibility
         return $this->products()
             ->join('users as founder', 'founder.id', '=', 'venture.owner_id')
             ->where('product.moderation', 'approved')
+            ->where('product.platform_hold', false)
             ->where('venture.status', 'approved')
+            ->where('venture.platform_hold', false)
             ->where('institution.status', 'active')
             ->whereIn('institution.kind', ['university', 'hub'])
             ->where(function ($gate) {

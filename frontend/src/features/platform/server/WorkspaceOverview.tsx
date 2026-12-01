@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, ExternalLink, Filter } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Download, ExternalLink, Filter } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { dashboardTitles } from '../../dashboard/dashboard-overview';
 import { roleLabels, type Role } from '../../../domain/roles';
@@ -12,7 +12,9 @@ import {
 } from '../../../services/laravel-workspace-repository';
 import { WorkspaceTable } from '../workspace/WorkspaceControls';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
+import { downloadBlob } from '../../../shared/downloadBlob';
 import {
+  errorText,
   WorkspaceAction,
   fieldValue,
   RecordsFeedback,
@@ -233,6 +235,8 @@ export function AccountDirectory({ actor }: { actor: number }) {
   const { records, error, reload } = useWorkspaceRecords(laravelWorkspace.users);
   const [filters, setFilters] = useState<UserFilters>(EMPTY_USER_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [exporting, setExporting] = useState<'all' | 'filtered' | null>(null);
+  const [exportError, setExportError] = useState('');
 
   const institutions = useMemo(() => {
     if (!records) return [];
@@ -362,6 +366,21 @@ export function AccountDirectory({ actor }: { actor: number }) {
       return diff || b.id - a.id;
     });
   }, [records, filters]);
+
+  async function exportUsers(scope: 'all' | 'filtered') {
+    setExporting(scope);
+    setExportError('');
+    try {
+      const file = await laravelWorkspace.exportUsers(
+        scope === 'all' ? { scope } : { scope, user_ids: filteredUsers.map(({ id }) => id) },
+      );
+      downloadBlob(`yerh-users-${scope}.xlsx`, file);
+    } catch (error) {
+      setExportError(errorText(error));
+    } finally {
+      setExporting(null);
+    }
+  }
 
   const categories: { id: UserCategory; label: string }[] = [
     { id: 'all', label: 'All' },
@@ -558,9 +577,32 @@ export function AccountDirectory({ actor }: { actor: number }) {
             )}
           </div>
 
+          <RecordsFeedback loading={false} error={exportError} />
           <WorkspaceTable
             label="users"
             hideSearch
+            actions={
+              <>
+                <button
+                  type="button"
+                  className="button button-outline workspace-action"
+                  disabled={Boolean(exporting) || records.length === 0}
+                  onClick={() => void exportUsers('all')}
+                >
+                  <Download size={16} aria-hidden="true" />
+                  {exporting === 'all' ? 'Preparing Excel…' : 'Export all to Excel'}
+                </button>
+                <button
+                  type="button"
+                  className="button button-outline workspace-action"
+                  disabled={Boolean(exporting) || filteredUsers.length === 0}
+                  onClick={() => void exportUsers('filtered')}
+                >
+                  <Download size={16} aria-hidden="true" />
+                  {exporting === 'filtered' ? 'Preparing Excel…' : 'Export filtered to Excel'}
+                </button>
+              </>
+            }
             empty="No users match the selected filters."
             columns={['Member', 'Email', 'Role & Institution', 'Status', 'Action']}
             rows={filteredUsers.map((u) => {

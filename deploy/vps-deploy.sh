@@ -7,7 +7,19 @@ cd /var/www/yerh
 PREV_HEAD=$(git rev-parse HEAD)
 git fetch origin
 git checkout "$BRANCH"
-git pull --ff-only origin "$BRANCH"
+DEPLOY_SHA="${YERH_DEPLOY_SHA:-origin/$BRANCH}"
+git merge --ff-only "$DEPLOY_SHA"
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse "$DEPLOY_SHA")" ]; then
+  echo "Refusing to deploy frontend assets for a different commit." >&2
+  exit 1
+fi
+
+if [ -n "${YERH_UI_ARCHIVE:-}" ]; then
+  ui_stage=$(mktemp -d)
+  trap 'rm -rf -- "$ui_stage"; rm -f -- "$YERH_UI_ARCHIVE"' EXIT
+  tar -xzf "$YERH_UI_ARCHIVE" -C "$ui_stage"
+  test -s "$ui_stage/index.html"
+fi
 
 cd /var/www/yerh/backend
 composer install --no-dev --optimize-autoloader --no-interaction
@@ -15,6 +27,13 @@ php artisan migrate --force
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
+
+if [ -n "${YERH_UI_ARCHIVE:-}" ]; then
+  mkdir -p public/ui
+  mv "$ui_stage/index.html" "$ui_stage/index.html.next"
+  cp -a "$ui_stage/." public/ui/
+  mv -f public/ui/index.html.next public/ui/index.html
+fi
 
 chown -R www-data:www-data storage bootstrap/cache
 supervisorctl restart yerh-queue-worker:* || true

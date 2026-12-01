@@ -4,7 +4,7 @@
  * to a target Moodle 5 installation.
  *
  * Usage:
- *   php deploy/moodle/apply-yerh-moodle-theme.php [/var/www/moodle]
+ *   php deploy/moodle/apply-yerh-moodle-theme.php [/var/www/moodle] [YERH hub URL]
  *   php /var/www/moodle/admin/cli/purge_caches.php
  */
 
@@ -722,6 +722,7 @@ html[data-yerh-theme="dark"] .form-control::placeholder {
 }
 html[data-yerh-theme="dark"] .btn-secondary,
 html[data-yerh-theme="dark"] .btn-light,
+html[data-yerh-theme="dark"] .btn-outline-light,
 html[data-yerh-theme="dark"] .btn-outline-secondary,
 html[data-yerh-theme="dark"] .btn-icon {
   background-color: var(--ydm-subtle) !important;
@@ -730,9 +731,35 @@ html[data-yerh-theme="dark"] .btn-icon {
 }
 html[data-yerh-theme="dark"] .btn-secondary:hover,
 html[data-yerh-theme="dark"] .btn-light:hover,
+html[data-yerh-theme="dark"] .btn-outline-light:hover,
 html[data-yerh-theme="dark"] .btn-outline-secondary:hover,
-html[data-yerh-theme="dark"] .btn-icon:hover {
+html[data-yerh-theme="dark"] .btn-icon:hover,
+html[data-yerh-theme="dark"] :is(.btn-secondary, .btn-light, .btn-outline-light, .btn-outline-secondary, .btn-icon):is(:focus-visible, :active, .active, .show) {
   background-color: var(--ydm-hover) !important;
+  color: var(--ydm-ink) !important;
+  border-color: var(--ydm-muted) !important;
+}
+html[data-yerh-theme="dark"] :is(.btn, .dropdown-item, .form-control, .form-select, .nav-link):focus-visible {
+  outline: 2px solid var(--ydm-link);
+  outline-offset: 2px;
+}
+html[data-yerh-theme="dark"] :is(.btn-secondary, .btn-light, .btn-outline-light, .btn-outline-secondary, .btn-icon):is(:disabled, .disabled, [aria-disabled="true"]) {
+  background-color: var(--ydm-surface) !important;
+  color: var(--ydm-muted) !important;
+  border-color: var(--ydm-border) !important;
+  opacity: 1;
+}
+html[data-yerh-theme="dark"] :is(.list-group-item, .input-group-addon, .editor_atto_toolbar, .editor_atto_content, .tox .tox-toolbar, .tox .tox-toolbar__primary) {
+  background-color: var(--ydm-card) !important;
+  color: var(--ydm-ink) !important;
+  border-color: var(--ydm-border) !important;
+}
+html[data-yerh-theme="dark"] :is(.list-group-item-action, .editor_atto_toolbar button, .tox .tox-tbtn):is(:hover, :focus-visible, :active, .active) {
+  background-color: var(--ydm-hover) !important;
+  color: var(--ydm-ink) !important;
+}
+html[data-yerh-theme="dark"] .tox .tox-tbtn svg {
+  fill: var(--ydm-ink) !important;
 }
 html[data-yerh-theme="dark"] .page-link {
   background-color: var(--ydm-card) !important;
@@ -875,7 +902,7 @@ html[data-yerh-theme="dark"] .yerh-moodle-nav-loader__slow {
 <!-- /yerh-moodle-dark-mode -->
 HTML;
 
-$yerhHubUrl = 'https://feiso.me';
+$yerhHubUrl = json_encode(rtrim($argv[2] ?? 'https://feiso.me', '/'), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
 $currentYear = date('Y');
 $yerhChromeHead = <<<HTML
 
@@ -1376,7 +1403,7 @@ $yerhChromeFooter = <<<HTML
 <script>
 (function () {
   var SITE_URL = '{$baseUrl}';
-  var HUB_URL = '{$yerhHubUrl}';
+  var HUB_URL = {$yerhHubUrl};
   var LOGO_SRC = '{$inlineLogoSrc}';
   var YEAR = '{$currentYear}';
 
@@ -1410,6 +1437,8 @@ $yerhChromeFooter = <<<HTML
     captureMobileLaunchCookie();
     var ssoLinks = document.querySelectorAll('[data-yerh-sso-link]');
     for (var i = 0; i < ssoLinks.length; i++) {
+      var target = new URL(ssoLinks[i].href);
+      ssoLinks[i].href = HUB_URL + target.pathname + target.search;
       ssoLinks[i].addEventListener('click', captureMobileLaunchCookie);
     }
   }
@@ -1553,6 +1582,7 @@ set_config('additionalhtmlfooter', $loaderFooter . $yerhChromeFooter);
 set_config('passwordpolicy', 0);
 set_config('minpasswordlength', 8);
 set_config('authloginviaemail', 1);
+set_config('authpreventaccountcreation', 1);
 set_config('enablemobilewebservice', 1);
 set_config('typeoflogin', 2, 'tool_mobile');
 

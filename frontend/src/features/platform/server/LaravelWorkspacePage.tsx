@@ -13,6 +13,7 @@ import { displayRoleLabel } from '../../../domain/roles';
 import { Header } from '../../../layout/Header';
 import { AccountLink } from '../../accounts/AccountLink';
 import { InstitutionDirectory, InstitutionPortal } from './InstitutionWorkspace';
+import { InstitutionEmails, InstitutionReviews } from './InstitutionOperations';
 import { SchoolCertificateQueue } from './SchoolResults';
 import {
   CourseAdministration,
@@ -272,6 +273,8 @@ function SessionDashboard() {
                 ? [['Invitations', base + '&view=invitations']]
                 : []),
               ['Affiliation Requests', base + '&view=requests'],
+              ['Venture & Listing Reviews', base + '&view=reviews'],
+              ...(access === 'manage' ? [['Communications / Emails', base + '&view=emails']] : []),
               ['Member Progress', base + '&view=progress'],
               ['Payments & Certificates', base + '&view=finance'],
             ];
@@ -291,17 +294,21 @@ function SessionDashboard() {
   const institutionTitle =
     portalView === 'invitations'
       ? 'Invitations'
-      : portalView === 'requests'
-        ? 'Affiliation Requests'
-        : portalView === 'finance'
-          ? 'Payments & Certificates'
-          : portalView === 'progress'
-            ? 'Member Progress'
-            : params.get('section') === 'results'
-              ? 'Results & Certificates'
-              : params.get('section') === 'teams'
-                ? 'Incubation Pathway'
-                : 'Portal';
+      : portalView === 'reviews'
+        ? 'Venture & Listing Reviews'
+        : portalView === 'emails'
+          ? 'Communications / Emails'
+          : portalView === 'requests'
+            ? 'Affiliation Requests'
+            : portalView === 'finance'
+              ? 'Payments & Certificates'
+              : portalView === 'progress'
+                ? 'Member Progress'
+                : params.get('section') === 'results'
+                  ? 'Results & Certificates'
+                  : params.get('section') === 'teams'
+                    ? 'Incubation Pathway'
+                    : 'Portal';
   const title =
     (view === 'school'
       ? institutionTitle
@@ -465,9 +472,20 @@ function SessionDashboard() {
       ) : view === 'school' && admin && institutions === null ? (
         <RecordsFeedback loading error={institutionError} />
       ) : view === 'school' && portal ? (
-        <>
+        portal.kind !== 'high-school' && portalView === 'reviews' ? (
+          <InstitutionReviews
+            key={portal.slug}
+            slug={portal.slug}
+            manage={
+              admin ||
+              profile.staff.some((entry) => entry.slug === portal.slug && entry.access === 'manage')
+            }
+          />
+        ) : portal.kind !== 'high-school' && portalView === 'emails' ? (
+          <InstitutionEmails key={portal.slug} slug={portal.slug} />
+        ) : (
           <InstitutionPortal key={portal.slug} institution={portal} admin={admin} />
-        </>
+        )
       ) : (
         <>
           <h1>Workspace unavailable</h1>

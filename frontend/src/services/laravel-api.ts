@@ -20,7 +20,14 @@ export async function laravelRequest<T>(
     data,
     signal,
     keepalive,
-  }: { method?: string; data?: object; signal?: AbortSignal; keepalive?: boolean } = {},
+    responseType,
+  }: {
+    method?: string;
+    data?: object;
+    signal?: AbortSignal;
+    keepalive?: boolean;
+    responseType?: 'blob';
+  } = {},
 ): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' });
   const options = {
@@ -30,7 +37,7 @@ export async function laravelRequest<T>(
     ...(keepalive ? { keepalive: true } : {}),
   } as const;
 
-  async function send(url: string, init?: RequestInit) {
+  async function send(url: string, init?: RequestInit, asBlob = false) {
     let response: Response;
     try {
       response = await fetch(apiUrl(url), { ...options, ...init, headers });
@@ -43,6 +50,7 @@ export async function laravelRequest<T>(
     }
 
     if (response.status === 204) return undefined;
+    if (response.ok && asBlob) return response.blob();
     const result = await response.json().catch(() => null);
     if (!response.ok) {
       const detail = result?.errors && Object.values(result.errors).flat()[0];
@@ -67,9 +75,13 @@ export async function laravelRequest<T>(
   }
   const isForm = data instanceof FormData;
   if (data && !isForm) headers.set('Content-Type', 'application/json');
-  const response = await send(path, {
-    method,
-    body: isForm ? data : data ? JSON.stringify(data) : undefined,
-  });
+  const response = await send(
+    path,
+    {
+      method,
+      body: isForm ? data : data ? JSON.stringify(data) : undefined,
+    },
+    responseType === 'blob',
+  );
   return response as T;
 }

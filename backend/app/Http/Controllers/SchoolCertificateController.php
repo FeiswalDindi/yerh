@@ -101,7 +101,9 @@ final class SchoolCertificateController extends Controller
             ->first(['credential.*', 'school.slug', 'school.name as institution', 'student.name as recipient', 'team.name as venture'])
             ?? abort(404);
         $this->schools->scope($request->user(), $record->slug);
-        $title = $record->kind === 'venture' ? 'Venture Incubation Certificate' : $this->curriculum->stage($record->kind)['title'].' Certificate';
+        $title = $record->kind === 'venture'
+            ? 'Venture Incubation Certificate'
+            : 'Level '.(count($this->curriculum->prerequisites($record->kind)) + 1).' Certificate';
 
         return response()->view('venture-certificate', [
             'record' => $record,

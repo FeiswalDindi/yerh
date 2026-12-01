@@ -93,6 +93,9 @@ export interface Product extends PublicProduct {
   graduated_at: string | null;
   moderation: ReviewStatus;
   moderation_note: string | null;
+  review_version: number;
+  platform_hold: boolean | number;
+  needs_platform_review: boolean;
   evidence: string | null;
   evidence_status: ReviewStatus | null;
   evidence_note: string | null;
@@ -218,7 +221,16 @@ export const laravelProgramme = {
     decision: string,
     note: string,
     expected_status?: ReviewStatus,
-  ) => write(`products/${id}/review/${review}`, { decision, note, expected_status }),
+    review_version?: number,
+    platform_hold?: boolean,
+  ) =>
+    write(`products/${id}/review/${review}`, {
+      decision,
+      note,
+      expected_status,
+      review_version,
+      platform_hold,
+    }),
   fees: (signal?: AbortSignal) => get<FeeSetting[]>('programme-fees', signal),
   updateFee: (purpose: FeePurpose, amount: number, enabled: boolean) =>
     write(`programme-fees/${purpose}`, { amount, enabled }, 'PUT'),

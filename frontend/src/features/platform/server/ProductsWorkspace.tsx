@@ -75,8 +75,17 @@ export function ProductsWorkspace({ role }: { role: 'admin' | 'entrepreneur' | '
                   name={p.name}
                   description={p.description}
                   note={p.moderation_note}
-                  decide={async (d, n) => {
-                    await laravelProgramme.reviewProduct(p.id, 'listing', d, n, p.moderation);
+                  platformHold={Boolean(p.platform_hold)}
+                  decide={async (d, n, hold) => {
+                    await laravelProgramme.reviewProduct(
+                      p.id,
+                      'listing',
+                      d,
+                      n,
+                      p.moderation,
+                      p.review_version,
+                      hold,
+                    );
                     products.reload();
                   }}
                 />,

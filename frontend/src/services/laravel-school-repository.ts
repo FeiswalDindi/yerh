@@ -1,9 +1,9 @@
 import { laravelRequest } from './laravel-api';
 
 export const schoolStages = {
-  'getting-started': 'Getting Started',
-  advanced: 'Intermediate / Advanced',
-  funding: 'Funding (Aid)',
+  'getting-started': 'Level 1',
+  advanced: 'Level 2',
+  funding: 'Level 3',
 } as const;
 export const schoolCredentials = { ...schoolStages, venture: 'Venture Incubation' } as const;
 export type SchoolStage = keyof typeof schoolStages;

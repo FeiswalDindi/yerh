@@ -1,3 +1,5 @@
+import { downloadBlob } from './downloadBlob';
+
 export function downloadCsv(name: string, rows: (string | number)[][]) {
   const content = rows
     .map((row) =>
@@ -11,12 +13,5 @@ export function downloadCsv(name: string, rows: (string | number)[][]) {
         .join(','),
     )
     .join('\r\n');
-  const url = URL.createObjectURL(
-    new Blob(['\uFEFF', content], { type: 'text/csv;charset=utf-8' }),
-  );
-  const link = document.createElement('a');
-  link.download = name;
-  link.href = url;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(name, new Blob(['\uFEFF', content], { type: 'text/csv;charset=utf-8' }));
 }

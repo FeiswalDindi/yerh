@@ -23,6 +23,10 @@
   min-width: 0;
 }
 
+.home-mobile-links {
+  display: none;
+}
+
 /* 1. Hero Slider (Green theme matching screenshot + Photo theme) */
 .hero-slider-container {
   position: relative;
@@ -1377,6 +1381,12 @@
    ========================================================================== */
 
 @media (max-width: 1024px) {
+  .home-mobile-links {
+    display: block;
+  }
+  .home-sidebar .widget-important-links {
+    display: none;
+  }
   .home-split-container {
     grid-template-columns: 1fr;
     gap: 36px;
@@ -1532,8 +1542,8 @@
     flex-shrink: 0;
   }
   .my-story-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
   .businesses-card-grid {
     grid-template-columns: 1fr;

@@ -8,8 +8,10 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InstitutionAgreementController;
 use App\Http\Controllers\InstitutionDirectoryController;
 use App\Http\Controllers\InstitutionIdentityController;
+use App\Http\Controllers\InstitutionCommunicationsController;
 use App\Http\Controllers\InstitutionOnboardingController;
 use App\Http\Controllers\VentureController;
+use App\Http\Controllers\VentureProductController;
 use App\Http\Middleware\VerifiedWorkspaceAccount;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +26,7 @@ Route::prefix('api/v1/workspace')
         Route::get('/summary', [DashboardController::class, 'summary']);
         Route::get('/activity', [DashboardController::class, 'activity']);
         Route::get('/users', [DashboardController::class, 'users']);
+        Route::post('/users/export', [DashboardController::class, 'exportUsers']);
         Route::patch('/users/{id}', [DashboardController::class, 'updateAccess'])->whereNumber('id');
         Route::get('/applications', [AffiliationApplicationController::class, 'index']);
         Route::post('/applications', [AffiliationApplicationController::class, 'store']);
@@ -67,4 +70,13 @@ Route::prefix('api/v1/workspace')
         Route::post('/institutions/{slug}/agreements', [InstitutionAgreementController::class, 'store']);
         Route::get('/institutions/{slug}/agreements/{id}', [InstitutionAgreementController::class, 'download'])->whereNumber('id');
         Route::get('/institutions/{slug}/members', [InstitutionIdentityController::class, 'members']);
+        Route::prefix('/institutions/{slug}')->group(function () {
+            Route::get('/reviews/ventures', [VentureController::class, 'index']);
+            Route::post('/reviews/ventures/{id}', [VentureController::class, 'reviewInstitution'])->whereNumber('id');
+            Route::get('/reviews/products', [VentureProductController::class, 'index']);
+            Route::post('/reviews/products/{id}', [VentureProductController::class, 'reviewInstitution'])->whereNumber('id');
+            Route::get('/emails', [InstitutionCommunicationsController::class, 'index']);
+            Route::post('/emails', [InstitutionCommunicationsController::class, 'store'])
+                ->middleware('throttle:5,1,institution-email:');
+        });
     });

@@ -1,4 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": false }
+  "git": { "deploymentEnabled": { "*": false, "main": true } },
+  "installCommand": "npm --prefix frontend ci",
+  "buildCommand": "VITE_ENABLE_LARAVEL_ACCOUNT_DIALOG=true VITE_ENABLE_DEMO_ACCOUNTS=false npm run build",
+  "outputDirectory": "frontend/dist",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://api.feiso.me/api/:path*" },
+    { "source": "/storage/:path*", "destination": "https://api.feiso.me/storage/:path*" },
+    { "source": "/sitemap.xml", "destination": "https://api.feiso.me/sitemap.xml" },
+    { "source": "/robots.txt", "destination": "https://api.feiso.me/robots.txt" },
+    { "source": "/up", "destination": "https://api.feiso.me/up" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

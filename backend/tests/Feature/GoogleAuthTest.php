@@ -266,6 +266,7 @@ final class GoogleAuthTest extends TestCase
     {
         Notification::fake();
         $this->configureGoogle();
+        $account = User::factory()->create(['email' => 'learner.moodle@example.test']);
 
         $this->get('/api/v1/auth/google/redirect?mode=login&redirect=%2Fmoodle%2Flaunch')
             ->assertRedirect();
@@ -282,6 +283,26 @@ final class GoogleAuthTest extends TestCase
         $this->get('/api/v1/auth/google/callback')
             ->assertRedirect('/moodle/launch');
 
-        $this->assertAuthenticated();
+        $this->assertAuthenticatedAs($account);
+        $this->assertSame('google-moodle-202', $account->fresh()->google_id);
+    }
+
+    public function test_google_login_from_moodle_cannot_register_an_unknown_google_account(): void
+    {
+        $this->configureGoogle();
+        $this->get('/api/v1/auth/google/redirect?mode=login&redirect=%2Fmoodle%2Flaunch%3Fdest%3Dapp')
+            ->assertRedirect();
+        $this->mockSocialiteUser([
+            'id' => 'google-unknown-moodle',
+            'email' => 'unknown-moodle@example.test',
+            'name' => 'Moodle Visitor',
+        ]);
+
+        $this->get('/api/v1/auth/google/callback')->assertRedirectToRoute('login', [
+            'oauth_error' => 'moodle-account-required',
+            'redirect' => '/moodle/launch?dest=app',
+        ]);
+        $this->assertDatabaseMissing('users', ['email' => 'unknown-moodle@example.test']);
+        $this->assertGuest();
     }
 }

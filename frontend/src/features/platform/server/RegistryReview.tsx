@@ -7,12 +7,14 @@ export function RegistryReview({
   description,
   note,
   decide,
+  platformHold,
 }: {
   current: ReviewStatus;
   name: string;
   description: string;
   note: string | null;
-  decide: (decision: string, note: string) => Promise<void>;
+  decide: (decision: string, note: string, hold?: boolean) => Promise<void>;
+  platformHold?: boolean;
 }) {
   const [status, setStatus] = useState(current);
   return (
@@ -21,7 +23,11 @@ export function RegistryReview({
       title={name}
       submit="Save status"
       save={async (data) => {
-        await decide(fieldValue(data, 'status'), fieldValue(data, 'note'));
+        await decide(
+          fieldValue(data, 'status'),
+          fieldValue(data, 'note'),
+          platformHold === undefined ? undefined : data.has('platform_hold'),
+        );
       }}
     >
       <p>{description}</p>
@@ -37,6 +43,12 @@ export function RegistryReview({
           <option value="rejected">Rejected</option>
         </select>
       </label>
+      {platformHold !== undefined && (
+        <label>
+          <input type="checkbox" name="platform_hold" defaultChecked={platformHold} />
+          Platform hold (requires Rejected with a reason)
+        </label>
+      )}
       <label>
         {status === 'rejected' ? 'Reason for rejection' : 'Note (optional)'}
         <textarea

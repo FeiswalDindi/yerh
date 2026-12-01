@@ -79,6 +79,8 @@ export interface Venture extends VentureInput {
   owner: string;
   status: 'pending' | 'approved' | 'rejected';
   decision_note: string | null;
+  review_version: number;
+  platform_hold: boolean | number;
 }
 
 export interface InstitutionRecord extends InstitutionChoice {
@@ -161,6 +163,8 @@ export const laravelWorkspace = {
   summary: (signal?: AbortSignal) => get<WorkspaceSummary>('summary', signal),
   updateAccess: (id: number, role: string, suspended: boolean) =>
     post('users/' + id, { role, suspended }, 'PATCH'),
+  exportUsers: (data: { scope: 'all' } | { scope: 'filtered'; user_ids: number[] }) =>
+    laravelRequest<Blob>('/workspace/users/export', { method: 'POST', responseType: 'blob', data }),
   users: (signal?: AbortSignal) =>
     get<
       {
@@ -197,6 +201,7 @@ export const laravelWorkspace = {
     }>,
   applicationDocumentUrl: (id: number) => apiUrl(`/workspace/applications/${id}/document`),
   ventures: (signal?: AbortSignal) => get<Venture[]>('ventures', signal),
+  ventureExceptions: (signal?: AbortSignal) => get<Venture[]>('ventures?exceptions=1', signal),
   institutionVentures: (signal?: AbortSignal) =>
     get<
       {
@@ -210,8 +215,14 @@ export const laravelWorkspace = {
         cohort_id: number;
       }[]
     >('institution-ventures', signal),
-  setVentureStatus: (venture: Venture, decision: string, note: string) =>
-    post('ventures/' + venture.id + '/review', { decision, note, expected_status: venture.status }),
+  setVentureStatus: (venture: Venture, decision: string, note: string, platform_hold?: boolean) =>
+    post('ventures/' + venture.id + '/review', {
+      decision,
+      note,
+      expected_status: venture.status,
+      review_version: venture.review_version,
+      platform_hold,
+    }),
   saveVenture: (data: VentureInput, id?: number) =>
     id === undefined ? post('ventures', data) : post('ventures/' + id, data, 'PATCH'),
   review: (kind: 'applications' | 'ventures', id: number, decision: string, note: string) =>

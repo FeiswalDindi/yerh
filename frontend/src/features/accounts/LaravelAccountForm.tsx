@@ -29,6 +29,8 @@ const oauthErrorMessages: Record<string, string> = {
     'Your Google account email must be verified by Google before signing in to YERH.',
   'account-conflict':
     'This email is already linked to another Google account. Sign in with your password or contact support.',
+  'moodle-account-required':
+    'Sign in with a Google email linked to an existing YERH account. New to YERH? Register here first.',
   'missing-email': 'Google did not provide an email address for this account.',
   failed: 'Could not complete Google sign-in. Please try again.',
 };

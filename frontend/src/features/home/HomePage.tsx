@@ -6,6 +6,7 @@ import { BusinessesSection } from './BusinessesSection';
 import { UpdatesSection } from './UpdatesSection';
 import { useCatalog } from '../../app/useCatalog';
 import { UpcomingEventsSection } from './UpcomingEventsSection';
+import { LinksWidget } from './widgets/LinksWidget';
 /** Remove a section here without changing its siblings or their state. */
 export function HomePage() {
   const { site } = useCatalog();
@@ -15,6 +16,11 @@ export function HomePage() {
       <div className="container home-split-container">
         <div className="home-main-content">
           {site.homeSections.hero !== false && <FeatureCarousel />}
+          {site.homeSections.links !== false && (
+            <div className="home-mobile-links">
+              <LinksWidget />
+            </div>
+          )}
           {site.homeSections.stories !== false && <StoriesSection />}
           {site.homeSections.businesses !== false && <BusinessesSection />}
           {site.homeSections.events !== false && <UpcomingEventsSection />}

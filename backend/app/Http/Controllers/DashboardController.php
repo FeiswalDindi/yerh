@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Incubation\InstitutionReview;
 use App\Integrations\Moodle\MoodleClient;
 use App\Models\User;
+use App\Services\UserDirectorySpreadsheet;
 use App\Support\WorkspaceNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class DashboardController extends Controller
 {
@@ -91,7 +95,10 @@ final class DashboardController extends Controller
         $pendingCourseProposals = DB::table('learning_courses')->where('status', 'proposed')->count();
         $pendingCareerApplications = DB::table('career_applications')->where('status', 'pending')->count();
         $metrics = [
-            'listings' => DB::table('venture_products')->where('moderation', 'pending')->count(),
+            'listings' => DB::table('venture_products as product')->join('ventures as venture', 'venture.id', '=', 'product.venture_id')
+                ->join('institutions as institution', 'institution.id', '=', 'venture.institution_id')
+                ->where('institution.status', 'active')->where('product.moderation', 'pending')
+                ->whereNotExists(InstitutionReview::reviewers('venture.institution_id'))->count(),
             'roles' => DB::table('affiliation_applications')->where('status', 'pending')->count(),
             'onboarding' => DB::table('institution_onboarding_applications')->where('status', 'pending')->count(),
             'careerRequests' => $pendingCareerApplications,
@@ -108,7 +115,9 @@ final class DashboardController extends Controller
             + $pendingPartnerEvents
             + $pendingCourseProposals
             + DB::table('venture_products')->where('evidence_status', 'pending')->count()
-            + DB::table('ventures')->where('status', 'pending')->count()
+            + DB::table('ventures')->join('institutions', 'institutions.id', '=', 'ventures.institution_id')
+                ->where('institutions.status', 'active')->where('ventures.status', 'pending')
+                ->whereNotExists(InstitutionReview::reviewers('ventures.institution_id'))->count()
             + DB::table('incubation_paths')->whereNull('mentor_id')->whereNull('graduated_at')->count();
 
         return $metrics;
@@ -227,7 +236,35 @@ final class DashboardController extends Controller
     {
         abort_unless($request->user()->role === 'admin', 403);
 
+        return response()->json(['data' => $this->directoryUsers()])->header('Cache-Control', 'no-store');
+    }
+
+    public function exportUsers(Request $request, UserDirectorySpreadsheet $spreadsheet): BinaryFileResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        $data = $request->validate([
+            'scope' => ['required', 'in:all,filtered'],
+            'user_ids' => ['required_if:scope,filtered', 'prohibited_unless:scope,filtered', 'array', 'list'],
+            'user_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
+        $ids = $data['user_ids'] ?? null;
+        $rows = $this->directoryUsers($ids);
+        if ($ids !== null) {
+            $byId = $rows->keyBy('id');
+            abort_unless($byId->count() === count($ids), 409, 'The user list has changed. Refresh it before exporting.');
+            $rows = collect($ids)->map(fn ($id) => $byId->get((int) $id));
+        }
+
+        return response()->download($spreadsheet->create($rows), 'yerh-users-'.$data['scope'].'.xlsx', [
+            'Content-Type' => UserDirectorySpreadsheet::CONTENT_TYPE,
+            'Cache-Control' => 'private, no-store',
+        ])->deleteFileAfterSend();
+    }
+
+    private function directoryUsers(?array $ids = null): Collection
+    {
         $users = DB::table('users')
+            ->when($ids !== null, fn ($query) => $query->whereIntegerInRaw('id', $ids))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get([
@@ -264,7 +301,7 @@ final class DashboardController extends Controller
             ->get(['venture_id', 'graduated_at'])
             ->groupBy('venture_id');
 
-        $rows = $users->map(function ($u) use ($memberships, $staff, $ventures, $incubationByVenture) {
+        return $users->map(function ($u) use ($memberships, $staff, $ventures, $incubationByVenture) {
             $affiliation = $memberships->get($u->id) ?? ($staff->get($u->id)?->first());
             $userVentures = $ventures->get($u->id) ?? collect();
 
@@ -310,7 +347,5 @@ final class DashboardController extends Controller
                 'created_at' => $u->created_at,
             ];
         })->values();
-
-        return response()->json(['data' => $rows])->header('Cache-Control', 'no-store');
     }
 }

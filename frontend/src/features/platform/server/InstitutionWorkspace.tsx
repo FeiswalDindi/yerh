@@ -5,11 +5,8 @@ import { useCallback, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { passMark } from '../../../domain/incubation';
 import { WorkspaceTable, WorkspaceTabs } from '../workspace/WorkspaceControls';
-import {
-  schoolRepository,
-  schoolStages,
-  type SchoolStage,
-} from '../../../services/laravel-school-repository';
+import { schoolRepository, type SchoolStage } from '../../../services/laravel-school-repository';
+import { stageIds } from '../../../domain/incubation';
 import { ActivityTable } from './WorkspaceOverview';
 import { SchoolPortal } from './SchoolPortal';
 import { InstitutionAgreements } from './InstitutionAgreements';
@@ -28,6 +25,11 @@ import {
 } from './WorkspaceActions';
 
 const kindLabels = { 'high-school': 'High school', university: 'University', hub: 'Hub' };
+const programmeStageTitles = {
+  'getting-started': 'Getting Started',
+  advanced: 'Intermediate / Advanced',
+  funding: 'Funding (Aid)',
+};
 
 function parseDomainInput(value: string): string[] {
   return value
@@ -694,14 +696,14 @@ export function InstitutionPortal({
                           item.passed === 1 ||
                           (item.passed == null && (item.score ?? 0) >= passMark)),
                     );
-                    const current = (Object.keys(schoolStages) as SchoolStage[]).find(
+                    const current = stageIds.find(
                       (key) => !completed.some((stage) => stage.stage === key),
                     );
                     const fees = records.payments
                       .filter((item) => item.path_id === path.id)
                       .map(
                         (item) =>
-                          (schoolStages[item.purpose as SchoolStage] ?? item.purpose) +
+                          (programmeStageTitles[item.purpose as SchoolStage] ?? item.purpose) +
                           ' · ' +
                           item.status,
                       )
@@ -709,7 +711,7 @@ export function InstitutionPortal({
                     const issued = records.credentials.filter(
                       (item) => item.path_id === path.id,
                     ).length;
-                    const stage = current ? schoolStages[current] : 'Graduated';
+                    const stage = current ? programmeStageTitles[current] : 'Graduated';
                     return {
                       id: String(path.id),
                       search: [member?.name, venture?.name, stage].join(' '),

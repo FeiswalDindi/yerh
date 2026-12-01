@@ -180,6 +180,10 @@ final class GoogleAuthController extends Controller
                 ];
             }
 
+            if (rtrim((string) parse_url($intent['redirect'] ?? '', PHP_URL_PATH), '/') === '/moodle/launch') {
+                return ['error' => 'moodle-account-required'];
+            }
+
             if (! $emailVerified) {
                 return ['error' => 'unverified-email'];
             }
@@ -233,6 +237,13 @@ final class GoogleAuthController extends Controller
         }, 3);
 
         if (isset($outcome['error'])) {
+            if ($outcome['error'] === 'moodle-account-required') {
+                return $this->safeRedirect(route('login', [
+                    'oauth_error' => 'moodle-account-required',
+                    'redirect' => $intent['redirect'],
+                ], absolute: false));
+            }
+
             return $this->errorRedirect((string) $outcome['error']);
         }
 

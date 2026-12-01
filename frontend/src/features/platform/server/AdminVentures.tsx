@@ -165,8 +165,9 @@ function ReviewVenture({ venture, reload }: { venture: Venture; reload: () => vo
       name={venture.name}
       description={venture.description}
       note={venture.decision_note}
-      decide={async (d, n) => {
-        await laravelWorkspace.setVentureStatus(venture, d, n);
+      platformHold={Boolean(venture.platform_hold)}
+      decide={async (d, n, hold) => {
+        await laravelWorkspace.setVentureStatus(venture, d, n, hold);
         reload();
       }}
     />
