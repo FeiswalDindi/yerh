@@ -9,13 +9,17 @@ import {
 } from 'react';
 import {
   ArrowLeft,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Download,
   FileSpreadsheet,
   MapPin,
   Maximize2,
   Move,
   RotateCcw,
+  SlidersHorizontal,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -256,6 +260,7 @@ export function DemographicsGeoWorkspace() {
   const [role, setRole] = useState('');
   const [institutionId, setInstitutionId] = useState('');
   const [cohortId, setCohortId] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // 3-level drill-down state: National -> County (Sub-Counties view) -> Sub-County (Constituencies view) -> Focused Constituency
   const [selectedCode, setSelectedCode] = useState<number | null>(null);
@@ -743,6 +748,76 @@ export function DemographicsGeoWorkspace() {
     sector || gender || ageRange || role || institutionId || cohortId || selectedCode !== null,
   );
 
+  const activeFilterChips = useMemo(() => {
+    const items: { key: string; label: string; onClear: () => void }[] = [];
+    if (sector) {
+      items.push({ key: 'sector', label: `Sector: ${sector}`, onClear: () => setSector('') });
+    }
+    if (gender) {
+      items.push({
+        key: 'gender',
+        label: `Gender: ${labelForGenderKey(gender)}`,
+        onClear: () => setGender(''),
+      });
+    }
+    if (ageRange) {
+      items.push({
+        key: 'age',
+        label: `Age: ${labelForAgeKey(ageRange)}`,
+        onClear: () => setAgeRange(''),
+      });
+    }
+    if (role) {
+      items.push({
+        key: 'role',
+        label: `Role: ${roleLabels[role as Role] ?? role}`,
+        onClear: () => setRole(''),
+      });
+    }
+    if (institutionId) {
+      const inst = records?.filter_options.institutions.find((i) => String(i.id) === institutionId);
+      items.push({
+        key: 'institution',
+        label: `Institution: ${inst?.name ?? institutionId}`,
+        onClear: () => {
+          setInstitutionId('');
+          setCohortId('');
+        },
+      });
+    }
+    if (cohortId) {
+      const coh = records?.filter_options.cohorts.find((c) => String(c.id) === cohortId);
+      items.push({
+        key: 'cohort',
+        label: `Cohort: ${coh?.name ?? cohortId}`,
+        onClear: () => setCohortId(''),
+      });
+    }
+    if (selectedCounty) {
+      const scopeParts = [selectedCounty.name];
+      if (selectedSubCounty) scopeParts.push(selectedSubCounty);
+      if (selectedConstituency) scopeParts.push(selectedConstituency);
+      items.push({
+        key: 'county',
+        label: `Area: ${scopeParts.join(' › ')}`,
+        onClear: zoomToNational,
+      });
+    }
+    return items;
+  }, [
+    sector,
+    gender,
+    ageRange,
+    role,
+    institutionId,
+    cohortId,
+    records,
+    selectedCounty,
+    selectedSubCounty,
+    selectedConstituency,
+    zoomToNational,
+  ]);
+
   function resetFilters() {
     setSector('');
     setGender('');
@@ -1088,6 +1163,24 @@ export function DemographicsGeoWorkspace() {
           </div>
 
           <div className="geo-export-actions">
+            <button
+              type="button"
+              className={`button button-outline button-small geo-filter-toggle${filtersOpen ? ' is-open' : ''}${activeFilterChips.length > 0 ? ' has-active' : ''}`}
+              aria-expanded={filtersOpen}
+              aria-controls="geo-filters-panel"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              <span>Filters</span>
+              {activeFilterChips.length > 0 && (
+                <span className="geo-filter-count">{activeFilterChips.length}</span>
+              )}
+              {filtersOpen ? (
+                <ChevronUp size={14} aria-hidden="true" />
+              ) : (
+                <ChevronDown size={14} aria-hidden="true" />
+              )}
+            </button>
             {hasFilters && (
               <button
                 type="button"
@@ -1117,110 +1210,129 @@ export function DemographicsGeoWorkspace() {
           </div>
         </div>
 
-        <div className="geo-filters-grid">
-          <label>
-            Venture Sector
-            <select value={sector} onChange={(e) => setSector(e.target.value)}>
-              <option value="">All sectors</option>
-              {(records?.filter_options.sectors ?? []).map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </label>
+        {!filtersOpen && activeFilterChips.length > 0 && (
+          <div className="geo-active-chips" aria-label="Active geographic filters">
+            {activeFilterChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                className="geo-active-chip"
+                onClick={chip.onClear}
+                title={`Remove ${chip.label}`}
+              >
+                <span>{chip.label}</span>
+                <X size={12} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
 
-          <label>
-            Gender
-            <select value={gender} onChange={(e) => setGender(e.target.value)}>
-              <option value="">All genders</option>
-              {GENDER_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-              <option value="unspecified">Not specified</option>
-            </select>
-          </label>
-
-          <label>
-            Age Range
-            <select value={ageRange} onChange={(e) => setAgeRange(e.target.value)}>
-              <option value="">All age ranges</option>
-              {AGE_RANGE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-              <option value="unspecified">Not specified</option>
-            </select>
-          </label>
-
-          <label>
-            User Role
-            <select value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="">All roles</option>
-              {Object.entries(roleLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Institution
-            <select
-              value={institutionId}
-              onChange={(e) => {
-                setInstitutionId(e.target.value);
-                setCohortId('');
-              }}
-            >
-              <option value="">All institutions</option>
-              {(records?.filter_options.institutions ?? []).map((inst) => (
-                <option key={inst.id} value={String(inst.id)}>
-                  {inst.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Cohort
-            <select value={cohortId} onChange={(e) => setCohortId(e.target.value)}>
-              <option value="">All cohorts</option>
-              {(records?.filter_options.cohorts ?? [])
-                .filter((c) => !institutionId || String(c.institution_id) === institutionId)
-                .map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {institutionId ? c.name : `${c.institution_name} · ${c.name}`}
+        {filtersOpen && (
+          <div id="geo-filters-panel" className="geo-filters-grid">
+            <label>
+              Venture Sector
+              <select value={sector} onChange={(e) => setSector(e.target.value)}>
+                <option value="">All sectors</option>
+                {(records?.filter_options.sectors ?? []).map((item) => (
+                  <option key={item} value={item}>
+                    {item}
                   </option>
                 ))}
-            </select>
-          </label>
+              </select>
+            </label>
 
-          <label>
-            Focus County
-            <select
-              value={selectedCode ?? ''}
-              onChange={(e) => {
-                if (e.target.value) {
-                  zoomToCounty(Number(e.target.value));
-                } else {
-                  zoomToNational();
-                }
-              }}
-            >
-              <option value="">All 47 Counties (National)</option>
-              {KENYA_COUNTIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+            <label>
+              Gender
+              <select value={gender} onChange={(e) => setGender(e.target.value)}>
+                <option value="">All genders</option>
+                {GENDER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="unspecified">Not specified</option>
+              </select>
+            </label>
+
+            <label>
+              Age Range
+              <select value={ageRange} onChange={(e) => setAgeRange(e.target.value)}>
+                <option value="">All age ranges</option>
+                {AGE_RANGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="unspecified">Not specified</option>
+              </select>
+            </label>
+
+            <label>
+              User Role
+              <select value={role} onChange={(e) => setRole(e.target.value)}>
+                <option value="">All roles</option>
+                {Object.entries(roleLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Institution
+              <select
+                value={institutionId}
+                onChange={(e) => {
+                  setInstitutionId(e.target.value);
+                  setCohortId('');
+                }}
+              >
+                <option value="">All institutions</option>
+                {(records?.filter_options.institutions ?? []).map((inst) => (
+                  <option key={inst.id} value={String(inst.id)}>
+                    {inst.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Cohort
+              <select value={cohortId} onChange={(e) => setCohortId(e.target.value)}>
+                <option value="">All cohorts</option>
+                {(records?.filter_options.cohorts ?? [])
+                  .filter((c) => !institutionId || String(c.institution_id) === institutionId)
+                  .map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {institutionId ? c.name : `${c.institution_name} · ${c.name}`}
+                    </option>
+                  ))}
+              </select>
+            </label>
+
+            <label>
+              Focus County
+              <select
+                value={selectedCode ?? ''}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    zoomToCounty(Number(e.target.value));
+                  } else {
+                    zoomToNational();
+                  }
+                }}
+              >
+                <option value="">All 47 Counties (National)</option>
+                {KENYA_COUNTIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
       </div>
 
       <RecordsFeedback error={error} loading={records === null} />

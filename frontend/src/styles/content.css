@@ -793,6 +793,23 @@ button.video-link:hover {
   line-height: 1.5 !important;
   color: var(--yerh-muted);
 }
+[data-theme='dark'] .doc-preview-toolbar {
+  background: var(--yerh-surface);
+}
+[data-theme='dark'] .doc-preview-stage {
+  background: #101929;
+}
+[data-theme='dark'] .doc-preview-paper,
+[data-theme='dark'] .doc-preview-slide-stage,
+[data-theme='dark'] .doc-preview-table-wrap,
+[data-theme='dark'] .doc-preview-pre {
+  background: var(--yerh-card-surface);
+  color: var(--yerh-ink);
+}
+[data-theme='dark'] .doc-preview-badge {
+  background: rgba(203, 174, 45, 0.16);
+  color: #f3d76d;
+}
 @media (max-width: 720px) {
   .doc-preview-iframe {
     height: 460px;

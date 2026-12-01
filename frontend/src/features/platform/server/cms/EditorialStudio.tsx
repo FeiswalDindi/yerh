@@ -185,11 +185,13 @@ export function EditorialStudio({
           const next = toDraft(found);
           setDraft(next);
           setBaseline(JSON.stringify(next));
+          setInlineDocPreview(found.content.kind === 'publication' && next.downloads.length > 0);
         }
       } else if (list.length && !draft.id && !draft.title && !initialIntent) {
         const next = toDraft(list[0]);
         setDraft(next);
         setBaseline(JSON.stringify(next));
+        setInlineDocPreview(next.kind === 'publication' && next.downloads.length > 0);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load editorial posts.');

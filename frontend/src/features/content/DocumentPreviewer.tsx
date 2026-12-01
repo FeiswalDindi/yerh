@@ -170,12 +170,12 @@ export function DocumentPreviewer({
   if (!active) return null;
 
   const ActiveIcon = badgeIcon(badge);
-  const openHref = active.href;
+  const openHref = mediaUuid ? `/api/v1/cms/media/${mediaUuid}?inline=1` : active.href;
   const dlHref = documentDownloadHref(active);
   const sizeText = formatDocumentSize(active.sizeBytes);
-  const iframeSrc = isPdfDirect
-    ? `${openHref}${openHref.includes('#') ? '' : '#toolbar=1&navpanes=0&view=FitH'}`
-    : openHref;
+  const buildPdfIframeSrc = (baseHref: string) =>
+    `${baseHref}${baseHref.includes('#') ? '' : '#toolbar=1&navpanes=0&view=FitH'}`;
+  const iframeSrc = isPdfDirect ? buildPdfIframeSrc(openHref) : openHref;
 
   return (
     <section
@@ -258,7 +258,6 @@ export function DocumentPreviewer({
               className="doc-preview-iframe"
               src={iframeSrc}
               title={`Preview of ${active.label || title}`}
-              loading="lazy"
             />
             <p className="doc-preview-footnote">
               Viewing document inline. If your browser does not display embedded PDFs,{' '}
@@ -289,6 +288,34 @@ export function DocumentPreviewer({
               >
                 <Download size={15} /> Download {active.fileName || 'document'}
               </a>
+            </div>
+          ) : previewState.data?.kind === 'pdf' ? (
+            <div className="doc-preview-pdf-wrap">
+              <iframe
+                key={`${previewState.data.embedUrl}?inline=1`}
+                className="doc-preview-iframe"
+                src={buildPdfIframeSrc(`${previewState.data.embedUrl}?inline=1`)}
+                title={`Preview of ${active.label || title}`}
+              />
+              <p className="doc-preview-footnote">
+                Viewing document inline. If your browser does not display embedded PDFs,{' '}
+                <a
+                  href={`${previewState.data.embedUrl}?inline=1`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  open it in a new tab
+                </a>{' '}
+                or{' '}
+                <a href={dlHref} download={active.fileName || undefined}>
+                  download the file
+                </a>
+                .
+              </p>
+            </div>
+          ) : previewState.data?.kind === 'image' ? (
+            <div className="doc-preview-image-wrap">
+              <img src={previewState.data.embedUrl} alt={active.label || title} />
             </div>
           ) : previewState.data?.kind === 'document' ? (
             <div className="doc-preview-scroll">

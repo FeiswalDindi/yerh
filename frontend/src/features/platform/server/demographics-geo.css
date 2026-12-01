@@ -59,11 +59,69 @@
   gap: 0.55rem;
 }
 
+.geo-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.geo-filter-toggle.is-open,
+.geo-filter-toggle.has-active {
+  border-color: var(--yerh-navy);
+  background: rgba(25, 44, 87, 0.06);
+}
+
+.geo-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--yerh-navy);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.geo-active-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--yerh-border);
+}
+
+.geo-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.62rem;
+  border: 1px solid var(--yerh-border);
+  border-radius: 999px;
+  background: var(--yerh-surface);
+  color: var(--yerh-navy);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.geo-active-chip:hover {
+  border-color: var(--yerh-navy);
+  background: rgba(25, 44, 87, 0.08);
+}
+
 .geo-filters-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
   gap: 0.65rem;
   align-items: end;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--yerh-border);
 }
 
 .geo-filters-grid label {
@@ -600,6 +658,27 @@
 [data-theme='dark'] .geo-filters-grid select {
   background: var(--yerh-surface);
   color: var(--yerh-ink);
+}
+
+[data-theme='dark'] .geo-filter-toggle.is-open,
+[data-theme='dark'] .geo-filter-toggle.has-active {
+  border-color: #f3d76d;
+  background: rgba(203, 174, 45, 0.14);
+}
+
+[data-theme='dark'] .geo-filter-count {
+  background: #cbae2d;
+  color: #111c33;
+}
+
+[data-theme='dark'] .geo-active-chip {
+  background: var(--yerh-surface);
+  color: #f3d76d;
+}
+
+[data-theme='dark'] .geo-active-chip:hover {
+  border-color: #f3d76d;
+  background: rgba(203, 174, 45, 0.16);
 }
 
 [data-theme='dark'] .geo-map-stage {

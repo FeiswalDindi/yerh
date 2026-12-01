@@ -259,6 +259,7 @@ function SessionDashboard() {
             ['Earnings & royalties', workspace('earnings')],
             ['Community', workspace('community')],
           ]),
+          section('DemoGraphics', [['Geo', workspace('demographics-geo')]]),
         ]
       : []),
     ...(investor
@@ -269,6 +270,7 @@ function SessionDashboard() {
             ['Events', '/dashboard/events'],
             ['Community', workspace('community')],
           ]),
+          section('DemoGraphics', [['Geo', workspace('demographics-geo')]]),
         ]
       : []),
     ...(contentManager && !admin
@@ -466,7 +468,7 @@ function SessionDashboard() {
         <MentorEarningsWorkspace admin={admin} />
       ) : view === 'deal-flow' && (investor || admin) ? (
         <InvestorDealFlow admin={admin} />
-      ) : view === 'demographics-geo' && admin ? (
+      ) : view === 'demographics-geo' && (admin || partner || investor) ? (
         <Suspense fallback={<SiteLoader />}>
           <DemographicsGeoWorkspace />
         </Suspense>

@@ -14,7 +14,7 @@ final class DemographicsController extends Controller
 
     public function geo(Request $request): JsonResponse
     {
-        abort_unless($request->user()->role === 'admin', 403);
+        abort_unless(in_array($request->user()->role, ['admin', 'partner', 'investor'], true), 403);
 
         $filters = $request->validate([
             'metric' => ['sometimes', 'string', Rule::in(self::METRICS)],

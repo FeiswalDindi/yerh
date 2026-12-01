@@ -384,8 +384,21 @@ class IncubationPromotionGeoAndGuidesTest extends TestCase
             ],
         ]);
 
-        // Non-admin rejected.
+        // Non-privileged roles (entrepreneur, guest, mentor) remain forbidden; partner and investor can view aggregated Geo data.
+        $mentor = User::factory()->create(['role' => 'mentor']);
+        $partner = User::factory()->create(['role' => 'partner']);
+        $investor = User::factory()->create(['role' => 'investor']);
         $this->actingAs($u1)->getJson('/api/v1/workspace/demographics/geo')->assertForbidden();
+        $this->actingAs($u2)->getJson('/api/v1/workspace/demographics/geo')->assertForbidden();
+        $this->actingAs($mentor)->getJson('/api/v1/workspace/demographics/geo')->assertForbidden();
+        $this->actingAs($partner)
+            ->getJson('/api/v1/workspace/demographics/geo?metric=ventures')
+            ->assertOk()
+            ->assertJsonPath('data.summary.total_matched', 2);
+        $this->actingAs($investor)
+            ->getJson('/api/v1/workspace/demographics/geo?metric=ventures')
+            ->assertOk()
+            ->assertJsonPath('data.summary.total_matched', 2);
 
         // Admin national member view resolves legacy towns (Eldoret -> Uasin Gishu, Thika -> Kiambu) + structured locations.
         $membersGeo = $this->actingAs($admin)
