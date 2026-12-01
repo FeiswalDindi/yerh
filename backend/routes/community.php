@@ -4,7 +4,7 @@ use App\Http\Controllers\CommunityController;
 use App\Http\Middleware\VerifiedWorkspaceAccount;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/community')->middleware('throttle:90,1')->group(function () {
+Route::prefix('api/v1/community')->middleware('throttle:public-read')->group(function () {
     Route::get('/forums', [CommunityController::class, 'forums']);
     Route::get('/groups', [CommunityController::class, 'groups']);
     Route::get('/groups/{slug}', [CommunityController::class, 'showGroup']);

@@ -6,7 +6,7 @@ use App\Http\Controllers\LearningEnrollmentController;
 use App\Http\Middleware\VerifiedWorkspaceAccount;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/learning')->middleware('throttle:60,1')->group(function () {
+Route::prefix('api/v1/learning')->middleware('throttle:public-read')->group(function () {
     Route::get('/', [LearningEnrollmentController::class, 'index']);
     Route::get('/courses/{slug}', [LearningEnrollmentController::class, 'show']);
     Route::middleware(['auth', VerifiedWorkspaceAccount::class])->group(function () {

@@ -36,6 +36,7 @@ if [ -n "${YERH_UI_ARCHIVE:-}" ]; then
 fi
 
 chown -R www-data:www-data storage bootstrap/cache
+systemctl reload php8.3-fpm || true
 supervisorctl restart yerh-queue-worker:* || true
 
 if [ -d /var/www/moodle/public ] && { [ "${2:-}" = "--sync-moodle" ] || git -C /var/www/yerh diff --name-only "$PREV_HEAD" HEAD -- deploy/moodle/ | grep -q .; }; then

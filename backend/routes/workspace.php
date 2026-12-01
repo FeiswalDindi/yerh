@@ -17,13 +17,13 @@ use App\Http\Controllers\VentureProductController;
 use App\Http\Middleware\VerifiedWorkspaceAccount;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/api/v1/institutions', [InstitutionDirectoryController::class, 'choices'])->middleware('throttle:60,1');
+Route::get('/api/v1/institutions', [InstitutionDirectoryController::class, 'choices'])->middleware('throttle:public-read');
 Route::post('/api/v1/institutions/apply', [InstitutionOnboardingController::class, 'apply'])->middleware('throttle:10,1');
 Route::post('/api/v1/careers/apply', [CareerApplicationController::class, 'apply'])->middleware('throttle:10,1');
 Route::post('/api/v1/contact', [ContactMessageController::class, 'store'])->middleware('throttle:10,1');
 
 Route::prefix('api/v1/workspace')
-    ->middleware(['auth', VerifiedWorkspaceAccount::class, 'throttle:60,1'])
+    ->middleware(['auth', VerifiedWorkspaceAccount::class, 'throttle:workspace-api'])
     ->group(function () {
         Route::get('/summary', [DashboardController::class, 'summary']);
         Route::get('/demographics/geo', [DemographicsController::class, 'geo']);

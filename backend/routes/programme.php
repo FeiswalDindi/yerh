@@ -1,28 +1,24 @@
 <?php
 
 use App\Http\Controllers\CohortWaitlistController;
-use App\Http\Controllers\InstitutionCohortController;
-use App\Http\Controllers\MarketplaceSectorController;
 use App\Http\Controllers\IncubationController;
 use App\Http\Controllers\IncubationStageController;
+use App\Http\Controllers\MarketplaceSectorController;
 use App\Http\Controllers\ProgrammePaymentController;
 use App\Http\Controllers\VentureCertificateController;
 use App\Http\Controllers\VentureProductController;
 use App\Http\Middleware\VerifiedWorkspaceAccount;
 use Illuminate\Support\Facades\Route;
 
-Route::get('api/v1/marketplace-sectors', [MarketplaceSectorController::class, 'index']);
-Route::get('api/v1/incubation/cohorts', [InstitutionCohortController::class, 'publicIndex'])->middleware('throttle:60,1');
-Route::get('api/v1/incubation/cohorts/{id}', [InstitutionCohortController::class, 'publicShow'])->whereNumber('id')->middleware('throttle:60,1');
 Route::post('api/v1/incubation/cohort-waitlist', [CohortWaitlistController::class, 'store'])->middleware('throttle:10,1');
 
-Route::prefix('api/v1/marketplace')->middleware('throttle:60,1')->group(function () {
+Route::prefix('api/v1/marketplace')->middleware('throttle:public-read')->group(function () {
     Route::get('/', [VentureProductController::class, 'publicIndex']);
     Route::get('/{slug}', [VentureProductController::class, 'publicShow']);
 });
 
 Route::prefix('api/v1/workspace')
-    ->middleware(['auth', VerifiedWorkspaceAccount::class, 'throttle:60,1'])
+    ->middleware(['auth', VerifiedWorkspaceAccount::class, 'throttle:workspace-api'])
     ->group(function () {
         Route::post('/marketplace-sectors', [MarketplaceSectorController::class, 'save']);
         Route::post('/marketplace-sectors/{id}/image', [MarketplaceSectorController::class, 'save'])->whereNumber('id');

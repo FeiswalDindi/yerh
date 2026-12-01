@@ -21,15 +21,18 @@ final class MarketplaceSectorController extends Controller
         $sectors = DB::table('marketplace_sectors as sector')
             ->leftJoinSub($counts, 'published', 'published.sector', '=', 'sector.name')
             ->orderBy('sector.name')->get(['sector.*', 'published.total'])->map(fn ($row) => [
-            'id' => $row->id,
-            'count' => (int) $row->total,
-            'name' => $row->name,
-            'image' => $row->uploaded_image
-                ? '/api/v1/marketplace-sectors/'.$row->id.'/image?v='.substr(sha1($row->uploaded_image), 0, 12)
-                : $row->image,
-        ]);
+                'id' => $row->id,
+                'count' => (int) $row->total,
+                'name' => $row->name,
+                'image' => $row->uploaded_image
+                    ? '/api/v1/marketplace-sectors/'.$row->id.'/image?v='.substr(sha1($row->uploaded_image), 0, 12)
+                    : $row->image,
+            ]);
 
-        return response()->json(['data' => $sectors]);
+        return response()->json(['data' => $sectors])
+            ->header('Cache-Control', 'public, max-age=10, s-maxage=45, stale-while-revalidate=300')
+            ->header('CDN-Cache-Control', 'public, max-age=45, stale-while-revalidate=300')
+            ->header('Vercel-CDN-Cache-Control', 'public, max-age=45, stale-while-revalidate=300');
     }
 
     public function image(Request $request, int $id, ImageOptimizer $optimizer): Response

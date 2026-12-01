@@ -6,6 +6,7 @@ use App\Domain\Incubation\InstitutionCohortAccess;
 use App\Domain\Incubation\InstitutionReview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -76,7 +77,10 @@ final class InstitutionCohortController extends Controller
             ];
         })->values();
 
-        return response()->json(['data' => $data])->header('Cache-Control', 'no-store');
+        return response()->json(['data' => $data])
+            ->header('Cache-Control', 'public, max-age=10, s-maxage=30, stale-while-revalidate=180')
+            ->header('CDN-Cache-Control', 'public, max-age=30, stale-while-revalidate=180')
+            ->header('Vercel-CDN-Cache-Control', 'public, max-age=30, stale-while-revalidate=180');
     }
 
     public function publicShow(int $id): JsonResponse
@@ -131,7 +135,10 @@ final class InstitutionCohortController extends Controller
             'description' => $cohort->description,
             'accepting_submissions' => $accepting,
             'intake_reason' => $reason,
-        ]])->header('Cache-Control', 'no-store');
+        ]])
+            ->header('Cache-Control', 'public, max-age=10, s-maxage=30, stale-while-revalidate=180')
+            ->header('CDN-Cache-Control', 'public, max-age=30, stale-while-revalidate=180')
+            ->header('Vercel-CDN-Cache-Control', 'public, max-age=30, stale-while-revalidate=180');
     }
 
     public function founderCohorts(Request $request): JsonResponse
@@ -449,7 +456,7 @@ final class InstitutionCohortController extends Controller
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, object>  $cohorts
+     * @param  Collection<int, object>  $cohorts
      * @return list<array<string, mixed>>
      */
     private function decorateCohorts($cohorts, ?object $institution = null): array

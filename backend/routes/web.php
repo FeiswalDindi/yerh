@@ -22,13 +22,13 @@ require __DIR__.'/engagement.php';
 require __DIR__.'/community.php';
 require __DIR__.'/cms.php';
 
-Route::prefix('api/v1/notifications')->middleware(['auth', VerifiedWorkspaceAccount::class, 'throttle:60,1'])->group(function () {
+Route::prefix('api/v1/notifications')->middleware(['auth', VerifiedWorkspaceAccount::class, 'throttle:workspace-api'])->group(function () {
     Route::get('/', [WorkspaceNotificationController::class, 'index']);
     Route::post('/read-all', [WorkspaceNotificationController::class, 'readAll']);
     Route::post('/{id}/read', [WorkspaceNotificationController::class, 'read'])->whereUuid('id');
 });
 
-Route::prefix('api/v1/workspace/editorial')->middleware(['auth', VerifiedWorkspaceAccount::class, 'throttle:60,1'])->group(function () {
+Route::prefix('api/v1/workspace/editorial')->middleware(['auth', VerifiedWorkspaceAccount::class, 'throttle:workspace-api'])->group(function () {
     Route::get('/', [EditorialContentController::class, 'index']);
     Route::post('/', [EditorialContentController::class, 'save']);
     Route::patch('/{id}', [EditorialContentController::class, 'save'])->whereNumber('id');

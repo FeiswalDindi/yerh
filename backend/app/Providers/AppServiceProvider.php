@@ -54,6 +54,16 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('auth-oauth', fn (Request $request): Limit => Limit::perMinute(15)->by((string) $request->ip()));
 
+        RateLimiter::for('public-media', fn (Request $request): Limit => Limit::perMinute(1200)->by((string) $request->ip()));
+
+        RateLimiter::for('public-read', fn (Request $request): Limit => Limit::perMinute(600)->by(
+            $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip(),
+        ));
+
+        RateLimiter::for('workspace-api', fn (Request $request): Limit => Limit::perMinute(180)->by(
+            $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip(),
+        ));
+
         Event::listen(MessageSent::class, function (MessageSent $event): void {
             try {
                 if (! Schema::hasTable('sent_emails')) {

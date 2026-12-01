@@ -5,7 +5,7 @@ use App\Http\Controllers\OpportunityController;
 use App\Http\Middleware\VerifiedWorkspaceAccount;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1/engagement')->middleware('throttle:60,1')->group(function () {
+Route::prefix('api/v1/engagement')->middleware('throttle:public-read')->group(function () {
     Route::get('/events', [EngagementEventController::class, 'index']);
     Route::get('/events/{slug}', [EngagementEventController::class, 'show']);
     Route::get('/opportunities', [OpportunityController::class, 'index']);
