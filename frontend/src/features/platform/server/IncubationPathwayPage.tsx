@@ -3,24 +3,24 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  BellRing,
   Building2,
   Calendar,
   CheckCircle2,
   Clock,
-  Compass,
+  GraduationCap,
   MailCheck,
   Rocket,
   ShieldCheck,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLaravelSession } from '../../../app/useLaravelSession';
+import { cohortStatusLabel, cohortTermLabel, formatCohortRange } from '../../../domain/cohorts';
 import {
   localLaravelIdentity,
   type InstitutionChoice,
 } from '../../../services/laravel-identity-repository';
-import { cohortStatusLabel, cohortTermLabel, formatCohortRange } from '../../../domain/cohorts';
 import {
   laravelProgramme,
   type PublicCohort,
@@ -31,81 +31,26 @@ import { ApplyForIncubationAction } from './AffiliationWorkspace';
 import { errorText, useWorkspaceRecords } from './WorkspaceActions';
 import './incubation-pathway.css';
 
-type CohortTrack = {
-  key: string;
-  title: string;
-  audience: string;
-  cadence: string;
-  duration: string;
-  seats: string;
-  summary: string;
-  highlights: string[];
-  institutionKind: 'university' | 'hub' | 'high-school';
-};
-
-const COHORT_TRACKS: CohortTrack[] = [
-  {
-    key: 'campus-venture-foundations',
-    title: 'University Venture Foundations Cohort',
-    audience: 'University students & student founding teams',
-    cadence: 'Next intake: Coming soon',
-    duration: '12 weeks · 3 guided stages',
-    seats: 'Institution-managed cohort seats',
-    summary:
-      'Turn classroom ideas into validated prototypes with campus coordinators, mentor check-ins, and verified stage credentials.',
-    highlights: [
-      'Enrolment opened and coordinated directly by University Administrators',
-      'Weekly Moodle classroom modules paired with mentor reviews',
-      'Digital & physical completion certificates upon graduation',
-    ],
-    institutionKind: 'university',
-  },
-  {
-    key: 'hub-scaleup-sprint',
-    title: 'Innovation Hub Scale-Up Cohort',
-    audience: 'Youth hub founders & early-traction ventures',
-    cadence: 'Next intake: Coming soon',
-    duration: '14 weeks · Growth & investor readiness',
-    seats: 'Hub-administered cohort intake',
-    summary:
-      'Built for innovation hub teams refining business models, unit economics, pitch decks, and live B2B marketplace listings.',
-    highlights: [
-      'Enrolment controlled by Hub Administrators for verified hub members',
-      'Direct mentorship on traction evidence and funding readiness',
-      'Priority access to YERH funding & partner showcase opportunities',
-    ],
-    institutionKind: 'hub',
-  },
-  {
-    key: 'national-founder-accelerator',
-    title: 'Cross-Institution Founder Accelerator',
-    audience: 'Graduating founders across partner universities & hubs',
-    cadence: 'Next intake: Coming soon',
-    duration: '10 weeks · Demo Day & Aid readiness',
-    seats: 'Nominated via institutional coordinators',
-    summary:
-      'Connect high-potential ventures across Kenya with sector mentors, grant opportunities, and commercial marketplace exposure.',
-    highlights: [
-      'Cohort nominations managed through partner institution portals',
-      'Pitch clinics, financial audits, and verified venture credentials',
-      'Showcase placement across the YERH Entrepreneur Marketplace',
-    ],
-    institutionKind: 'hub',
-  },
-];
-
 function CohortWaitlistDialog({
-  cohort,
+  cohortKey,
+  cohortTitle,
+  defaultInstitutionSlug,
+  triggerLabel = 'Join notification list',
   institutions,
 }: {
-  cohort: CohortTrack;
+  cohortKey: string;
+  cohortTitle: string;
+  defaultInstitutionSlug?: string;
+  triggerLabel?: string;
   institutions: InstitutionChoice[];
 }) {
   const session = useLaravelSession();
   const profile = session?.profile;
   const [name, setName] = useState(profile?.name ?? '');
   const [email, setEmail] = useState(profile?.email ?? '');
-  const [institutionSlug, setInstitutionSlug] = useState(profile?.affiliation?.slug ?? '');
+  const [institutionSlug, setInstitutionSlug] = useState(
+    defaultInstitutionSlug ?? profile?.affiliation?.slug ?? '',
+  );
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -118,10 +63,11 @@ function CohortWaitlistDialog({
     setBusy(true);
     setError('');
     try {
+      const selectedSlug = institutionSlug || defaultInstitutionSlug || '';
       const result = await laravelProgramme.joinCohortWaitlist({
-        cohort_key: cohort.key,
-        cohort_title: cohort.title,
-        institution_slug: institutionSlug || undefined,
+        cohort_key: selectedSlug ? `institution-${selectedSlug}`.slice(0, 80) : cohortKey,
+        cohort_title: cohortTitle,
+        institution_slug: selectedSlug || undefined,
         name: name.trim(),
         email: email.trim(),
         notes: notes.trim() || undefined,
@@ -136,8 +82,8 @@ function CohortWaitlistDialog({
 
   return (
     <WorkspaceDialog
-      action="Enrol in cohort"
-      title={cohort.title}
+      action={triggerLabel}
+      title={cohortTitle}
       renderTrigger={(open) => (
         <button
           type="button"
@@ -145,13 +91,14 @@ function CohortWaitlistDialog({
           onClick={() => {
             setName(profile?.name ?? '');
             setEmail(profile?.email ?? '');
-            setInstitutionSlug(profile?.affiliation?.slug ?? '');
+            setInstitutionSlug(defaultInstitutionSlug ?? profile?.affiliation?.slug ?? '');
             setError('');
             setConfirmation('');
             open();
           }}
         >
-          Enrol in cohort <ArrowRight size={15} aria-hidden="true" />
+          <BellRing size={15} aria-hidden="true" />
+          {triggerLabel}
         </button>
       )}
     >
@@ -160,36 +107,41 @@ function CohortWaitlistDialog({
           <div className="incubation-waitlist-sent" role="status">
             <span className="incubation-waitlist-pill">
               <MailCheck size={16} aria-hidden="true" />
-              Coming soon · Confirmation email sent
+              Confirmation email sent
             </span>
-            <p>{confirmation}</p>
-            <p className="source-note">
-              Institution administrators manage cohort intakes when applications open. Keep an eye
-              on your inbox for your early-access invite.
+            <p style={{ margin: 0 }}>{confirmation}</p>
+            <p className="source-note" style={{ margin: 0 }}>
+              As soon as your university or innovation hub opens its next cohort intake, we will
+              email you automatically so you can submit your venture from your dashboard.
             </p>
-            <button type="button" className="button" onClick={() => finish(true)}>
-              Done
-            </button>
+            <div className="workspace-row-actions">
+              <button type="button" className="button" onClick={() => finish(true)}>
+                Done
+              </button>
+            </div>
           </div>
         ) : (
-          <form className="workspace-form" onSubmit={(e) => void handleSubmit(e)}>
-            <div className="incubation-coming-banner" role="note">
-              <strong>Cohort Enrolment — Coming Soon</strong>
-              <p>
-                Cohort applications open soon and are managed at the institution level by University
-                &amp; Innovation Hub administrators. Leave your details below to receive an
-                automated confirmation email now and an instant alert when this cohort opens.
-              </p>
+          <form className="incubation-waitlist-form" onSubmit={(e) => void handleSubmit(e)}>
+            <div className="incubation-waitlist-banner">
+              <Clock size={18} aria-hidden="true" />
+              <div>
+                <strong>Get notified when intake opens</strong>
+                <p>
+                  Enter your details and choose your university or hub. We will send an immediate
+                  confirmation email and alert you automatically the moment your institution opens a
+                  cohort.
+                </p>
+              </div>
             </div>
             {error && (
-              <p role="alert" className="workspace-dialog-error">
+              <p role="alert" className="form-error" style={{ margin: 0 }}>
                 {error}
               </p>
             )}
             <label>
               Full name
               <input
-                name="name"
+                type="text"
                 required
                 minLength={2}
                 maxLength={120}
@@ -201,7 +153,6 @@ function CohortWaitlistDialog({
             <label>
               Email address
               <input
-                name="email"
                 type="email"
                 required
                 maxLength={254}
@@ -212,13 +163,12 @@ function CohortWaitlistDialog({
             </label>
             {matchingInstitutions.length > 0 && (
               <label>
-                Preferred university or innovation hub (optional)
+                University or Innovation Hub
                 <select
-                  name="institution_slug"
                   value={institutionSlug}
                   onChange={(e) => setInstitutionSlug(e.target.value)}
                 >
-                  <option value="">Any participating institution</option>
+                  <option value="">Select your institution (optional)</option>
                   {matchingInstitutions.map((inst) => (
                     <option key={inst.slug} value={inst.slug}>
                       {inst.name} ({inst.kind === 'hub' ? 'Innovation Hub' : 'University'})
@@ -228,18 +178,17 @@ function CohortWaitlistDialog({
               </label>
             )}
             <label>
-              Venture idea or focus area (optional)
+              Venture idea (optional)
               <textarea
-                name="notes"
                 rows={2}
                 maxLength={500}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Briefly tell us what you are building or hoping to learn…"
+                placeholder="Briefly describe the venture you plan to submit…"
               />
             </label>
             <button type="submit" className="button button-gold" disabled={busy}>
-              {busy ? 'Reserving your spot…' : 'Notify me when cohort opens'}
+              {busy ? 'Saving…' : 'Notify me when cohort opens'}
             </button>
           </form>
         )
@@ -251,7 +200,7 @@ function CohortWaitlistDialog({
 export function IncubationPathwayPage() {
   usePageTitle('Incubation Pathway & Institutional Cohorts — YERH', {
     description:
-      'Explore the 3-stage YERH Incubation Pathway, mentor checkpoints, verified certificates, and upcoming institution-led cohorts.',
+      'Affiliate with your partner university or innovation hub, submit a venture in an open cohort, and complete mentor-guided incubation inside Moodle.',
     canonicalPath: '/incubation-pathway',
   });
   const session = useLaravelSession();
@@ -283,21 +232,20 @@ export function IncubationPathwayPage() {
           </p>
           <div className="incubation-hero-grid">
             <div>
-              <p className="eyebrow">YERH Venture Development</p>
-              <h1>The Incubation Pathway &amp; Institutional Cohorts</h1>
+              <p className="eyebrow">YERH Incubation</p>
+              <h1>Incubation Pathway &amp; Institutional Cohorts</h1>
               <p className="incubation-hero-lead">
-                Go from raw business idea to market-ready venture through three mentor-guided
-                stages, live Moodle coursework, milestone assessments, and verified credentials —
-                powered by partner universities, innovation hubs, and high schools across Kenya.
+                Affiliate with your partner university or innovation hub, submit one venture when
+                your institution opens a cohort, and complete all coursework, submissions, and
+                mentor reviews inside Moodle.
               </p>
               <div className="incubation-hero-actions">
-                <a href="#upcoming-cohorts" className="button button-gold">
-                  <Sparkles size={16} aria-hidden="true" />
-                  Explore upcoming cohorts
+                <a href="#cohorts" className="button button-gold">
+                  View institutional cohorts <ArrowRight size={15} aria-hidden="true" />
                 </a>
                 {founder ? (
-                  <Link to="/dashboard/workspace?tab=incubation" className="button button-outline">
-                    Open my incubation pathway
+                  <Link to="/dashboard/workspace?tab=ventures" className="button button-outline">
+                    Go to my ventures
                   </Link>
                 ) : (
                   <ApplyForIncubationAction />
@@ -305,170 +253,89 @@ export function IncubationPathwayPage() {
               </div>
             </div>
 
-            <div className="incubation-hero-metrics" aria-label="Pathway highlights">
+            <div className="incubation-hero-metrics" aria-label="How incubation works">
               <div className="incubation-metric-tile">
-                <strong>3 Stages</strong>
-                <span>Getting Started, Intermediate / Advanced, and Funding Aid</span>
+                <strong>1. Affiliate</strong>
+                <span>Join your university or innovation hub to unlock your founder dashboard</span>
               </div>
               <div className="incubation-metric-tile">
-                <strong>1-on-1 Mentors</strong>
-                <span>Assigned venture mentors review evidence &amp; grade milestones</span>
+                <strong>2. Pick a Cohort</strong>
+                <span>Submit one venture when your institution opens an intake</span>
               </div>
               <div className="incubation-metric-tile">
-                <strong>Institution Cohorts</strong>
-                <span>Run at university, hub, and high school administrator level</span>
+                <strong>3. Learn in Moodle</strong>
+                <span>Modules, submissions, and mentor reviews happen inside Moodle</span>
               </div>
               <div className="incubation-metric-tile">
-                <strong>Soft &amp; Print Certs</strong>
-                <span>Verified digital credentials plus physical printed delivery</span>
+                <strong>4. Graduate</strong>
+                <span>Earn verified digital credentials and showcase on the YERH Shop</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="container section" aria-labelledby="stages-heading">
+      <section className="container section" aria-labelledby="how-it-works-heading">
         <header className="incubation-section-head">
-          <p className="eyebrow">Structured Progression</p>
-          <h2 id="stages-heading">Three guided stages from idea to launch</h2>
+          <p className="eyebrow">Simple 4-Step Flow</p>
+          <h2 id="how-it-works-heading">How cohort incubation works on YERH</h2>
           <p>
-            Every founder advances sequentially through practical deliverables, Moodle learning
-            checkpoints, and mentor evaluations before unlocking graduation and marketplace listing.
+            Every university and innovation hub sets its own cohort schedule (such as JAN–APR,
+            MAY–AUG, or SEPT–DEC). Here is what to expect from sign-up to graduation.
           </p>
         </header>
 
         <div className="incubation-stages-grid">
           <article className="incubation-stage-card" data-stage="1">
             <span className="incubation-stage-badge">
-              <Compass size={14} aria-hidden="true" /> Stage 01
+              <Building2 size={14} aria-hidden="true" /> Step 01
             </span>
-            <h3>Getting Started</h3>
+            <h3>Affiliate with your Institution</h3>
             <p>
-              Validate your problem statement, define your target customer, and shape a clear value
-              proposition with direct mentor feedback.
+              Create an account, verify your email, and affiliate with your university or innovation
+              hub — instantly via a verified institutional email domain or invitation link, or by
+              uploading student/member proof.
             </p>
-            <ul className="incubation-stage-list">
-              <li>
-                <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Customer discovery &amp; problem-solution evidence</span>
-              </li>
-              <li>
-                <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Core entrepreneurship modules in Moodle</span>
-              </li>
-              <li>
-                <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Stage 1 assessment &amp; Getting Started certificate</span>
-              </li>
-            </ul>
           </article>
 
           <article className="incubation-stage-card" data-stage="2">
             <span className="incubation-stage-badge">
-              <Rocket size={14} aria-hidden="true" /> Stage 02
+              <Rocket size={14} aria-hidden="true" /> Step 02
             </span>
-            <h3>Intermediate / Advanced</h3>
+            <h3>Submit a Venture in an Open Cohort</h3>
             <p>
-              Build your minimum viable product, test pricing with real users, and assemble
-              operational and financial traction records.
+              From your Entrepreneur dashboard, select an open cohort for your institution and
+              submit your venture (one venture per cohort) for review by your institution
+              administrator.
             </p>
-            <ul className="incubation-stage-list">
-              <li>
-                <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Prototype validation, pricing &amp; go-to-market plan</span>
-              </li>
-              <li>
-                <CheckCircle2 size={15} aria-hidden="true" />
-                <span>1-on-1 mentor coaching sessions &amp; review notes</span>
-              </li>
-              <li>
-                <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Stage 2 exam &amp; Intermediate / Advanced certificate</span>
-              </li>
-            </ul>
           </article>
 
           <article className="incubation-stage-card" data-stage="3">
             <span className="incubation-stage-badge">
-              <Award size={14} aria-hidden="true" /> Stage 03
+              <GraduationCap size={14} aria-hidden="true" /> Step 03
             </span>
-            <h3>Funding (Aid) &amp; Graduation</h3>
+            <h3>Incubate in Moodle &amp; Graduate</h3>
             <p>
-              Prepare investor-grade documentation, pitch for funding opportunities, and publish
-              your verified products on the YERH Marketplace.
+              Once approved and launched, an administrator assigns a mentor and connects your Moodle
+              Incubation Classroom and cohort group automatically. Progress and graduation sync back
+              to YERH along with your certificates.
             </p>
-            <ul className="incubation-stage-list">
-              <li>
-                <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Pitch deck, impact metrics &amp; grant readiness review</span>
-              </li>
-              <li>
-                <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Verified Venture Graduation credential</span>
-              </li>
-              <li>
-                <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Access to YERH opportunities &amp; B2B marketplace</span>
-              </li>
-            </ul>
           </article>
         </div>
       </section>
 
-      <section className="container section" aria-labelledby="governance-heading">
-        <div className="incubation-governance-band">
-          <div>
-            <p className="eyebrow">Institution-Level Governance</p>
-            <h3 id="governance-heading">How Institutional Cohorts Work on YERH</h3>
-            <p>
-              Cohorts are managed directly by authorized Institution Administrators — ensuring
-              structured start/end dates, verified learner rosters, and dedicated institutional
-              mentorship rather than open, unmoderated signups.
-            </p>
-          </div>
-          <div className="incubation-governance-pills">
-            <div className="incubation-governance-pill">
-              <ShieldCheck size={18} aria-hidden="true" />
-              <div>
-                <strong>High School Cohorts (Live Today)</strong>
-                <span>
-                  High school administrators create term cohorts, enrol student teams, record class
-                  assessments, and request reviewed certificates inside their School Portal.
-                </span>
-              </div>
-            </div>
-            <div className="incubation-governance-pill">
-              <Building2 size={18} aria-hidden="true" />
-              <div>
-                <strong>University &amp; Innovation Hub Cohorts (Live)</strong>
-                <span>
-                  University and Hub administrators open and schedule their own trimester cohorts
-                  (JAN–APR, MAY–AUG, SEPT–DEC). Affiliated founders submit one venture per open
-                  cohort and progress through Moodle with assigned mentors.
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section
-        id="upcoming-cohorts"
-        className="container section"
-        aria-labelledby="cohorts-heading"
-      >
+      <section id="cohorts" className="container section" aria-labelledby="cohorts-heading">
         <header className="incubation-section-head">
           <p className="eyebrow">Institutional Intakes</p>
-          <h2 id="cohorts-heading">Institutional Cohorts &amp; Early Access</h2>
+          <h2 id="cohorts-heading">Active &amp; Upcoming Cohorts</h2>
           <p>
-            Every partner university and innovation hub schedules its own cohorts. When an intake is
-            open for your institution, submit your venture directly from your dashboard — or join
-            the notification list to be emailed the moment the next cohort opens.
+            Venture submissions are only open while your institution has an active cohort intake. If
+            your institution has not opened a cohort yet, join the notification list below.
           </p>
         </header>
 
-        {activeCohorts.length > 0 && (
-          <div className="incubation-cohorts-grid" style={{ marginBottom: '2rem' }}>
+        {activeCohorts.length > 0 ? (
+          <div className="incubation-cohorts-grid">
             {activeCohorts.map((cohort) => {
               const sameInstitution = profile?.affiliation?.slug === cohort.institution_slug;
               return (
@@ -507,7 +374,7 @@ export function IncubationPathwayPage() {
                       )}
                       {cohort.application_closes_at && cohort.accepting_submissions && (
                         <p className="source-note" style={{ margin: 0 }}>
-                          Venture submissions close on {cohort.application_closes_at}.
+                          Submissions close on {cohort.application_closes_at}.
                         </p>
                       )}
                     </div>
@@ -522,21 +389,14 @@ export function IncubationPathwayPage() {
                       <Link className="button button-gold" to="/dashboard/workspace?tab=ventures">
                         Submit venture <ArrowRight size={15} aria-hidden="true" />
                       </Link>
+                    ) : cohort.accepting_submissions ? (
+                      <ApplyForIncubationAction className="button button-gold" />
                     ) : (
                       <CohortWaitlistDialog
-                        cohort={{
-                          key: `institution-${cohort.institution_slug}`.slice(0, 80),
-                          title: `${cohort.institution_name} — ${cohort.name}`,
-                          audience: `${cohort.institution_name} members`,
-                          cadence: formatCohortRange(cohort.starts_on, cohort.ends_on),
-                          duration: cohortTermLabel(cohort.term_code),
-                          seats: cohort.capacity
-                            ? `${cohort.capacity} ventures`
-                            : 'Institution managed',
-                          summary: cohort.description ?? '',
-                          highlights: [],
-                          institutionKind: cohort.institution_kind,
-                        }}
+                        cohortKey={`institution-${cohort.institution_slug}`.slice(0, 80)}
+                        cohortTitle={`${cohort.institution_name} — ${cohort.name}`}
+                        defaultInstitutionSlug={cohort.institution_slug}
+                        triggerLabel="Notify me when open"
                         institutions={partnerList}
                       />
                     )}
@@ -545,58 +405,73 @@ export function IncubationPathwayPage() {
               );
             })}
           </div>
+        ) : (
+          <div className="profile-panel" style={{ display: 'grid', gap: '0.9rem' }}>
+            <div>
+              <p className="eyebrow">Cohort Notifications</p>
+              <h3 style={{ margin: '0.25rem 0 0.35rem' }}>
+                No institution has an open cohort intake right now
+              </h3>
+              <p className="source-note" style={{ margin: 0 }}>
+                Partner universities and innovation hubs open cohorts independently (such as
+                JAN–APR, MAY–AUG, or SEPT–DEC). Join the cohort notification list and we will email
+                you the moment your institution opens intake.
+              </p>
+            </div>
+            <div className="workspace-row-actions">
+              <CohortWaitlistDialog
+                cohortKey="general-cohort-intake"
+                cohortTitle="YERH Institutional Cohort Intake"
+                triggerLabel="Join cohort notification list"
+                institutions={partnerList}
+              />
+              {!founder && <ApplyForIncubationAction className="button button-outline" />}
+            </div>
+          </div>
         )}
 
-        <div className="incubation-cohorts-grid">
-          {COHORT_TRACKS.map((cohort) => (
-            <article className="incubation-cohort-card" key={cohort.key}>
+        <div className="incubation-governance-band" style={{ marginTop: '2rem' }}>
+          <div>
+            <p className="eyebrow">Partner Institutions</p>
+            <h3>Managed directly by your University, Hub, or High School</h3>
+            <p>
+              Institutional administrators manage their own cohorts, review student ventures, and
+              monitor Moodle progress from their dedicated YERH portal.
+            </p>
+          </div>
+          <div className="incubation-governance-pills">
+            <div className="incubation-governance-pill">
+              <Building2 size={18} aria-hidden="true" />
               <div>
-                <div className="incubation-cohort-top">
-                  <span className="incubation-cohort-status">
-                    <Clock size={12} aria-hidden="true" /> Coming soon
-                  </span>
-                  <h3>{cohort.title}</h3>
-                  <p>{cohort.audience}</p>
-                </div>
-                <div className="incubation-cohort-body">
-                  <div className="incubation-cohort-meta">
-                    <span>
-                      <Calendar size={14} aria-hidden="true" /> {cohort.duration}
-                    </span>
-                    <span>
-                      <Users size={14} aria-hidden="true" /> {cohort.seats}
-                    </span>
-                  </div>
-                  <p className="workspace-detail-copy" style={{ margin: 0 }}>
-                    {cohort.summary}
-                  </p>
-                  <ul className="incubation-stage-list">
-                    {cohort.highlights.map((item, idx) => (
-                      <li key={idx}>
-                        <CheckCircle2 size={14} aria-hidden="true" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <strong>Universities &amp; Innovation Hubs</strong>
+                <span>
+                  Administrators open trimester cohorts and review member ventures; approved
+                  ventures run in Moodle with assigned mentors.
+                </span>
               </div>
-              <div className="incubation-cohort-footer">
-                <span className="source-note">{cohort.cadence}</span>
-                <CohortWaitlistDialog cohort={cohort} institutions={partnerList} />
+            </div>
+            <div className="incubation-governance-pill">
+              <ShieldCheck size={18} aria-hidden="true" />
+              <div>
+                <strong>High Schools</strong>
+                <span>
+                  High school coordinators manage offline class cohorts, student venture teams,
+                  assessments, and reviewed certificates inside their School Portal.
+                </span>
               </div>
-            </article>
-          ))}
+            </div>
+          </div>
         </div>
 
         {partnerList.length > 0 && (
-          <div className="profile-panel" style={{ marginTop: '1.75rem' }}>
+          <div className="profile-panel" style={{ marginTop: '1.5rem' }}>
             <p className="eyebrow">Active Partner Institutions</p>
             <h3 style={{ margin: '0.25rem 0 0.5rem' }}>
               Participating Universities &amp; Innovation Hubs
             </h3>
             <p className="source-note" style={{ marginBottom: '0.85rem' }}>
-              Already affiliated with one of these institutions? You can start your individual
-              incubation pathway right away while institutional cohort windows roll out.
+              Select your institution when applying to affiliate, then submit your venture as soon
+              as your institution opens a cohort intake.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
               {partnerList.map((inst) => (
@@ -606,8 +481,34 @@ export function IncubationPathwayPage() {
                 </span>
               ))}
             </div>
+            <p className="source-note" style={{ marginTop: '1rem', marginBottom: 0 }}>
+              <CheckCircle2
+                size={14}
+                aria-hidden="true"
+                style={{ verticalAlign: '-2px', marginRight: '0.35rem' }}
+              />
+              Represent a school, university, or innovation hub?{' '}
+              <Link to="/institutions/apply">Apply to onboard your institution</Link>.
+            </p>
           </div>
         )}
+      </section>
+
+      <section className="container section" aria-label="Certificates summary">
+        <div
+          className="profile-panel"
+          style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}
+        >
+          <Award size={26} aria-hidden="true" style={{ flex: '0 0 auto' }} />
+          <div>
+            <h3 style={{ margin: '0 0 0.25rem' }}>Digital &amp; Printed Completion Certificates</h3>
+            <p className="source-note" style={{ margin: 0 }}>
+              Graduating from your Moodle Incubation Classroom or completing standalone courses
+              awards a verifiable soft-copy certificate plus optional printed delivery within 5–7
+              business days.
+            </p>
+          </div>
+        </div>
       </section>
     </>
   );

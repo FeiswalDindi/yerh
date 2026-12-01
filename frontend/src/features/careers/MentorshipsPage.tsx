@@ -28,7 +28,7 @@ const MENTOR_PERKS = [
     icon: <Compass size={20} />,
     title: 'Structured Incubation Grading',
     description:
-      'Evaluate clear stage milestones across Getting Started, Intermediate/Advanced, and Funding readiness without ad-hoc guesswork.',
+      'Guide assigned student ventures through institutional cohorts inside Moodle with clear milestones, feedback, and graduation tracking.',
   },
   {
     icon: <BookOpen size={20} />,

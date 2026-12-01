@@ -182,8 +182,8 @@ function CourseCatalogue() {
                 </div>
               </div>
               <p className="learning-pathway-copy">
-                Develop a venture through three structured stages with mentor guidance,
-                institutional cohorts, and verified credentials.
+                Affiliate with your university or hub, submit your venture in an open cohort, and
+                complete mentor-guided incubation inside Moodle.
               </p>
               <Link to="/incubation-pathway" className="learning-pathway-explore-link">
                 Explore pathway, enrolment &amp; cohorts <ArrowRight size={15} aria-hidden="true" />

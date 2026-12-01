@@ -184,8 +184,9 @@ export function GuestAccountHub({
               <p className="eyebrow">Institutional affiliation</p>
               <h2 id="guest-affiliation-title">Join a university or innovation hub</h2>
               <p className="guest-card-copy">
-                Affiliate with a partner institution to unlock Entrepreneur status, venture
-                launches, and guided incubation pathways.
+                Affiliate with your university or innovation hub to unlock your Entrepreneur
+                dashboard, submit a venture during an open cohort intake, and complete incubation in
+                Moodle with a mentor.
               </p>
             </div>
           </header>
@@ -201,7 +202,11 @@ export function GuestAccountHub({
             </li>
             <li data-state="upcoming">
               <span className="guest-step-num">3</span>
-              <span>Entrepreneur</span>
+              <span>Submit venture in an open cohort</span>
+            </li>
+            <li data-state="upcoming">
+              <span className="guest-step-num">4</span>
+              <span>Incubate in Moodle</span>
             </li>
           </ol>
 

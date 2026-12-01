@@ -566,8 +566,9 @@ function IncubationModalBody({
         loading={applications.records === null || institutions.records === null}
       />
       <p className="source-note">
-        Affiliate with a partner university or innovation hub to unlock Entrepreneur status and the
-        three-stage Incubation Pathway.
+        Affiliate with your partner university or innovation hub to unlock your Entrepreneur
+        dashboard. Once your institution opens a cohort intake, you can submit your venture (one per
+        cohort) and complete mentor-guided incubation in Moodle.
       </p>
       <label>
         University or hub
