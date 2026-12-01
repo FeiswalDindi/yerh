@@ -908,11 +908,11 @@ $yerhChromeHead = <<<HTML
 
 <!-- yerh-moodle-chrome -->
 <style id="yerh-moodle-chrome-styles">
-/* Soft grey Moodle top navbar in light mode for crisp contrast against white canvas */
+/* Slate Moodle top navbar in light mode, with dark text retained for contrast. */
 html:not([data-yerh-theme="dark"]) nav.navbar.fixed-top,
 html:not([data-yerh-theme="dark"]) .navbar.fixed-top.bg-white {
-  background-color: #eef1f6 !important;
-  border-bottom: 1px solid #d5dce7 !important;
+  background-color: #d5deeb !important;
+  border-bottom: 1px solid #b7c5d9 !important;
   box-shadow: 0 1px 0 rgba(25, 44, 87, 0.05) !important;
 }
 
@@ -1016,6 +1016,12 @@ body.pagelayout-print .yerh-moodle-app-banner {
 }
 
 /* YERH web footer on Moodle web pages (no upper CTA banner) */
+/* Boost fixes its wrapper to the viewport height. Let long pages grow before
+   placing our full-width footer after it, so blocks cannot overflow the footer. */
+body.yerh-has-web-footer #page-wrapper {
+  height: auto;
+  min-height: 100vh;
+}
 .yerh-moodle-web-footer {
   box-sizing: border-box;
   width: 100%;
@@ -1565,6 +1571,7 @@ $yerhChromeFooter = <<<HTML
       '</div>';
 
     // Boost reserves drawer space on #page. Mount the site footer outside that region.
+    document.body.classList.add('yerh-has-web-footer');
     var wrapper = document.getElementById('page-wrapper');
     if (wrapper && wrapper.parentNode === document.body) {
       wrapper.insertAdjacentElement('afterend', footer);

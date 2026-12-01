@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import './server-workspace.css';
 import {
   ArrowLeft,
   ArrowRight,
