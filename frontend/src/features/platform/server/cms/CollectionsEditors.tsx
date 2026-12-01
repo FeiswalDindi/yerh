@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import type { Faq } from '../../../../domain/hub';
 import type { TeamContent, TeamMember } from '../../../../domain/site';
 import type { CmsMediaAsset } from '../../../../services/laravel-cms-repository';
@@ -210,6 +219,7 @@ export function TeamEditor({
   const [headerOpen, setHeaderOpen] = useState(false);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [query, setQuery] = useState('');
+  const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'visible' | 'hidden'>('all');
 
   const headerDirty = Boolean(
     baselineTeam &&
@@ -228,6 +238,9 @@ export function TeamEditor({
     baselineTeam && JSON.stringify(team.members) !== JSON.stringify(baselineTeam.members),
   );
 
+  const visibleCount = team.members.filter((m) => !m.hidden).length;
+  const hiddenCount = team.members.length - visibleCount;
+
   function addMember() {
     const fresh: TeamMember = {
       id: `member-${crypto.randomUUID().slice(0, 8)}`,
@@ -237,23 +250,36 @@ export function TeamEditor({
       bio: '',
       image: '',
       linkedinUrl: '',
+      hidden: false,
+      vacant: false,
     };
     const next = [...team.members, fresh];
     onChange({ ...team, members: next });
     setExpandedIndex(next.length - 1);
     setQuery('');
+    setVisibilityFilter('all');
+  }
+
+  function toggleHidden(index: number) {
+    onChange({
+      ...team,
+      members: team.members.map((m, i) => (i === index ? { ...m, hidden: !m.hidden } : m)),
+    });
   }
 
   const q = query.trim().toLowerCase();
   const visibleMembers = team.members
     .map((member, index) => ({ member, index }))
-    .filter(
-      ({ member }) =>
+    .filter(({ member }) => {
+      if (visibilityFilter === 'visible' && member.hidden) return false;
+      if (visibilityFilter === 'hidden' && !member.hidden) return false;
+      return (
         !q ||
         member.name.toLowerCase().includes(q) ||
         member.role.toLowerCase().includes(q) ||
-        member.positioning.toLowerCase().includes(q),
-    );
+        member.positioning.toLowerCase().includes(q)
+      );
+    });
 
   return (
     <div className="cms-editor-stack">
@@ -338,13 +364,22 @@ export function TeamEditor({
 
       <section className={`cms-card${membersDirty ? ' is-dirty' : ''}`}>
         <div className="cms-card-header">
-          <h2>Team members ({team.members.length})</h2>
+          <div>
+            <h2>
+              Team members ({visibleCount} visible
+              {hiddenCount > 0 ? ` · ${hiddenCount} hidden` : ''})
+            </h2>
+            <p className="cms-helper-text">
+              Use the visibility switch on any member to hide or show them on the public About Us
+              page without deleting their profile.
+            </p>
+          </div>
           <button type="button" className="button button-small" onClick={addMember}>
             <Plus size={14} /> Add member
           </button>
         </div>
 
-        <div className="cms-filter-bar">
+        <div className="cms-filter-bar cms-filter-bar--split">
           <input
             type="search"
             aria-label="Search team members"
@@ -352,19 +387,29 @@ export function TeamEditor({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <select
+            aria-label="Filter team members by visibility"
+            value={visibilityFilter}
+            onChange={(e) => setVisibilityFilter(e.target.value as 'all' | 'visible' | 'hidden')}
+          >
+            <option value="all">All ({team.members.length})</option>
+            <option value="visible">Visible ({visibleCount})</option>
+            <option value="hidden">Hidden ({hiddenCount})</option>
+          </select>
         </div>
 
         <div className="cms-accordion-list">
           {visibleMembers.map(({ member, index }) => {
             const isOpen = expandedIndex === index;
+            const isHidden = Boolean(member.hidden);
             return (
               <div
-                className={`cms-accordion-item${isOpen ? ' is-open' : ''}`}
+                className={`cms-accordion-item${isOpen ? ' is-open' : ''}${isHidden ? ' is-hidden' : ''}`}
                 key={member.id || index}
               >
                 <div className="cms-accordion-row">
                   <div className="cms-accordion-main">
-                    {member.image && (
+                    {member.image && !member.vacant && (
                       <SmartImage
                         className="cms-avatar-sm"
                         src={member.image}
@@ -373,11 +418,46 @@ export function TeamEditor({
                       />
                     )}
                     <div className="cms-accordion-text">
-                      <strong>{member.name || `Member ${index + 1}`}</strong>
-                      <small>{member.role || 'No role title'}</small>
+                      <div className="cms-accordion-title-line">
+                        <strong>
+                          {member.vacant
+                            ? member.role || `Role ${index + 1}`
+                            : member.name || `Member ${index + 1}`}
+                        </strong>
+                        {member.vacant && (
+                          <span className="cms-member-pill cms-member-pill--vacant">Vacant</span>
+                        )}
+                        {isHidden && (
+                          <span className="cms-member-pill cms-member-pill--hidden">Hidden</span>
+                        )}
+                      </div>
+                      <small>
+                        {member.vacant ? 'Open executive seat' : member.role || 'No role title'}
+                      </small>
                     </div>
                   </div>
                   <div className="cms-icon-row">
+                    <button
+                      type="button"
+                      className={`cms-icon-btn cms-visibility-toggle${isHidden ? ' is-off' : ' is-on'}`}
+                      aria-pressed={!isHidden}
+                      title={
+                        isHidden
+                          ? 'Hidden from public site — click to show'
+                          : 'Visible on public site — click to hide'
+                      }
+                      onClick={() => toggleHidden(index)}
+                    >
+                      {isHidden ? (
+                        <>
+                          <EyeOff size={13} /> Hidden
+                        </>
+                      ) : (
+                        <>
+                          <Eye size={13} /> Visible
+                        </>
+                      )}
+                    </button>
                     <button
                       type="button"
                       className="cms-icon-btn"
@@ -433,6 +513,48 @@ export function TeamEditor({
 
                 {isOpen && (
                   <div className="cms-accordion-body">
+                    <div className="cms-team-toggles">
+                      <label className="cms-inline-toggle">
+                        <input
+                          type="checkbox"
+                          checked={!member.hidden}
+                          onChange={(e) =>
+                            onChange({
+                              ...team,
+                              members: team.members.map((m, i) =>
+                                i === index ? { ...m, hidden: !e.target.checked } : m,
+                              ),
+                            })
+                          }
+                        />
+                        <span>Show on public About Us page</span>
+                      </label>
+                      <label className="cms-inline-toggle">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(member.vacant)}
+                          onChange={(e) =>
+                            onChange({
+                              ...team,
+                              members: team.members.map((m, i) =>
+                                i === index
+                                  ? {
+                                      ...m,
+                                      vacant: e.target.checked,
+                                      name: e.target.checked
+                                        ? m.name.trim() || 'Vacant'
+                                        : m.name === 'Vacant'
+                                          ? ''
+                                          : m.name,
+                                    }
+                                  : m,
+                              ),
+                            })
+                          }
+                        />
+                        <span>Mark position as vacant</span>
+                      </label>
+                    </div>
                     <div className="cms-field-grid">
                       <label className="cms-field-label">
                         Full name

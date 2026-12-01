@@ -70,6 +70,47 @@
   box-shadow: 0 12px 24px #192c5712;
 }
 
+.team-card--vacant {
+  border-style: dashed;
+  border-color: rgba(25, 44, 87, 0.28);
+  background: linear-gradient(180deg, rgba(25, 44, 87, 0.03) 0%, var(--yerh-white) 100%);
+}
+
+.team-portrait--vacant {
+  background: linear-gradient(135deg, #1b315d 0%, #2b4a82 100%);
+  border: 3px dashed rgba(212, 165, 29, 0.72);
+  color: #f3d76d;
+  font-size: 26px;
+  letter-spacing: 0.06em;
+}
+
+.team-vacant-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(212, 165, 29, 0.16);
+  border: 1px solid rgba(212, 165, 29, 0.45);
+  color: var(--yerh-navy);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+[data-theme='dark'] .team-card--vacant {
+  border-color: rgba(147, 197, 253, 0.28);
+  background: linear-gradient(180deg, rgba(30, 58, 95, 0.24) 0%, var(--yerh-card-surface) 100%);
+}
+
+[data-theme='dark'] .team-vacant-badge {
+  background: rgba(243, 215, 109, 0.16);
+  border-color: rgba(243, 215, 109, 0.4);
+  color: #f3d76d;
+}
+
 .team-portrait {
   display: grid;
   place-items: center;

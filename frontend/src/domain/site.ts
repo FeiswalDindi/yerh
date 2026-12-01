@@ -59,6 +59,8 @@ export interface TeamMember {
   bio: string;
   image: string;
   linkedinUrl: string;
+  hidden?: boolean;
+  vacant?: boolean;
 }
 export interface TeamContent {
   title: string;

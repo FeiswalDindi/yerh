@@ -331,6 +331,78 @@
   border-left: 3px solid var(--yerh-gold);
 }
 
+.cms-accordion-item.is-hidden {
+  background: var(--yerh-card-surface);
+}
+
+.cms-accordion-item.is-hidden .cms-accordion-main {
+  opacity: 0.6;
+}
+
+.cms-accordion-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cms-member-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cms-member-pill--hidden {
+  background: rgba(100, 116, 139, 0.18);
+  color: var(--yerh-muted);
+}
+
+.cms-member-pill--vacant {
+  background: rgba(212, 165, 29, 0.18);
+  color: var(--yerh-navy);
+}
+
+.cms-visibility-toggle.is-on {
+  border-color: rgba(21, 128, 61, 0.35);
+  color: #15803d;
+}
+
+.cms-visibility-toggle.is-off {
+  border-color: rgba(100, 116, 139, 0.35);
+  color: var(--yerh-muted);
+  background: rgba(100, 116, 139, 0.1);
+}
+
+.cms-filter-bar--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+}
+
+.cms-team-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.4rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--yerh-border);
+  background: var(--yerh-white);
+}
+
+.cms-inline-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--yerh-navy);
+  cursor: pointer;
+}
+
 .cms-accordion-row {
   display: flex;
   flex-wrap: wrap;

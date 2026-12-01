@@ -54,7 +54,7 @@ export function AboutPage() {
               Explore the project’s publications
               <ArrowUpRight size={17} />
             </Link>
-            {!!team?.members.length && (
+            {!!team?.members.some((member) => !member.hidden) && (
               <Link className="text-link" to="#our-team">
                 Meet our team <ArrowDown size={17} aria-hidden="true" />
               </Link>

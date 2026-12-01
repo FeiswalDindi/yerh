@@ -275,8 +275,17 @@ export async function checkPlatformRendering() {
   const about = render('/about#our-team');
   assert.ok(about.includes('id="our-team"'));
   assert.ok(about.includes(team.groupPhoto.image));
-  assert.equal((about.match(/aria-haspopup="dialog"/g) ?? []).length, team.members.length);
-  for (const member of team.members) assert.ok(about.includes(`View profile for ${member.name}`));
+  const visibleTeam = team.members.filter((member) => !member.hidden);
+  assert.equal((about.match(/aria-haspopup="dialog"/g) ?? []).length, visibleTeam.length);
+  for (const member of visibleTeam) {
+    assert.ok(
+      about.includes(
+        member.vacant
+          ? `View open role details for ${member.role}`
+          : `View profile for ${member.name}`,
+      ),
+    );
+  }
   for (const mode of ['login', 'register'] as const) {
     const production = renderAccount(mode, false);
     assert.ok(
@@ -549,7 +558,7 @@ export async function checkPlatformRendering() {
   assert.ok(render('/dashboard', 'demo-partner').includes('Partner tools'));
   assert.ok(render('/dashboard', 'demo-investor').includes('Investor tools'));
   const teamEditor = render('/dashboard/cms?module=team', 'demo-editor');
-  assert.ok(teamEditor.includes('Members <small>8 entries'));
+  assert.ok(teamEditor.includes(`Members <small>${team.members.length} entries`));
   assert.match(
     teamEditor,
     /<a(?=[^>]*href="\/dashboard\/cms\?module=team")(?=[^>]*aria-current="page")[^>]*>/,

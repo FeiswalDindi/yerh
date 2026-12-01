@@ -1,6 +1,6 @@
 {
   "title": "Our Team",
-  "intro": "Meet the people who lead the hub, support entrepreneurs and build the YERH platform.",
+  "intro": "Meet the executive leadership and builders shaping the Youth Entrepreneurship Resource Hub.",
   "sourceUrl": "",
   "groupPhoto": {
     "image": "https://bxkeegvzuzbkykluaxzp.supabase.co/storage/v1/object/public/public-images/cms/yerh-eldoret-92-1790240495090.jpg",
@@ -8,13 +8,70 @@
   },
   "members": [
     {
+      "id": "feiswal-dindi-onyango",
+      "name": "Feiswal Dindi Onyango",
+      "role": "Chief Executive Officer (CEO)",
+      "positioning": "Founder-CEO · Chief Product Architect & First-Class Software Engineer",
+      "bio": "Widely regarded as one of the finest software developers ever produced by KCA University — graduating with First Class Honours in Computer Science (majoring in Software Development) — Feiswal steps into leadership as Chief Executive Officer of YERH. Combining rare full-stack engineering mastery with bold strategic execution, he defines the company's vision, architects the core digital and incubation ecosystem, builds university, hub, and investor alliances, and steers youth ventures from first spark to scalable market impact.",
+      "image": "https://bxkeegvzuzbkykluaxzp.supabase.co/storage/v1/object/public/public-images/cms/yerh-kisumu-223-1790241527250.jpg",
+      "linkedinUrl": "https://www.linkedin.com/in/feiswal-dindi-onyango/",
+      "hidden": false,
+      "vacant": false
+    },
+    {
+      "id": "role-cto",
+      "name": "Vacant",
+      "role": "Chief Technology Officer (CTO)",
+      "positioning": "Executive Technology Leadership · Open Position",
+      "bio": "Leads YERH’s engineering roadmap, cloud and Moodle LMS architecture, platform security, AI/data workflows, and technical scaling across partner institutions. This C-suite seat is currently vacant and open to an exceptional engineering leader.",
+      "image": "",
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": true
+    },
+    {
+      "id": "role-coo",
+      "name": "Vacant",
+      "role": "Chief Operating Officer (COO)",
+      "positioning": "Operations, Cohorts & Institutional Delivery · Open Position",
+      "bio": "Directs day-to-day hub operations, university and innovation hub onboarding, trimester cohort execution, mentor network coordination, and service excellence across Kenya. This C-suite seat is currently vacant.",
+      "image": "",
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": true
+    },
+    {
+      "id": "role-cmo",
+      "name": "Vacant",
+      "role": "Chief Marketing Officer (CMO)",
+      "positioning": "Brand, Growth & Ecosystem Partnerships · Open Position",
+      "bio": "Shapes YERH’s national brand voice, founder acquisition strategy, campus and hub community growth, storytelling campaigns, and strategic partner alliances. This C-suite seat is currently vacant.",
+      "image": "",
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": true
+    },
+    {
+      "id": "role-cfo",
+      "name": "Vacant",
+      "role": "Chief Financial Officer (CFO)",
+      "positioning": "Finance, Grant Stewardship & Capital Strategy · Open Position",
+      "bio": "Oversees financial governance, donor and institutional grant compliance, commercial sustainability, venture funding aid programmes, and investor readiness. This C-suite seat is currently vacant.",
+      "image": "",
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": true
+    },
+    {
       "id": "abraham-rotich",
       "name": "Dr. Abraham Rotich",
       "role": "Director, Innovation, Incubation & Linkages",
       "positioning": "Strategic Director & Ecosystem Visionary",
       "bio": "Dr. Rotich leads KCA University’s work to empower young entrepreneurs through innovation. He connects university initiatives with industry partners and guides YERH’s alignment with Kenya’s economic priorities and international partnerships.",
       "image": "https://bxkeegvzuzbkykluaxzp.supabase.co/storage/v1/object/public/public-images/cms/yerh-eldoret-6-1790241044618.jpg",
-      "linkedinUrl": ""
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": false
     },
     {
       "id": "alexander-njuguna-kamau",
@@ -23,7 +80,9 @@
       "positioning": "Lead Project Manager & Student Engagement Director",
       "bio": "Alexander manages YERH’s delivery, tracks project milestones and oversees grant requirements. He supervises how the Student Engagement Program fits into the university’s incubation centre.",
       "image": "https://bxkeegvzuzbkykluaxzp.supabase.co/storage/v1/object/public/public-images/cms/yerh-eldoret-31-1790240644667.jpg",
-      "linkedinUrl": ""
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": false
     },
     {
       "id": "patience-githinji",
@@ -32,7 +91,9 @@
       "positioning": "Ecosystem Coordinator & Operations Lead",
       "bio": "Patience manages the incubation centre’s activity records and coordinates with student development teams. She helps keep the hub’s on-site work and online activities in sync.",
       "image": "https://bxkeegvzuzbkykluaxzp.supabase.co/storage/v1/object/public/public-images/cms/screenshot-2026-09-24-012203-1790242093898.png",
-      "linkedinUrl": ""
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": false
     },
     {
       "id": "anthony-ochieng",
@@ -41,7 +102,9 @@
       "positioning": "Community & Partnerships Strategist",
       "bio": "Anthony connects entrepreneurs and partners across the YERH network. He brings feedback and priorities from young entrepreneurs into the planning of hub initiatives.",
       "image": "https://bxkeegvzuzbkykluaxzp.supabase.co/storage/v1/object/public/public-images/cms/yerh-kisumu-124-1790241190760.jpg",
-      "linkedinUrl": ""
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": false
     },
     {
       "id": "sam-moturi",
@@ -50,16 +113,9 @@
       "positioning": "Lead Systems Architect & QA Head",
       "bio": "Sam leads development sprints, reviews proposed code and oversees merges. His work helps the team maintain the platform’s architecture, security and ability to grow.",
       "image": "",
-      "linkedinUrl": ""
-    },
-    {
-      "id": "feiswal-dindi-onyango",
-      "name": "Feiswal Dindi Onyango",
-      "role": "Developer & Incubation Club Chairperson",
-      "positioning": "Front-End Lead Engineer & Product Lead Manager",
-      "bio": "Feiswal turns student needs into product and interface improvements. He works with Vue, React and Laravel on YERH’s core interface, marketplace storefronts and homepage.",
-      "image": "https://bxkeegvzuzbkykluaxzp.supabase.co/storage/v1/object/public/public-images/cms/yerh-kisumu-223-1790241527250.jpg",
-      "linkedinUrl": "https://www.linkedin.com/in/feiswal-dindi-onyango/"
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": false
     },
     {
       "id": "stephen-macharia",
@@ -68,7 +124,9 @@
       "positioning": "E-Learning & Interactive Systems Engineer",
       "bio": "Stephen develops YERH’s learning tools. His work includes virtual incubation modules, course layouts and automated verification for entrepreneurs using the platform.",
       "image": "https://bxkeegvzuzbkykluaxzp.supabase.co/storage/v1/object/public/public-images/cms/screenshot-2026-09-24-012514-1790241938156.png",
-      "linkedinUrl": ""
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": false
     },
     {
       "id": "andrew",
@@ -77,7 +135,9 @@
       "positioning": "Security & Infrastructure Engineer",
       "bio": "Andrew maintains the project’s repository infrastructure and works on sign-in and account access. He helps protect user data and maintain the platform’s role permissions.",
       "image": "https://bxkeegvzuzbkykluaxzp.supabase.co/storage/v1/object/public/public-images/cms/yerh-kisumu-220-1790241468673.jpg",
-      "linkedinUrl": ""
+      "linkedinUrl": "",
+      "hidden": false,
+      "vacant": false
     }
   ]
 }

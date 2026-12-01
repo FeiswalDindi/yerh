@@ -8,17 +8,23 @@ import './team.css';
 
 export function TeamPortrait({ member }: { member: TeamMember }) {
   const [failedImage, setFailedImage] = useState('');
-  const initials = member.name
-    .replace(/^Dr\.\s+/i, '')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('');
+  const acronymMatch = member.vacant ? member.role.match(/\(([A-Z]{2,5})\)/) : null;
+  const initials = acronymMatch?.[1]
+    ? acronymMatch[1]
+    : member.name
+        .replace(/^Dr\.\s+/i, '')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join('');
 
   return (
-    <span className="team-portrait" aria-hidden="true">
-      {member.image && member.image !== failedImage ? (
+    <span
+      className={`team-portrait${member.vacant ? ' team-portrait--vacant' : ''}`}
+      aria-hidden="true"
+    >
+      {member.image && member.image !== failedImage && !member.vacant ? (
         <SmartImage
           src={member.image}
           alt=""
@@ -62,12 +68,13 @@ function TeamProfileDialog({ member, onClose }: { member: TeamMember; onClose: (
           />
         </form>
         <TeamPortrait member={member} />
-        <h2 id={nameId}>{member.name}</h2>
-        <p className="team-role">{member.role}</p>
+        {member.vacant && <span className="team-vacant-badge">Open Executive Role</span>}
+        <h2 id={nameId}>{member.vacant ? member.role : member.name}</h2>
+        <p className="team-role">{member.vacant ? 'Position Vacant' : member.role}</p>
         <div className="team-profile-bio">
           {member.positioning && <h3>{member.positioning}</h3>}
           <p>{member.bio}</p>
-          {member.linkedinUrl && (
+          {member.linkedinUrl && !member.vacant && (
             <a className="text-link" href={member.linkedinUrl} target="_blank" rel="noreferrer">
               <Linkedin size={16} aria-hidden="true" /> Connect on LinkedIn{' '}
               <ArrowUpRight size={15} aria-hidden="true" />
@@ -75,13 +82,19 @@ function TeamProfileDialog({ member, onClose }: { member: TeamMember; onClose: (
           )}
         </div>
         <div className="team-profile-actions">
-          <Link
-            className="button button-gold"
-            to={`/about/team/${encodeURIComponent(member.id)}`}
-            onClick={onClose}
-          >
-            View full profile <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
+          {member.vacant ? (
+            <Link className="button button-gold" to="/contact" onClick={onClose}>
+              Express interest <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          ) : (
+            <Link
+              className="button button-gold"
+              to={`/about/team/${encodeURIComponent(member.id)}`}
+              onClick={onClose}
+            >
+              View full profile <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          )}
           <form method="dialog">
             <button className="button button-outline team-profile-close">Close</button>
           </form>
@@ -95,7 +108,8 @@ export function TeamSection({ team }: { team: TeamContent }) {
   const heading = useId();
   const [profile, setProfile] = useState<TeamMember | null>(null);
   const [failedPhoto, setFailedPhoto] = useState('');
-  if (!team.members.length) return null;
+  const visibleMembers = team.members.filter((member) => !member.hidden);
+  if (!visibleMembers.length) return null;
 
   return (
     <section id="our-team" className="team-section" aria-labelledby={heading}>
@@ -105,19 +119,25 @@ export function TeamSection({ team }: { team: TeamContent }) {
           {team.intro && <p>{team.intro}</p>}
         </header>
         <ul className="team-grid" role="list">
-          {team.members.map((member) => (
-            <li className="team-card" key={member.id}>
+          {visibleMembers.map((member) => (
+            <li className={`team-card${member.vacant ? ' team-card--vacant' : ''}`} key={member.id}>
               <TeamPortrait member={member} />
-              <h3>{member.name}</h3>
-              <p className="team-role">{member.role}</p>
+              {member.vacant && <span className="team-vacant-badge">Vacant</span>}
+              <h3>{member.vacant ? member.role : member.name}</h3>
+              <p className="team-role">{member.vacant ? 'Position Vacant' : member.role}</p>
               <button
                 className="team-profile-trigger text-link"
                 type="button"
                 aria-haspopup="dialog"
-                aria-label={`View profile for ${member.name}`}
+                aria-label={
+                  member.vacant
+                    ? `View open role details for ${member.role}`
+                    : `View profile for ${member.name}`
+                }
                 onClick={() => setProfile(member)}
               >
-                View profile <ArrowRight size={16} aria-hidden="true" />
+                {member.vacant ? 'View role' : 'View profile'}{' '}
+                <ArrowRight size={16} aria-hidden="true" />
               </button>
             </li>
           ))}
