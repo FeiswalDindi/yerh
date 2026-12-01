@@ -32,6 +32,7 @@ final class CourseAuthoringController extends Controller
                 'learning_courses.price',
                 'learning_courses.discount',
                 'learning_courses.status',
+                'learning_courses.coming_soon',
                 'learning_courses.review_notes',
                 'learning_courses.royalty_rate',
                 'learning_courses.author_id',
@@ -331,6 +332,7 @@ final class CourseAuthoringController extends Controller
             'author_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
             'placement' => ['sometimes', Rule::in($placements->keys())],
             'featured' => ['sometimes', 'boolean'],
+            'coming_soon' => ['sometimes', 'boolean'],
             'institution_id' => ['nullable', 'integer', 'exists:institutions,id'],
             'cover_image' => ['nullable', 'string', 'max:500'],
         ]);
@@ -338,7 +340,7 @@ final class CourseAuthoringController extends Controller
             $course = DB::table('learning_courses')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
             abort_unless(in_array($course->status, ['approved', 'published'], true), 409, 'Approve this course first.');
             $hasLessons = DB::table('learning_lessons')->where('course_id', $id)->exists();
-            abort_unless($course->moodle_course_id !== null || $hasLessons, 409, 'Add a lesson before publishing.');
+            abort_unless(($data['coming_soon'] ?? $course->coming_soon) || $course->moodle_course_id !== null || $hasLessons, 409, 'Add a lesson before publishing.');
 
             if (array_key_exists('author_id', $data)) {
                 if ($data['author_id'] !== null) {
@@ -370,6 +372,7 @@ final class CourseAuthoringController extends Controller
                 'price' => $data['price'],
                 'discount' => $data['discount'],
                 'royalty_rate' => $data['royalty_rate'],
+                'coming_soon' => (bool) ($data['coming_soon'] ?? $course->coming_soon),
                 'placement' => $placement,
                 'featured' => array_key_exists('featured', $data) ? (bool) $data['featured'] : (bool) ($course->featured ?? false),
                 'status' => $placements->isDraft($placement) ? 'approved' : 'published',

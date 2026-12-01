@@ -332,11 +332,23 @@ function CourseCatalogue() {
                 </div>
                 <div className="learning-course-footer">
                   <span className="learning-course-price">
-                    <strong>{charge(course) > 0 ? shillings(charge(course)) : 'Free'}</strong>
+                    <strong>
+                      {course.coming_soon
+                        ? 'Coming soon'
+                        : charge(course) > 0
+                          ? shillings(charge(course))
+                          : 'Free'}
+                    </strong>
                     {course.discount > 0 && <del>{shillings(course.price)}</del>}
                   </span>
                   <span className="learning-course-open">
-                    {isConfirmed ? 'Continue' : isPending ? 'Check status' : 'View & enrol'}
+                    {course.coming_soon
+                      ? 'View details'
+                      : isConfirmed
+                        ? 'Continue'
+                        : isPending
+                          ? 'Check status'
+                          : 'View & enrol'}
                     <ArrowRight size={14} aria-hidden="true" />
                   </span>
                 </div>
@@ -456,6 +468,9 @@ function CoursePage({ slug }: { slug: string }) {
               </div>
 
               <aside className="course-overview-sidebar" aria-label="Enrolment and progress">
+                {Boolean(records.course.coming_soon) && (
+                  <p role="status">Coming soon. Enrolment will open when this course launches.</p>
+                )}
                 {isConfirmed && (
                   <>
                     <div className="course-progress-row">
@@ -532,74 +547,75 @@ function CoursePage({ slug }: { slug: string }) {
                   </>
                 )}
 
-                {(!records.enrolment || records.enrolment.payment_status === 'rejected') && (
-                  <>
-                    <p className="eyebrow">Enrolment</p>
-                    <p>
-                      Fee: <strong>{priceDue > 0 ? shillings(priceDue) : 'Free'}</strong>
-                    </p>
-                    {records.enrolment?.payment_note && (
-                      <p className="account-error" role="alert">
-                        Previous payment note: {records.enrolment.payment_note}
+                {!records.course.coming_soon &&
+                  (!records.enrolment || records.enrolment.payment_status === 'rejected') && (
+                    <>
+                      <p className="eyebrow">Enrolment</p>
+                      <p>
+                        Fee: <strong>{priceDue > 0 ? shillings(priceDue) : 'Free'}</strong>
                       </p>
-                    )}
-                    {!session?.loading && !accountId && (
-                      <AccountLink className="button">Sign in to enrol</AccountLink>
-                    )}
-                    {profile && !profile.email_verified && (
-                      <Link className="button" to="/account">
-                        Verify your email to enrol
-                      </Link>
-                    )}
-                    {canLearn && (
-                      <WorkspaceAction
-                        action={priceDue > 0 ? 'Enrol & pay via M-Pesa' : 'Enrol now'}
-                        create
-                        title={records.course.title}
-                        submit="Confirm enrolment"
-                        save={async (form) => {
-                          const receipt = form.get('receipt');
-                          await learningRepository.enrol(
-                            slug,
-                            fieldValue(form, 'reference') || undefined,
-                            receipt instanceof File && receipt.size > 0 ? receipt : null,
-                          );
-                          reload();
-                        }}
-                      >
-                        {priceDue > 0 ? (
-                          <>
-                            <MpesaInstructionsBox
-                              amount={priceDue}
-                              instructions={records.payment_instructions}
-                            />
-                            <label>
-                              M-Pesa confirmation code / transaction reference
-                              <input
-                                name="reference"
-                                required
-                                maxLength={120}
-                                placeholder="e.g. SLK89XYZ12"
+                      {records.enrolment?.payment_note && (
+                        <p className="account-error" role="alert">
+                          Previous payment note: {records.enrolment.payment_note}
+                        </p>
+                      )}
+                      {!session?.loading && !accountId && (
+                        <AccountLink className="button">Sign in to enrol</AccountLink>
+                      )}
+                      {profile && !profile.email_verified && (
+                        <Link className="button" to="/account">
+                          Verify your email to enrol
+                        </Link>
+                      )}
+                      {canLearn && (
+                        <WorkspaceAction
+                          action={priceDue > 0 ? 'Enrol & pay via M-Pesa' : 'Enrol now'}
+                          create
+                          title={records.course.title}
+                          submit="Confirm enrolment"
+                          save={async (form) => {
+                            const receipt = form.get('receipt');
+                            await learningRepository.enrol(
+                              slug,
+                              fieldValue(form, 'reference') || undefined,
+                              receipt instanceof File && receipt.size > 0 ? receipt : null,
+                            );
+                            reload();
+                          }}
+                        >
+                          {priceDue > 0 ? (
+                            <>
+                              <MpesaInstructionsBox
+                                amount={priceDue}
+                                instructions={records.payment_instructions}
                               />
-                            </label>
-                            <label>
-                              Payment receipt screenshot or PDF (required · JPG, PNG, WebP or PDF,
-                              max 5 MB)
-                              <input
-                                name="receipt"
-                                type="file"
-                                required
-                                accept="image/jpeg,image/png,image/webp,application/pdf"
-                              />
-                            </label>
-                          </>
-                        ) : (
-                          <p>Enrol for free and start learning immediately.</p>
-                        )}
-                      </WorkspaceAction>
-                    )}
-                  </>
-                )}
+                              <label>
+                                M-Pesa confirmation code / transaction reference
+                                <input
+                                  name="reference"
+                                  required
+                                  maxLength={120}
+                                  placeholder="e.g. SLK89XYZ12"
+                                />
+                              </label>
+                              <label>
+                                Payment receipt screenshot or PDF (required · JPG, PNG, WebP or PDF,
+                                max 5 MB)
+                                <input
+                                  name="receipt"
+                                  type="file"
+                                  required
+                                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                                />
+                              </label>
+                            </>
+                          ) : (
+                            <p>Enrol for free and start learning immediately.</p>
+                          )}
+                        </WorkspaceAction>
+                      )}
+                    </>
+                  )}
               </aside>
             </div>
 

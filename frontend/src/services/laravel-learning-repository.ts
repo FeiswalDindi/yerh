@@ -2,6 +2,7 @@ import { apiUrl, laravelRequest } from './laravel-api';
 import type { PaymentInstructions } from './laravel-programme-repository';
 
 export interface CourseOffer {
+  coming_soon?: boolean | number;
   slug: string;
   title: string;
   description: string;

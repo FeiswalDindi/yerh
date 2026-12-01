@@ -37,7 +37,7 @@ final class LearningEnrollmentController extends Controller
                 ->whereIn('placement', $publicKeys)
                 ->orderByDesc('featured')
                 ->orderBy('title')
-                ->get(['id', 'slug', 'title', 'description', 'level', 'price', 'discount', 'featured', 'cover_image', 'moodle_course_id']);
+                ->get(['id', 'slug', 'title', 'description', 'level', 'price', 'discount', 'featured', 'cover_image', 'moodle_course_id', 'coming_soon']);
 
         $account = $request->user();
         $enrolments = collect();
@@ -84,7 +84,7 @@ final class LearningEnrollmentController extends Controller
                 }
             }
 
-            $item = Arr::only((array) $course, ['slug', 'title', 'description', 'level', 'price', 'discount', 'featured', 'cover_image', 'moodle_course_id']);
+            $item = Arr::only((array) $course, ['slug', 'title', 'description', 'level', 'price', 'discount', 'featured', 'cover_image', 'moodle_course_id', 'coming_soon']);
             if ($accountStatus = $enrolment?->payment_status) {
                 $item['enrolment_status'] = $accountStatus;
                 $item['enrolment_progress'] = $progress;
@@ -142,7 +142,7 @@ final class LearningEnrollmentController extends Controller
         }
 
         return response()->json(['data' => [
-            'course' => Arr::only((array) $course, ['slug', 'title', 'description', 'level', 'price', 'discount', 'featured', 'cover_image', 'moodle_course_id']),
+            'course' => Arr::only((array) $course, ['slug', 'title', 'description', 'level', 'price', 'discount', 'featured', 'cover_image', 'moodle_course_id', 'coming_soon']),
             'enrolment' => $enrolmentPayload,
             'lessons' => $lessons,
             'completed' => $completed,
@@ -212,6 +212,9 @@ final class LearningEnrollmentController extends Controller
         try {
             DB::transaction(function () use ($account, $slug, $data, $storedPath, $receiptName, &$replacedPath, &$paidSubmission, &$moodleSyncTarget) {
                 $course = $this->courses()->where('slug', $slug)->lockForUpdate()->first() ?? abort(404);
+                abort_if($course->coming_soon, 409, 'This course is coming soon. Enrolment will open when it launches.');
+                abort_if($course->moodle_shortname === 'YERH-SCHOOL-GUIDE', 403,
+                    'This guide is accessed through the high-school staff portal.');
                 $enrolments = $this->enrolments($course->id, $account->id);
                 $previous = (clone $enrolments)->lockForUpdate()->first();
                 if ($previous && $previous->payment_status !== 'rejected') {
@@ -285,6 +288,7 @@ final class LearningEnrollmentController extends Controller
         abort_unless($this->canLearn($request->user()), 403);
         $complete = DB::transaction(function () use ($request, $slug, $lesson) {
             $course = $this->courses()->where('slug', $slug)->first() ?? abort(404);
+            abort_if($course->coming_soon, 409, 'This course is coming soon.');
             $enrolment = $this->enrolments($course->id, $request->user()->id)->lockForUpdate()->first();
             abort_unless($enrolment?->payment_status === 'confirmed', 403);
             $lessons = DB::table('learning_lessons')->where('course_id', $course->id);
@@ -350,6 +354,7 @@ final class LearningEnrollmentController extends Controller
         if ($request->filled('slug')) {
             $slug = trim((string) $request->query('slug'));
             $course = $this->courses()->where('slug', $slug)->first() ?? abort(404);
+            abort_if($course->coming_soon, 409, 'This course is coming soon.');
             abort_unless(! empty($course->moodle_course_id), 409, 'This course is not linked to Moodle.');
 
             if ($actor->role !== 'admin') {

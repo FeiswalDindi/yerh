@@ -15,6 +15,21 @@ final class StandaloneLearningTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_coming_soon_course_is_visible_but_cannot_be_enrolled(): void
+    {
+        $id = DB::table('learning_courses')->insertGetId([
+            'slug' => 'incubation', 'title' => 'INCUBATION', 'description' => 'Coming soon.',
+            'level' => 'Incubation', 'price' => 0, 'discount' => 0, 'royalty_rate' => 0,
+            'status' => 'published', 'placement' => 'public', 'coming_soon' => true,
+        ]);
+        $this->getJson('/api/v1/learning')->assertOk()->assertJsonPath('data.0.title', 'INCUBATION')
+            ->assertJsonPath('data.0.coming_soon', 1);
+        $this->getJson('/api/v1/learning/courses/incubation')->assertOk()->assertJsonCount(0, 'data.lessons');
+        $learner = User::factory()->create(['role' => 'guest']);
+        $this->actingAs($learner)->postJson('/api/v1/learning/courses/incubation/enrolments')->assertConflict();
+        $this->assertDatabaseMissing('learning_enrolments', ['course_id' => $id]);
+    }
+
     public function test_mentor_proposal_payment_completion_and_certificate(): void
     {
         Notification::fake();

@@ -295,6 +295,7 @@ function PublishCourse({
           author_id: authorValue ? Number(authorValue) : null,
           placement: fieldValue(form, 'placement'),
           featured: form.get('featured') === 'on',
+          coming_soon: form.get('coming_soon') === 'on',
         });
         reload();
       }}
@@ -308,6 +309,10 @@ function PublishCourse({
             </option>
           ))}
         </select>
+      </label>
+      <label className="inline-checkbox">
+        <input type="checkbox" name="coming_soon" defaultChecked={Boolean(record.coming_soon)} />
+        Coming soon (enrolment closed)
       </label>
       <label className="inline-checkbox">
         <input type="checkbox" name="featured" defaultChecked={Boolean(record.featured)} /> Featured
@@ -772,7 +777,16 @@ export function MentorEarningsWorkspace({ admin }: { admin: boolean }) {
                     exportName="yerh-royalties.csv"
                     columns={
                       admin
-                        ? ['Date', 'Course', 'Mentor', 'Learner', 'Payment', 'Paid', 'Rate', 'Royalty']
+                        ? [
+                            'Date',
+                            'Course',
+                            'Mentor',
+                            'Learner',
+                            'Payment',
+                            'Paid',
+                            'Rate',
+                            'Royalty',
+                          ]
                         : ['Date', 'Course', 'Learner', 'Payment', 'Paid', 'Rate', 'Royalty']
                     }
                     rows={ledger.map((entry) => ({

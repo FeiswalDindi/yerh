@@ -1,0 +1,46 @@
+[
+  {
+    "slug": "business-foundations",
+    "shortname": "YERH-FOUNDATIONS",
+    "title": "Business foundations",
+    "description": "Build your first business from idea validation, compliance and Kenyan regulatory readiness to pricing, record-keeping, market traction and funding readiness. Includes video modules, MSME study notes, a mastery quiz and a launch action plan.",
+    "level": "Getting started",
+    "price": 750,
+    "discount": 0,
+    "placement": "public",
+    "coming_soon": false
+  },
+  {
+    "slug": "growing-your-business",
+    "shortname": "YERH-GROWING",
+    "title": "Growing your business",
+    "description": "Scale from survival to resilient growth through product development, team management, customer retention, digital operations, business continuity and growth capital.",
+    "level": "Intermediate / Advanced",
+    "price": 1200,
+    "discount": 200,
+    "placement": "public",
+    "coming_soon": false
+  },
+  {
+    "slug": "high-school-facilitator-guide",
+    "shortname": "YERH-SCHOOL-GUIDE",
+    "title": "High School Facilitator & Administrator Guide",
+    "description": "YERH guidance for high-school administrators and patrons covering class delivery, Level 1 through Level 3 assessments, cohorts, teams, student records and certificate requests.",
+    "level": "Facilitator Guide",
+    "price": 0,
+    "discount": 0,
+    "placement": "institution",
+    "coming_soon": false
+  },
+  {
+    "slug": "incubation",
+    "shortname": "YERH-INCUBATION-SOON",
+    "title": "INCUBATION",
+    "description": "Coming soon.",
+    "level": "Incubation",
+    "price": 0,
+    "discount": 0,
+    "placement": "public",
+    "coming_soon": true
+  }
+]
