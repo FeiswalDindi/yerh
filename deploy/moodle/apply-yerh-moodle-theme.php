@@ -1126,8 +1126,16 @@ body.pagelayout-print .yerh-moodle-web-footer {
 }
 @media (max-width: 560px) {
   .yerh-moodle-web-footer__grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 16px;
+  }
+  .yerh-moodle-web-footer__brand,
+  .yerh-moodle-web-footer__col:last-child {
+    grid-column: 1 / -1;
+  }
+  .yerh-moodle-web-footer__col {
+    min-width: 0;
+    overflow-wrap: break-word;
   }
 }
 </style>
