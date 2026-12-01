@@ -1017,10 +1017,15 @@ body.pagelayout-print .yerh-moodle-app-banner {
 
 /* YERH web footer on Moodle web pages (no upper CTA banner) */
 .yerh-moodle-web-footer {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  flex: 0 0 auto;
   background: #192c57;
   color: rgba(255, 255, 255, 0.88);
   padding: 36px 0 22px;
-  margin-top: 32px;
+  margin: 32px 0 0;
   border-top: 3px solid #cbae2d;
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
@@ -1055,10 +1060,12 @@ body.pagelayout-print .yerh-moodle-web-footer {
   font-weight: 800;
   font-size: 16px;
   letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
 }
 .yerh-moodle-web-footer__logo-row img {
   width: 34px;
   height: 34px;
+  flex-shrink: 0;
   border-radius: 50%;
   object-fit: cover;
   border: 1.5px solid #cbae2d;
@@ -1104,6 +1111,7 @@ body.pagelayout-print .yerh-moodle-web-footer {
   gap: 8px 16px;
   font-size: 12.5px;
   color: rgba(255, 255, 255, 0.72);
+  overflow-wrap: anywhere;
 }
 @media (max-width: 900px) {
   .yerh-moodle-web-footer__grid {
@@ -1556,8 +1564,13 @@ $yerhChromeFooter = <<<HTML
       '</div>' +
       '</div>';
 
-    var host = document.getElementById('page') || document.body;
-    host.appendChild(footer);
+    // Boost reserves drawer space on #page. Mount the site footer outside that region.
+    var wrapper = document.getElementById('page-wrapper');
+    if (wrapper && wrapper.parentNode === document.body) {
+      wrapper.insertAdjacentElement('afterend', footer);
+    } else {
+      document.body.appendChild(footer);
+    }
   }
 
   function initChrome() {
