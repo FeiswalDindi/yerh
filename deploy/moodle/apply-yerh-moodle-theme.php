@@ -1022,6 +1022,13 @@ body.yerh-has-web-footer #page-wrapper {
   height: auto;
   min-height: 100vh;
 }
+@media (min-width: 992px) {
+  body.yerh-has-web-footer .drawer.drawer-left,
+  body.yerh-has-web-footer .drawer.drawer-right,
+  body.yerh-has-web-footer .drawer-toggles .drawer-toggler {
+    translate: 0 calc(-1 * var(--yerh-footer-lift, 0px));
+  }
+}
 .yerh-moodle-web-footer {
   box-sizing: border-box;
   width: 100%;
@@ -1523,6 +1530,53 @@ $yerhChromeFooter = <<<HTML
     }
   }
 
+  function keepDrawersAboveFooter(footer) {
+    // Desktop drawers are fixed to the viewport. Move them up at the end of
+    // the page like a sticky sidebar constrained by its content container.
+    // Mobile drawers remain overlays with Moodle's usual open/close behaviour.
+    var desktop = window.matchMedia('(min-width: 992px)');
+    var entries = Array.from(document.querySelectorAll(
+      '.drawer.drawer-left, .drawer.drawer-right, .drawer-toggles .drawer-toggler'
+    )).map(function (element) { return {element: element, lift: 0}; });
+    var pending = false;
+
+    function update() {
+      pending = false;
+      var boundary = footer.getBoundingClientRect().top - 16;
+      // Read every rectangle before writing styles to avoid repeated layouts.
+      var lifts = entries.map(function (entry) {
+        var rect = entry.element.getBoundingClientRect();
+        var naturalBottom = rect.bottom + entry.lift;
+        return desktop.matches && rect.height > 0
+          ? Math.max(0, Math.ceil(naturalBottom - boundary)) : 0;
+      });
+      entries.forEach(function (entry, index) {
+        if (entry.lift !== lifts[index]) {
+          entry.lift = lifts[index];
+          entry.element.style.setProperty('--yerh-footer-lift', entry.lift + 'px');
+        }
+      });
+    }
+    function schedule() {
+      if (!pending) {
+        pending = true;
+        window.requestAnimationFrame(update);
+      }
+    }
+    window.addEventListener('scroll', schedule, {passive: true, capture: true});
+    window.addEventListener('resize', schedule);
+    window.addEventListener('load', schedule);
+    document.addEventListener('transitionend', schedule);
+    if (window.ResizeObserver) {
+      var observer = new ResizeObserver(schedule);
+      observer.observe(footer);
+      var wrapper = document.getElementById('page-wrapper');
+      if (wrapper) observer.observe(wrapper);
+      entries.forEach(function (entry) { observer.observe(entry.element); });
+    }
+    schedule();
+  }
+
   function mountWebFooter() {
     var ua = navigator.userAgent || '';
     if (/MoodleMobile/i.test(ua)) return;
@@ -1586,6 +1640,7 @@ $yerhChromeFooter = <<<HTML
     } else {
       document.body.appendChild(footer);
     }
+    keepDrawersAboveFooter(footer);
   }
 
   function initChrome() {
