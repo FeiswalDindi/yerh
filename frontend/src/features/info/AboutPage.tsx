@@ -24,7 +24,7 @@ export function AboutPage() {
       <section className="container section about-grid">
         <SmartImage
           src={media.developers}
-          alt="Members of the YERH development team"
+          alt="Members of the YERH team at EldoHub"
           priority
           targetWidth={1200}
         />

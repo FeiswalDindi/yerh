@@ -20,6 +20,7 @@ export const MEDIA_WEBP_VARIANTS: Readonly<Record<string, string>> = {
   '/media/mowrah-designs-ac3786bf.jpg': '/media/mowrah-designs-ac3786bf.webp',
   '/media/nelson-njuguna-yerh-developer-a022aae3.jpg':
     '/media/nelson-njuguna-yerh-developer-a022aae3.webp',
+  '/media/our-story-yerh-eldo-hub.jpeg': '/media/our-story-yerh-eldo-hub.webp',
   '/media/participatory-research-method-9bd65a0a.png':
     '/media/participatory-research-method-9bd65a0a.webp',
   '/media/paul-wambua-b0982b08.png': '/media/paul-wambua-b0982b08.webp',
@@ -83,6 +84,8 @@ export const MEDIA_DIMENSIONS: Readonly<Record<string, { width: number; height: 
   '/media/mowrah-designs-ac3786bf.webp': { width: 1440, height: 958 },
   '/media/nelson-njuguna-yerh-developer-a022aae3.jpg': { width: 500, height: 375 },
   '/media/nelson-njuguna-yerh-developer-a022aae3.webp': { width: 500, height: 375 },
+  '/media/our-story-yerh-eldo-hub.jpeg': { width: 4160, height: 2773 },
+  '/media/our-story-yerh-eldo-hub.webp': { width: 1440, height: 960 },
   '/media/participatory-research-method-9bd65a0a.png': { width: 798, height: 204 },
   '/media/participatory-research-method-9bd65a0a.webp': { width: 798, height: 204 },
   '/media/paul-wambua-b0982b08.png': { width: 337, height: 261 },

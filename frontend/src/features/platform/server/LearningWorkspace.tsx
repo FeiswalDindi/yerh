@@ -162,49 +162,53 @@ function CourseCatalogue() {
 
   const directoryContent = (
     <div className="learning-hub-stack" aria-label="Courses directory">
-      <section
-        className="learning-pathway-banner learning-pathway-banner--navy"
-        aria-labelledby="incubation-catalogue-title"
-        onClick={(event) => {
-          const target = event.target as HTMLElement | null;
-          if (target?.closest('a, button, dialog, input, select, textarea, form')) return;
-          navigate('/incubation-pathway');
-        }}
-      >
-        <div className="learning-pathway-info">
-          <div className="learning-pathway-head">
-            <span className="learning-pathway-icon" aria-hidden="true">
-              <Compass size={18} />
-            </span>
-            <div>
-              <p className="eyebrow">Venture development</p>
-              <h2 id="incubation-catalogue-title">
-                <Link to="/incubation-pathway" className="learning-pathway-title-link">
-                  Incubation pathway
-                </Link>
-              </h2>
+      {!dashboard && (
+        <>
+          <section
+            className="learning-pathway-banner learning-pathway-banner--navy"
+            aria-labelledby="incubation-catalogue-title"
+            onClick={(event) => {
+              const target = event.target as HTMLElement | null;
+              if (target?.closest('a, button, dialog, input, select, textarea, form')) return;
+              navigate('/incubation-pathway');
+            }}
+          >
+            <div className="learning-pathway-info">
+              <div className="learning-pathway-head">
+                <span className="learning-pathway-icon" aria-hidden="true">
+                  <Compass size={18} />
+                </span>
+                <div>
+                  <p className="eyebrow">Venture development</p>
+                  <h2 id="incubation-catalogue-title">
+                    <Link to="/incubation-pathway" className="learning-pathway-title-link">
+                      Incubation pathway
+                    </Link>
+                  </h2>
+                </div>
+              </div>
+              <p className="learning-pathway-copy">
+                Develop a venture through three structured stages with mentor guidance,
+                institutional cohorts, and verified credentials.
+              </p>
+              <Link to="/incubation-pathway" className="learning-pathway-explore-link">
+                Explore pathway, enrolment &amp; cohorts <ArrowRight size={15} aria-hidden="true" />
+              </Link>
             </div>
-          </div>
-          <p className="learning-pathway-copy">
-            Develop a venture through three structured stages with mentor guidance, institutional
-            cohorts, and verified credentials.
-          </p>
-          <Link to="/incubation-pathway" className="learning-pathway-explore-link">
-            Explore pathway, enrolment &amp; cohorts <ArrowRight size={15} aria-hidden="true" />
-          </Link>
-        </div>
-        <div className="learning-pathway-right" onClick={(event) => event.stopPropagation()}>
-          {founder ? (
-            <FounderPathwayCard />
-          ) : (
-            <div className="learning-pathway-actions">
-              <ApplyForIncubationAction />
+            <div className="learning-pathway-right" onClick={(event) => event.stopPropagation()}>
+              {founder ? (
+                <FounderPathwayCard />
+              ) : (
+                <div className="learning-pathway-actions">
+                  <ApplyForIncubationAction />
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </section>
+          </section>
 
-      <MoodleAppConnect variant="banner" />
+          <MoodleAppConnect variant="banner" />
+        </>
+      )}
 
       {records && (
         <div className="learning-filter-bar" role="region" aria-label="Filter courses">
