@@ -140,9 +140,9 @@ final class KenyaLocations
 
     /**
      * Resolve a raw location string (structured "County · Sub-County · Constituency" or legacy free text)
-     * into a canonical Kenyan county + optional sub-county.
+     * into a canonical Kenyan county + optional sub-county + optional constituency.
      *
-     * @return array{code: int, county: string, slug: string, region: string, sub_county: string|null}|null
+     * @return array{code: int, county: string, slug: string, region: string, sub_county: string|null, constituency: string|null}|null
      */
     public static function resolve(?string $location): ?array
     {
@@ -163,8 +163,9 @@ final class KenyaLocations
             if (isset(self::$byKey[$norm])) {
                 $county = self::$byKey[$norm];
                 $subCounty = self::extractSubCounty($county, $segments, $idx);
+                $constituency = self::extractConstituency($county, $segments, $idx, $subCounty);
 
-                return self::formatMatch($county, $subCounty);
+                return self::formatMatch($county, $subCounty, $constituency);
             }
         }
 
@@ -175,8 +176,10 @@ final class KenyaLocations
                 $target = self::normalize(self::TOWN_TO_COUNTY[$norm]);
                 if (isset(self::$byKey[$target])) {
                     $county = self::$byKey[$target];
+                    $subCounty = self::extractSubCounty($county, $segments, -1) ?? $segment;
+                    $constituency = self::extractConstituency($county, $segments, -1, $subCounty);
 
-                    return self::formatMatch($county, self::extractSubCounty($county, $segments, -1) ?? $segment);
+                    return self::formatMatch($county, $subCounty, $constituency);
                 }
             }
         }
@@ -186,8 +189,9 @@ final class KenyaLocations
             $norm = self::normalize($segment);
             if (isset(self::$bySubCounty[$norm])) {
                 $hit = self::$bySubCounty[$norm];
+                $constituency = self::extractConstituency($hit['county'], $segments, -1, $hit['subCounty']);
 
-                return self::formatMatch($hit['county'], $hit['subCounty']);
+                return self::formatMatch($hit['county'], $hit['subCounty'], $constituency);
             }
         }
 
@@ -197,14 +201,21 @@ final class KenyaLocations
             if (str_contains($wholeNorm, ' '.$town.' ')) {
                 $target = self::normalize($countyName);
                 if (isset(self::$byKey[$target])) {
-                    return self::formatMatch(self::$byKey[$target], ucwords($town));
+                    $county = self::$byKey[$target];
+                    $subCounty = ucwords($town);
+                    $constituency = self::extractConstituency($county, $segments, -1, $subCounty);
+
+                    return self::formatMatch($county, $subCounty, $constituency);
                 }
             }
         }
         foreach (self::$counties ?? [] as $county) {
             $normName = self::normalize((string) $county['name']);
             if ($normName !== '' && str_contains($wholeNorm, ' '.$normName.' ')) {
-                return self::formatMatch($county, self::extractSubCounty($county, $segments, -1));
+                $subCounty = self::extractSubCounty($county, $segments, -1);
+                $constituency = self::extractConstituency($county, $segments, -1, $subCounty);
+
+                return self::formatMatch($county, $subCounty, $constituency);
             }
         }
 
@@ -250,9 +261,50 @@ final class KenyaLocations
 
     /**
      * @param  array<string, mixed>  $county
-     * @return array{code: int, county: string, slug: string, region: string, sub_county: string|null}
+     * @param  list<string>  $segments
      */
-    private static function formatMatch(array $county, ?string $subCounty): array
+    private static function extractConstituency(array $county, array $segments, int $countyIdx, ?string $subCounty): ?string
+    {
+        $validConstituencies = [];
+        foreach ($county['constituencies'] ?? [] as $constName) {
+            $label = (string) $constName;
+            if ($label !== '') {
+                $validConstituencies[self::normalize($label)] = $label;
+            }
+        }
+
+        // Prefer an explicit segment matching a constituency (checking later segments first when sub-county & constituency differ).
+        foreach (array_reverse($segments, true) as $idx => $segment) {
+            if ($idx === $countyIdx) {
+                continue;
+            }
+            $norm = self::normalize($segment);
+            if (isset($validConstituencies[$norm])) {
+                return $validConstituencies[$norm];
+            }
+        }
+
+        // Fallback to the sub-county's mapped constituency in the Kenya dataset.
+        if ($subCounty !== null) {
+            $normSub = self::normalize($subCounty);
+            foreach ($county['subCounties'] ?? [] as $sub) {
+                if (self::normalize((string) ($sub['name'] ?? '')) === $normSub && ! empty($sub['constituency'])) {
+                    return (string) $sub['constituency'];
+                }
+            }
+            if (isset($validConstituencies[$normSub])) {
+                return $validConstituencies[$normSub];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $county
+     * @return array{code: int, county: string, slug: string, region: string, sub_county: string|null, constituency: string|null}
+     */
+    private static function formatMatch(array $county, ?string $subCounty, ?string $constituency = null): array
     {
         return [
             'code' => (int) $county['code'],
@@ -260,6 +312,7 @@ final class KenyaLocations
             'slug' => (string) $county['slug'],
             'region' => (string) ($county['region'] ?? ''),
             'sub_county' => $subCounty,
+            'constituency' => $constituency,
         ];
     }
 

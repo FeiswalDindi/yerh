@@ -80,6 +80,7 @@ const EMPTY_FILTERS: AudienceFilterParams = {
   search: '',
   role: 'all',
   institution_id: 'all',
+  cohort_id: 'all',
   verified: 'all',
   status: 'active',
   venture: 'all',
@@ -216,8 +217,15 @@ function matchesHistoryFilters(
   return true;
 }
 
-export function CommunicationsWorkspace() {
-  const [tab, setTab] = useState<CommTab>('enquiries');
+export function CommunicationsWorkspace({
+  institutionSlug,
+  institutionName,
+}: {
+  institutionSlug?: string;
+  institutionName?: string;
+} = {}) {
+  const isInstitutionScoped = Boolean(institutionSlug);
+  const [tab, setTab] = useState<CommTab>(isInstitutionScoped ? 'broadcast' : 'enquiries');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -274,30 +282,35 @@ export function CommunicationsWorkspace() {
 
   const todayYmd = useMemo(() => nairobiDateParts(new Date()).ymd, []);
 
-  const loadAll = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError('');
-    try {
-      const [msgs, aud, tpls, dispatches, sentEmails] = await Promise.all([
-        laravelWorkspace.contactMessages(signal),
-        communicationsRepository.audience(EMPTY_FILTERS, signal),
-        communicationsRepository.templates(signal),
-        communicationsRepository.history(signal),
-        communicationsRepository.outbox(signal),
-      ]);
-      if (signal?.aborted) return;
-      setEnquiries(msgs);
-      setAudienceData(aud);
-      setFilteredUsers(aud.users);
-      setTemplates(tpls);
-      setHistory(dispatches);
-      setOutbox(sentEmails);
-    } catch (failure) {
-      if (!signal?.aborted) setError(errorText(failure));
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, []);
+  const loadAll = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setError('');
+      try {
+        const [msgs, aud, tpls, dispatches, sentEmails] = await Promise.all([
+          isInstitutionScoped
+            ? Promise.resolve<ContactMessage[]>([])
+            : laravelWorkspace.contactMessages(signal),
+          communicationsRepository.audience(EMPTY_FILTERS, signal, institutionSlug),
+          communicationsRepository.templates(signal, institutionSlug),
+          communicationsRepository.history(signal, institutionSlug),
+          communicationsRepository.outbox(signal, institutionSlug),
+        ]);
+        if (signal?.aborted) return;
+        setEnquiries(msgs);
+        setAudienceData(aud);
+        setFilteredUsers(aud.users);
+        setTemplates(tpls);
+        setHistory(dispatches);
+        setOutbox(sentEmails);
+      } catch (failure) {
+        if (!signal?.aborted) setError(errorText(failure));
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [isInstitutionScoped, institutionSlug],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -310,18 +323,25 @@ export function CommunicationsWorkspace() {
     };
   }, [loadAll]);
 
-  const reloadAudienceFilters = useCallback(async (nextFilters: AudienceFilterParams) => {
-    setAudienceLoading(true);
-    try {
-      const aud = await communicationsRepository.audience(nextFilters);
-      setAudienceData(aud);
-      setFilteredUsers(aud.users);
-    } catch (failure) {
-      setError(errorText(failure));
-    } finally {
-      setAudienceLoading(false);
-    }
-  }, []);
+  const reloadAudienceFilters = useCallback(
+    async (nextFilters: AudienceFilterParams) => {
+      setAudienceLoading(true);
+      try {
+        const aud = await communicationsRepository.audience(
+          nextFilters,
+          undefined,
+          institutionSlug,
+        );
+        setAudienceData(aud);
+        setFilteredUsers(aud.users);
+      } catch (failure) {
+        setError(errorText(failure));
+      } finally {
+        setAudienceLoading(false);
+      }
+    },
+    [institutionSlug],
+  );
 
   function applyFilters(next: AudienceFilterParams) {
     setFilters(next);
@@ -354,14 +374,17 @@ export function CommunicationsWorkspace() {
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (filters.role && filters.role !== 'all') count++;
-    if (filters.institution_id && filters.institution_id !== 'all') count++;
+    if (!isInstitutionScoped && filters.institution_id && filters.institution_id !== 'all') count++;
+    if (filters.cohort_id && filters.cohort_id !== 'all') count++;
     if (accountComboValue !== 'active') count++;
     if (journeyComboValue !== 'all') count++;
     if (filters.event_id && filters.event_id !== 'all') count++;
     return count;
   }, [
+    isInstitutionScoped,
     filters.role,
     filters.institution_id,
+    filters.cohort_id,
     filters.event_id,
     accountComboValue,
     journeyComboValue,
@@ -426,14 +449,18 @@ export function CommunicationsWorkspace() {
     setError('');
     try {
       const activeTpl = templates.find((item) => item.id === selectedTemplateId);
-      const saved = await communicationsRepository.saveTemplate({
-        name: name.trim(),
-        category: activeTpl?.category ?? 'general',
-        subject: subject.trim(),
-        body: body.trim(),
-        action_label: activeTpl?.action_label ?? null,
-        action_url: activeTpl?.action_url ?? null,
-      });
+      const saved = await communicationsRepository.saveTemplate(
+        {
+          name: name.trim(),
+          category: activeTpl?.category ?? 'general',
+          subject: subject.trim(),
+          body: body.trim(),
+          action_label: activeTpl?.action_label ?? null,
+          action_url: activeTpl?.action_url ?? null,
+        },
+        undefined,
+        institutionSlug,
+      );
       setTemplates((prev) => [saved, ...prev]);
       setSelectedTemplateId(saved.id);
       setNotice(`Saved "${saved.name}" to your Template Library.`);
@@ -444,9 +471,9 @@ export function CommunicationsWorkspace() {
 
   async function refreshDispatchesAndOutbox() {
     const [dispatches, sentEmails, aud] = await Promise.all([
-      communicationsRepository.history(),
-      communicationsRepository.outbox(),
-      communicationsRepository.audience(filters),
+      communicationsRepository.history(undefined, institutionSlug),
+      communicationsRepository.outbox(undefined, institutionSlug),
+      communicationsRepository.audience(filters, undefined, institutionSlug),
     ]);
     setHistory(dispatches);
     setOutbox(sentEmails);
@@ -465,15 +492,18 @@ export function CommunicationsWorkspace() {
 
     setSendingBroadcast(true);
     try {
-      const res = await communicationsRepository.broadcast({
-        subject: subject.trim(),
-        body: body.trim(),
-        channel,
-        selection_mode: selectionMode,
-        user_ids: selectionMode === 'selected' ? selectedIds : undefined,
-        filters: selectionMode === 'filtered' ? filters : undefined,
-        template_id: selectedTemplateId,
-      });
+      const res = await communicationsRepository.broadcast(
+        {
+          subject: subject.trim(),
+          body: body.trim(),
+          channel,
+          selection_mode: selectionMode,
+          user_ids: selectionMode === 'selected' ? selectedIds : undefined,
+          filters: selectionMode === 'filtered' ? filters : undefined,
+          template_id: selectedTemplateId,
+        },
+        institutionSlug,
+      );
       setNotice(
         `Dispatch #${res.dispatch_id} completed: ${res.sent_count} of ${res.recipient_count} recipients processed` +
           (res.failed_count > 0
@@ -546,6 +576,7 @@ export function CommunicationsWorkspace() {
           action_url: String(editingTemplate.action_url ?? '').trim() || null,
         },
         editingTemplate.id,
+        institutionSlug,
       );
       setTemplates((prev) =>
         editingTemplate.id
@@ -565,7 +596,7 @@ export function CommunicationsWorkspace() {
     if (!window.confirm(`Delete template "${tpl.name}"?`)) return;
     setError('');
     try {
-      await communicationsRepository.deleteTemplate(tpl.id);
+      await communicationsRepository.deleteTemplate(tpl.id, institutionSlug);
       setTemplates((prev) => prev.filter((item) => item.id !== tpl.id));
       if (selectedTemplateId === tpl.id) setSelectedTemplateId(null);
       setNotice(`Deleted template "${tpl.name}".`);
@@ -694,17 +725,19 @@ export function CommunicationsWorkspace() {
       )}
 
       <div className="comm-tabs" role="tablist" aria-label="Emails sections">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'enquiries'}
-          className={`comm-tab-btn${tab === 'enquiries' ? ' is-active' : ''}`}
-          onClick={() => setTab('enquiries')}
-        >
-          <Inbox size={15} aria-hidden="true" />
-          Enquiries &amp; Requests
-          <span className="comm-tab-badge">{stats?.new_enquiries ?? 0}</span>
-        </button>
+        {!isInstitutionScoped && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'enquiries'}
+            className={`comm-tab-btn${tab === 'enquiries' ? ' is-active' : ''}`}
+            onClick={() => setTab('enquiries')}
+          >
+            <Inbox size={15} aria-hidden="true" />
+            Enquiries &amp; Requests
+            <span className="comm-tab-badge">{stats?.new_enquiries ?? 0}</span>
+          </button>
+        )}
         <button
           type="button"
           role="tab"
@@ -740,7 +773,7 @@ export function CommunicationsWorkspace() {
         </button>
       </div>
 
-      {tab === 'enquiries' && (
+      {!isInstitutionScoped && tab === 'enquiries' && (
         <div className="comm-panel">
           <div className="comm-collapsible-filter-bar">
             <div className="comm-btn-row">
@@ -1068,33 +1101,57 @@ export function CommunicationsWorkspace() {
                     value={filters.role ?? 'all'}
                     onChange={(e) => applyFilters({ ...filters, role: e.target.value })}
                   >
-                    <option value="all">All roles</option>
+                    <option value="all">{isInstitutionScoped ? 'All members' : 'All roles'}</option>
                     <option value="entrepreneur">Youth Entrepreneur</option>
-                    <option value="mentor">Mentor</option>
-                    <option value="guest">Guest</option>
-                    <option value="school_admin">Institutional Admin</option>
-                    <option value="content_manager">Content Manager</option>
-                    <option value="admin">Platform Admin</option>
-                    <option value="partner">Partner</option>
-                    <option value="investor">Investor</option>
+                    <option value="guest">
+                      {isInstitutionScoped ? 'Affiliated Guest' : 'Guest'}
+                    </option>
+                    {!isInstitutionScoped && (
+                      <>
+                        <option value="mentor">Mentor</option>
+                        <option value="school_admin">Institutional Admin</option>
+                        <option value="content_manager">Content Manager</option>
+                        <option value="admin">Platform Admin</option>
+                        <option value="partner">Partner</option>
+                        <option value="investor">Investor</option>
+                      </>
+                    )}
                   </select>
                 </label>
 
-                <label>
-                  Institution
-                  <select
-                    value={filters.institution_id ?? 'all'}
-                    onChange={(e) => applyFilters({ ...filters, institution_id: e.target.value })}
-                  >
-                    <option value="all">All institutions</option>
-                    <option value="none">Independent</option>
-                    {audienceData.filters.institutions.map((inst) => (
-                      <option key={inst.id} value={String(inst.id)}>
-                        {inst.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {!isInstitutionScoped ? (
+                  <label>
+                    Institution
+                    <select
+                      value={filters.institution_id ?? 'all'}
+                      onChange={(e) => applyFilters({ ...filters, institution_id: e.target.value })}
+                    >
+                      <option value="all">All institutions</option>
+                      <option value="none">Independent</option>
+                      {audienceData.filters.institutions.map((inst) => (
+                        <option key={inst.id} value={String(inst.id)}>
+                          {inst.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <label>
+                    Cohort
+                    <select
+                      value={filters.cohort_id ?? 'all'}
+                      onChange={(e) => applyFilters({ ...filters, cohort_id: e.target.value })}
+                    >
+                      <option value="all">All cohorts</option>
+                      <option value="none">No cohort venture yet</option>
+                      {(audienceData.filters.cohorts ?? []).map((coh) => (
+                        <option key={coh.id} value={String(coh.id)}>
+                          {coh.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
 
                 <label>
                   Account
@@ -1185,9 +1242,9 @@ export function CommunicationsWorkspace() {
                       Target mode:{' '}
                       <strong>
                         {selectionMode === 'all'
-                          ? `All ${audienceData.total_users} active platform users`
+                          ? `All ${audienceData.total_users} active ${isInstitutionScoped ? `${institutionName || audienceData.scope?.name || 'institution'} members` : 'platform users'}`
                           : selectionMode === 'filtered'
-                            ? `All ${filteredUsers.length} filtered users`
+                            ? `All ${filteredUsers.length} filtered ${isInstitutionScoped ? 'members' : 'users'}`
                             : `${selectedIds.length} individually selected`}
                       </strong>
                     </small>
@@ -1687,13 +1744,15 @@ export function CommunicationsWorkspace() {
                   >
                     <Send size={13} aria-hidden="true" /> Use in Broadcast
                   </button>
-                  <button
-                    type="button"
-                    className="button button-outline button-small"
-                    onClick={() => setEditingTemplate(tpl)}
-                  >
-                    <Edit3 size={13} aria-hidden="true" /> Edit
-                  </button>
+                  {tpl.can_edit !== false && (
+                    <button
+                      type="button"
+                      className="button button-outline button-small"
+                      onClick={() => setEditingTemplate(tpl)}
+                    >
+                      <Edit3 size={13} aria-hidden="true" /> Edit
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button button-outline button-small"
@@ -1710,14 +1769,16 @@ export function CommunicationsWorkspace() {
                   >
                     <Copy size={13} aria-hidden="true" /> Duplicate
                   </button>
-                  <button
-                    type="button"
-                    className="button button-outline button-small"
-                    aria-label={`Delete ${tpl.name}`}
-                    onClick={() => void removeTemplate(tpl)}
-                  >
-                    <Trash2 size={13} aria-hidden="true" />
-                  </button>
+                  {tpl.can_edit !== false && (
+                    <button
+                      type="button"
+                      className="button button-outline button-small"
+                      aria-label={`Delete ${tpl.name}`}
+                      onClick={() => void removeTemplate(tpl)}
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               </article>
             ))}
@@ -1729,12 +1790,14 @@ export function CommunicationsWorkspace() {
         <>
           {stats && (
             <div className="comm-stats-row">
+              {!isInstitutionScoped && (
+                <div className="comm-stat-card">
+                  <small>New enquiries</small>
+                  <strong>{stats.new_enquiries}</strong>
+                </div>
+              )}
               <div className="comm-stat-card">
-                <small>New enquiries</small>
-                <strong>{stats.new_enquiries}</strong>
-              </div>
-              <div className="comm-stat-card">
-                <small>Total users</small>
+                <small>{isInstitutionScoped ? 'Institution members' : 'Total users'}</small>
                 <strong>{stats.total_users}</strong>
               </div>
               <div className="comm-stat-card">
@@ -1961,6 +2024,8 @@ export function CommunicationsWorkspace() {
                                   try {
                                     const full = await communicationsRepository.outboxDetail(
                                       item.id,
+                                      undefined,
+                                      institutionSlug,
                                     );
                                     setEmailViewMode(full.html_body ? 'html' : 'text');
                                     setSelectedEmail(full);
@@ -2113,7 +2178,11 @@ export function CommunicationsWorkspace() {
                                 onClick={async () => {
                                   try {
                                     setSelectedDispatch(
-                                      await communicationsRepository.dispatchDetail(item.id),
+                                      await communicationsRepository.dispatchDetail(
+                                        item.id,
+                                        undefined,
+                                        institutionSlug,
+                                      ),
                                     );
                                   } catch (failure) {
                                     setError(errorText(failure));

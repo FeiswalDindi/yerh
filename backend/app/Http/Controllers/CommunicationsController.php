@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Incubation\InstitutionReview;
 use App\Models\User;
 use App\Notifications\CommunicationEmail;
 use Illuminate\Http\JsonResponse;
@@ -27,16 +28,68 @@ final class CommunicationsController extends Controller
         'general',
     ];
 
-    public function audience(Request $request): JsonResponse
+    public function institutionAudience(Request $request, string $slug): JsonResponse
     {
-        $this->authorize($request);
+        return $this->audience($request, $slug);
+    }
+
+    public function institutionBroadcast(Request $request, string $slug): JsonResponse
+    {
+        return $this->broadcast($request, $slug);
+    }
+
+    public function institutionTemplates(Request $request, string $slug): JsonResponse
+    {
+        return $this->templates($request, $slug);
+    }
+
+    public function institutionSaveTemplate(Request $request, string $slug): JsonResponse
+    {
+        return $this->saveTemplate($request, null, $slug);
+    }
+
+    public function institutionUpdateTemplate(Request $request, string $slug, int $id): JsonResponse
+    {
+        return $this->saveTemplate($request, $id, $slug);
+    }
+
+    public function institutionDeleteTemplate(Request $request, string $slug, int $id): JsonResponse
+    {
+        return $this->deleteTemplate($request, $id, $slug);
+    }
+
+    public function institutionHistory(Request $request, string $slug): JsonResponse
+    {
+        return $this->history($request, $slug);
+    }
+
+    public function institutionDispatchDetail(Request $request, string $slug, int $id): JsonResponse
+    {
+        return $this->dispatchDetail($request, $id, $slug);
+    }
+
+    public function institutionOutbox(Request $request, string $slug): JsonResponse
+    {
+        return $this->outbox($request, $slug);
+    }
+
+    public function institutionOutboxDetail(Request $request, string $slug, int $id): JsonResponse
+    {
+        return $this->outboxDetail($request, $id, $slug);
+    }
+
+    public function audience(Request $request, ?string $slug = null): JsonResponse
+    {
+        [, $institution] = $this->authorizeScope($request, $slug);
         $this->ensureStarterTemplates();
 
-        $allUsers = $this->loadEnrichedAudience();
+        $scopedInstitutionId = $institution ? (int) $institution->id : null;
+        $allUsers = $this->loadEnrichedAudience($scopedInstitutionId);
         $filters = $request->only([
             'search',
             'role',
             'institution_id',
+            'cohort_id',
             'verified',
             'status',
             'venture',
@@ -44,11 +97,32 @@ final class CommunicationsController extends Controller
             'event_id',
             'location',
         ]);
+        if ($scopedInstitutionId !== null) {
+            unset($filters['institution_id']);
+        }
         $filtered = $this->applyAudienceFilters($allUsers, $filters);
 
-        $institutions = DB::table('institutions')
-            ->orderBy('name')
-            ->get(['id', 'name', 'kind', 'status']);
+        $institutions = $scopedInstitutionId !== null
+            ? collect([[
+                'id' => $scopedInstitutionId,
+                'name' => $institution->name,
+                'kind' => $institution->kind,
+                'status' => $institution->status,
+            ]])
+            : DB::table('institutions')
+                ->orderBy('name')
+                ->get(['id', 'name', 'kind', 'status']);
+
+        $cohorts = $scopedInstitutionId !== null
+            ? DB::table('institution_cohorts')
+                ->where('institution_id', $scopedInstitutionId)
+                ->orderByDesc('starts_on')
+                ->get(['id', 'name', 'status', 'starts_on', 'ends_on'])
+            : DB::table('institution_cohorts as c')
+                ->join('institutions as i', 'i.id', '=', 'c.institution_id')
+                ->orderByDesc('c.starts_on')
+                ->get(['c.id', 'c.name', 'c.status', 'c.starts_on', 'c.ends_on', 'i.name as institution_name']);
+
         $events = DB::table('engagement_events')
             ->orderByDesc('starts_at')
             ->get(['id', 'title', 'starts_at', 'venue_type', 'status']);
@@ -60,23 +134,42 @@ final class CommunicationsController extends Controller
             ->sort()
             ->values();
 
+        $templatesCount = $scopedInstitutionId !== null
+            ? DB::table('email_templates')
+                ->where(fn ($q) => $q->where('institution_id', $scopedInstitutionId)
+                    ->orWhere(fn ($s) => $s->whereNull('institution_id')->where('category', '!=', 'enquiries')))
+                ->count()
+            : DB::table('email_templates')->whereNull('institution_id')->count();
+
+        $dispatchesCount = $scopedInstitutionId !== null
+            ? DB::table('communication_dispatches')->where('institution_id', $scopedInstitutionId)->count()
+            : DB::table('communication_dispatches')->count();
+
+        $outboxCount = $scopedInstitutionId !== null
+            ? DB::table('sent_emails')->where('institution_id', $scopedInstitutionId)->count()
+            : DB::table('sent_emails')->count();
+
         return response()->json([
             'data' => [
+                'scope' => $scopedInstitutionId !== null
+                    ? ['institution_id' => $scopedInstitutionId, 'slug' => $institution->slug, 'name' => $institution->name]
+                    : null,
                 'users' => $filtered->values()->all(),
                 'total_users' => $allUsers->count(),
                 'filters' => [
                     'institutions' => $institutions,
+                    'cohorts' => $cohorts,
                     'events' => $events,
                     'locations' => $locations,
                 ],
                 'stats' => [
-                    'new_enquiries' => DB::table('contact_messages')->where('status', 'new')->count(),
-                    'total_enquiries' => DB::table('contact_messages')->count(),
+                    'new_enquiries' => $scopedInstitutionId !== null ? 0 : DB::table('contact_messages')->where('status', 'new')->count(),
+                    'total_enquiries' => $scopedInstitutionId !== null ? 0 : DB::table('contact_messages')->count(),
                     'total_users' => $allUsers->count(),
                     'verified_users' => $allUsers->whereNotNull('email_verified_at')->count(),
-                    'templates' => DB::table('email_templates')->count(),
-                    'dispatches' => DB::table('communication_dispatches')->count(),
-                    'outbox_count' => DB::table('sent_emails')->count(),
+                    'templates' => $templatesCount,
+                    'dispatches' => $dispatchesCount,
+                    'outbox_count' => $outboxCount,
                 ],
                 'mail_status' => [
                     'mailer' => (string) config('mail.default'),
@@ -89,9 +182,10 @@ final class CommunicationsController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function broadcast(Request $request): JsonResponse
+    public function broadcast(Request $request, ?string $slug = null): JsonResponse
     {
-        $actor = $this->authorize($request);
+        [$actor, $institution] = $this->authorizeScope($request, $slug);
+        $scopedInstitutionId = $institution ? (int) $institution->id : null;
 
         $data = $request->validate([
             'subject' => ['required', 'string', 'min:2', 'max:180'],
@@ -106,12 +200,24 @@ final class CommunicationsController extends Controller
             'action_url' => ['nullable', 'string', 'max:300', $this->actionUrlRule()],
         ]);
 
-        $allUsers = $this->loadEnrichedAudience();
+        if (! empty($data['template_id']) && $scopedInstitutionId !== null) {
+            $tplOwner = DB::table('email_templates')->where('id', $data['template_id'])->value('institution_id');
+            if ($tplOwner !== null && (int) $tplOwner !== $scopedInstitutionId) {
+                throw ValidationException::withMessages([
+                    'template_id' => 'Choose a template belonging to your institution or a shared starter template.',
+                ]);
+            }
+        }
+
+        $allUsers = $this->loadEnrichedAudience($scopedInstitutionId);
         $mode = $data['selection_mode'];
         $filters = is_array($data['filters'] ?? null) ? $data['filters'] : [];
+        if ($scopedInstitutionId !== null) {
+            unset($filters['institution_id']);
+        }
 
         if ($mode === 'selected') {
-            $wantedIds = array_map('intval', $data['user_ids'] ?? []);
+            $wantedIds = array_values(array_unique(array_map('intval', $data['user_ids'] ?? [])));
             if ($wantedIds === []) {
                 throw ValidationException::withMessages([
                     'user_ids' => 'Select at least one recipient before sending.',
@@ -119,6 +225,11 @@ final class CommunicationsController extends Controller
             }
             $lookup = array_flip($wantedIds);
             $recipients = $allUsers->filter(static fn (array $row) => isset($lookup[$row['id']]))->values();
+            if ($scopedInstitutionId !== null && $recipients->count() !== count($wantedIds)) {
+                throw ValidationException::withMessages([
+                    'user_ids' => 'One or more selected recipients are not active members of this institution.',
+                ]);
+            }
         } elseif ($mode === 'filtered') {
             $recipients = $this->applyAudienceFilters($allUsers, $filters);
             if (! isset($filters['status']) || $filters['status'] === 'all' || $filters['status'] === '') {
@@ -148,6 +259,7 @@ final class CommunicationsController extends Controller
         $actionLabel = $actionUrl ? ($rawActionLabel !== '' ? $rawActionLabel : 'Open YERH') : null;
 
         $dispatchId = DB::table('communication_dispatches')->insertGetId([
+            'institution_id' => $scopedInstitutionId,
             'kind' => 'broadcast',
             'subject' => trim($data['subject']),
             'body' => trim($data['body']),
@@ -172,7 +284,9 @@ final class CommunicationsController extends Controller
 
         $sentCount = 0;
         $failedCount = 0;
-        $replyTo = (string) config('mail.from.address');
+        $replyTo = ($institution && ! empty($institution->contact_email) && filter_var($institution->contact_email, FILTER_VALIDATE_EMAIL))
+            ? (string) $institution->contact_email
+            : (string) config('mail.from.address');
 
         foreach ($recipients as $recipient) {
             /** @var User|null $model */
@@ -188,6 +302,7 @@ final class CommunicationsController extends Controller
                     'error_message' => 'User account not found.',
                     'created_at' => now(),
                 ]);
+
                 continue;
             }
 
@@ -196,7 +311,7 @@ final class CommunicationsController extends Controller
                 'first_name' => Str::before($recipient['name'], ' ') ?: $recipient['name'],
                 'email' => $recipient['email'],
                 'role' => $this->roleLabel($recipient['role']),
-                'institution' => $recipient['institution_name'] ?: 'Independent',
+                'institution' => $recipient['institution_name'] ?: ($institution?->name ?: 'Independent'),
                 'platform_name' => 'Youth Entrepreneurship Resource Hub',
             ];
 
@@ -212,6 +327,7 @@ final class CommunicationsController extends Controller
                     actionUrl: $actionUrl,
                     replyTo: $replyTo ?: null,
                     recipientName: $recipient['name'],
+                    institutionId: $scopedInstitutionId,
                 ));
 
                 $sentCount++;
@@ -241,6 +357,7 @@ final class CommunicationsController extends Controller
                             actionLabel: $actionLabel,
                             actionUrl: $actionUrl,
                             recipientName: $recipient['name'],
+                            institutionId: $scopedInstitutionId,
                         ));
                     } catch (Throwable) {
                         // Ignore secondary alert failure
@@ -411,15 +528,17 @@ final class CommunicationsController extends Controller
         ], 201);
     }
 
-    public function templates(Request $request): JsonResponse
+    public function templates(Request $request, ?string $slug = null): JsonResponse
     {
-        $this->authorize($request);
+        [, $institution] = $this->authorizeScope($request, $slug);
         $this->ensureStarterTemplates();
+        $scopedInstitutionId = $institution ? (int) $institution->id : null;
 
-        $rows = DB::table('email_templates as tpl')
+        $query = DB::table('email_templates as tpl')
             ->leftJoin('users as author', 'author.id', '=', 'tpl.updated_by')
             ->select(
                 'tpl.id',
+                'tpl.institution_id',
                 'tpl.name',
                 'tpl.category',
                 'tpl.subject',
@@ -430,17 +549,39 @@ final class CommunicationsController extends Controller
                 'author.name as updated_by_name',
                 'tpl.updated_at',
                 'tpl.created_at',
-            )
+            );
+
+        if ($scopedInstitutionId !== null) {
+            $query->where(fn ($q) => $q->where('tpl.institution_id', $scopedInstitutionId)
+                ->orWhere(fn ($shared) => $shared->whereNull('tpl.institution_id')->where('tpl.category', '!=', 'enquiries')));
+        } else {
+            $query->whereNull('tpl.institution_id');
+        }
+
+        if ($scopedInstitutionId !== null) {
+            $query->orderByRaw('CASE WHEN tpl.institution_id IS NULL THEN 1 ELSE 0 END');
+        }
+
+        $rows = $query
             ->orderBy('tpl.category')
             ->orderBy('tpl.name')
-            ->get();
+            ->get()
+            ->map(static function (object $row) use ($scopedInstitutionId): array {
+                $item = (array) $row;
+                $item['can_edit'] = $scopedInstitutionId === null
+                    ? $row->institution_id === null
+                    : (int) ($row->institution_id ?? 0) === $scopedInstitutionId;
+
+                return $item;
+            });
 
         return response()->json(['data' => $rows])->header('Cache-Control', 'private, no-store');
     }
 
-    public function saveTemplate(Request $request, ?int $id = null): JsonResponse
+    public function saveTemplate(Request $request, ?int $id = null, ?string $slug = null): JsonResponse
     {
-        $actor = $this->authorize($request);
+        [$actor, $institution] = $this->authorizeScope($request, $slug);
+        $scopedInstitutionId = $institution ? (int) $institution->id : null;
 
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
@@ -473,41 +614,58 @@ final class CommunicationsController extends Controller
 
         if ($id === null) {
             $id = DB::table('email_templates')->insertGetId($payload + [
+                'institution_id' => $scopedInstitutionId,
                 'is_system' => false,
                 'created_by' => $actor->id,
                 'created_at' => now(),
             ]);
             $status = 201;
         } else {
-            abort_unless(DB::table('email_templates')->where('id', $id)->exists(), 404);
+            $existing = DB::table('email_templates')->where('id', $id)->first(['id', 'institution_id']) ?? abort(404);
+            if ($scopedInstitutionId !== null) {
+                abort_unless((int) ($existing->institution_id ?? 0) === $scopedInstitutionId, 403, 'You can only edit templates owned by your institution.');
+            } else {
+                abort_unless($existing->institution_id === null, 404);
+            }
             DB::table('email_templates')->where('id', $id)->update($payload);
             $status = 200;
         }
 
-        $template = DB::table('email_templates')->where('id', $id)->first();
+        $template = (array) DB::table('email_templates')->where('id', $id)->first();
+        $template['can_edit'] = true;
 
         return response()->json(['data' => $template], $status);
     }
 
-    public function deleteTemplate(Request $request, int $id): JsonResponse
+    public function deleteTemplate(Request $request, int $id, ?string $slug = null): JsonResponse
     {
-        $this->authorize($request);
-        $deleted = DB::table('email_templates')->where('id', $id)->delete();
-        abort_unless($deleted > 0, 404);
+        [, $institution] = $this->authorizeScope($request, $slug);
+        $scopedInstitutionId = $institution ? (int) $institution->id : null;
+
+        $existing = DB::table('email_templates')->where('id', $id)->first(['id', 'institution_id']) ?? abort(404);
+        if ($scopedInstitutionId !== null) {
+            abort_unless((int) ($existing->institution_id ?? 0) === $scopedInstitutionId, 403, 'You can only delete templates owned by your institution.');
+        } else {
+            abort_unless($existing->institution_id === null, 404);
+        }
+
+        DB::table('email_templates')->where('id', $id)->delete();
 
         return response()->json(['data' => ['id' => $id, 'deleted' => true]]);
     }
 
-    public function history(Request $request): JsonResponse
+    public function history(Request $request, ?string $slug = null): JsonResponse
     {
-        $this->authorize($request);
+        [, $institution] = $this->authorizeScope($request, $slug);
+        $scopedInstitutionId = $institution ? (int) $institution->id : null;
 
-        $rows = DB::table('communication_dispatches as dispatch')
+        $query = DB::table('communication_dispatches as dispatch')
             ->leftJoin('users as sender', 'sender.id', '=', 'dispatch.sent_by')
             ->leftJoin('email_templates as tpl', 'tpl.id', '=', 'dispatch.template_id')
             ->leftJoin('contact_messages as msg', 'msg.id', '=', 'dispatch.contact_message_id')
             ->select(
                 'dispatch.id',
+                'dispatch.institution_id',
                 'dispatch.kind',
                 'dispatch.subject',
                 'dispatch.body',
@@ -522,7 +680,13 @@ final class CommunicationsController extends Controller
                 'msg.name as enquiry_name',
                 'msg.email as enquiry_email',
                 'msg.topic as enquiry_topic',
-            )
+            );
+
+        if ($scopedInstitutionId !== null) {
+            $query->where('dispatch.institution_id', $scopedInstitutionId);
+        }
+
+        $rows = $query
             ->orderByDesc('dispatch.id')
             ->limit(100)
             ->get()
@@ -538,14 +702,19 @@ final class CommunicationsController extends Controller
         return response()->json(['data' => $rows])->header('Cache-Control', 'private, no-store');
     }
 
-    public function dispatchDetail(Request $request, int $id): JsonResponse
+    public function dispatchDetail(Request $request, int $id, ?string $slug = null): JsonResponse
     {
-        $this->authorize($request);
-        $dispatch = DB::table('communication_dispatches as dispatch')
+        [, $institution] = $this->authorizeScope($request, $slug);
+        $scopedInstitutionId = $institution ? (int) $institution->id : null;
+
+        $query = DB::table('communication_dispatches as dispatch')
             ->leftJoin('users as sender', 'sender.id', '=', 'dispatch.sent_by')
             ->select('dispatch.*', 'sender.name as sender_name')
-            ->where('dispatch.id', $id)
-            ->first() ?? abort(404);
+            ->where('dispatch.id', $id);
+        if ($scopedInstitutionId !== null) {
+            $query->where('dispatch.institution_id', $scopedInstitutionId);
+        }
+        $dispatch = $query->first() ?? abort(404);
 
         $recipients = DB::table('communication_recipients')
             ->where('dispatch_id', $id)
@@ -560,11 +729,17 @@ final class CommunicationsController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function outbox(Request $request): JsonResponse
+    public function outbox(Request $request, ?string $slug = null): JsonResponse
     {
-        $this->authorize($request);
+        [, $institution] = $this->authorizeScope($request, $slug);
+        $scopedInstitutionId = $institution ? (int) $institution->id : null;
 
-        $rows = DB::table('sent_emails')
+        $query = DB::table('sent_emails');
+        if ($scopedInstitutionId !== null) {
+            $query->where('institution_id', $scopedInstitutionId);
+        }
+
+        $rows = $query
             ->orderByDesc('id')
             ->limit(200)
             ->get(['id', 'to_email', 'to_name', 'from_email', 'subject', 'html_body', 'text_body', 'mailer', 'created_at'])
@@ -587,10 +762,16 @@ final class CommunicationsController extends Controller
         return response()->json(['data' => $rows])->header('Cache-Control', 'private, no-store');
     }
 
-    public function outboxDetail(Request $request, int $id): JsonResponse
+    public function outboxDetail(Request $request, int $id, ?string $slug = null): JsonResponse
     {
-        $this->authorize($request);
-        $email = DB::table('sent_emails')->where('id', $id)->first() ?? abort(404);
+        [, $institution] = $this->authorizeScope($request, $slug);
+        $scopedInstitutionId = $institution ? (int) $institution->id : null;
+
+        $query = DB::table('sent_emails')->where('id', $id);
+        if ($scopedInstitutionId !== null) {
+            $query->where('institution_id', $scopedInstitutionId);
+        }
+        $email = $query->first() ?? abort(404);
 
         return response()->json(['data' => $email])->header('Cache-Control', 'private, no-store');
     }
@@ -612,10 +793,29 @@ final class CommunicationsController extends Controller
         };
     }
 
-    private function authorize(Request $request): User
+    /**
+     * @return array{0: User, 1: object|null}
+     */
+    private function authorizeScope(Request $request, ?string $slug = null): array
     {
         $user = $request->user();
-        abort_unless($user && in_array($user->role, ['admin', 'content_manager'], true), 403);
+        abort_unless($user instanceof User, 403);
+
+        if ($slug !== null) {
+            $institution = InstitutionReview::scope($user, $slug);
+            abort_unless($institution->access === 'manage', 403);
+
+            return [$user, $institution];
+        }
+
+        abort_unless(in_array($user->role, ['admin', 'content_manager'], true), 403);
+
+        return [$user, null];
+    }
+
+    private function authorize(Request $request): User
+    {
+        [$user] = $this->authorizeScope($request, null);
 
         return $user;
     }
@@ -623,21 +823,29 @@ final class CommunicationsController extends Controller
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    private function loadEnrichedAudience(): Collection
+    private function loadEnrichedAudience(?int $scopedInstitutionId = null): Collection
     {
-        $users = DB::table('users')
-            ->orderBy('name')
-            ->get([
-                'id',
-                'name',
-                'email',
-                'role',
-                'location',
-                'headline',
-                'email_verified_at',
-                'suspended_at',
-                'created_at',
-            ]);
+        $usersQuery = DB::table('users')->orderBy('name');
+        if ($scopedInstitutionId !== null) {
+            $memberIds = DB::table('institution_memberships')
+                ->where('institution_id', $scopedInstitutionId)
+                ->pluck('user_id');
+            $usersQuery
+                ->whereIn('id', $memberIds)
+                ->whereIn('role', ['guest', 'entrepreneur']);
+        }
+
+        $users = $usersQuery->get([
+            'id',
+            'name',
+            'email',
+            'role',
+            'location',
+            'headline',
+            'email_verified_at',
+            'suspended_at',
+            'created_at',
+        ]);
 
         $memberships = DB::table('institution_memberships as m')
             ->join('institutions as i', 'i.id', '=', 'm.institution_id')
@@ -649,8 +857,12 @@ final class CommunicationsController extends Controller
             ->get(['a.user_id', 'i.id as institution_id', 'i.name as institution_name'])
             ->keyBy('user_id');
 
-        $venturesByOwner = DB::table('ventures')
-            ->get(['id', 'owner_id', 'name', 'status'])
+        $venturesQuery = DB::table('ventures');
+        if ($scopedInstitutionId !== null) {
+            $venturesQuery->where('institution_id', $scopedInstitutionId);
+        }
+        $venturesByOwner = $venturesQuery
+            ->get(['id', 'owner_id', 'name', 'status', 'cohort_id'])
             ->groupBy('owner_id');
 
         $incubationByVenture = DB::table('incubation_paths')
@@ -704,6 +916,14 @@ final class CommunicationsController extends Controller
                 ->values()
                 ->all();
 
+            $cohortIds = $userVentures
+                ->pluck('cohort_id')
+                ->filter(static fn ($id) => $id !== null)
+                ->map(static fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
             return [
                 'id' => (int) $user->id,
                 'name' => $user->name,
@@ -719,6 +939,7 @@ final class CommunicationsController extends Controller
                 'venture_count' => $userVentures->count(),
                 'venture_status' => $ventureStatus,
                 'venture_names' => $userVentures->pluck('name')->values()->all(),
+                'cohort_ids' => $cohortIds,
                 'incubation_status' => $incubationStatus,
                 'event_ids' => $eventIds,
                 'course_count' => (int) ($enrolmentsByUser[$user->id] ?? 0),
@@ -736,6 +957,7 @@ final class CommunicationsController extends Controller
         $search = Str::lower(trim((string) ($filters['search'] ?? '')));
         $role = trim((string) ($filters['role'] ?? ''));
         $institutionId = trim((string) ($filters['institution_id'] ?? ''));
+        $cohortId = trim((string) ($filters['cohort_id'] ?? ''));
         $verified = trim((string) ($filters['verified'] ?? ''));
         $status = trim((string) ($filters['status'] ?? ''));
         $venture = trim((string) ($filters['venture'] ?? ''));
@@ -747,6 +969,7 @@ final class CommunicationsController extends Controller
             $search,
             $role,
             $institutionId,
+            $cohortId,
             $verified,
             $status,
             $venture,
@@ -778,6 +1001,16 @@ final class CommunicationsController extends Controller
                         return false;
                     }
                 } elseif ((string) $row['institution_id'] !== $institutionId) {
+                    return false;
+                }
+            }
+
+            if ($cohortId !== '' && $cohortId !== 'all') {
+                if ($cohortId === 'none') {
+                    if (($row['cohort_ids'] ?? []) !== []) {
+                        return false;
+                    }
+                } elseif (! in_array((int) $cohortId, $row['cohort_ids'] ?? [], true)) {
                     return false;
                 }
             }

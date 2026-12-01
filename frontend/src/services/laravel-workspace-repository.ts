@@ -147,6 +147,20 @@ export interface Venture extends Omit<VentureInput, 'cohort_id' | 'proposal_docu
 
 export type DemographicsGeoMetric = 'members' | 'entrepreneurs' | 'ventures' | 'graduated';
 
+export interface DemographicsGeoArea {
+  name: string;
+  sub_county?: string | null;
+  count: number;
+  members: number;
+  entrepreneurs: number;
+  ventures: number;
+  graduated: number;
+  genders: Record<string, number>;
+  age_ranges: Record<string, number>;
+  sectors: { name: string; count: number }[];
+  constituencies?: { name: string; count: number }[];
+}
+
 export interface DemographicsGeoCounty {
   code: number;
   name: string;
@@ -157,7 +171,8 @@ export interface DemographicsGeoCounty {
   entrepreneurs: number;
   ventures: number;
   graduated: number;
-  sub_counties: { name: string; count: number }[];
+  sub_counties: DemographicsGeoArea[];
+  constituencies: DemographicsGeoArea[];
   sectors: { name: string; count: number }[];
   genders: Record<string, number>;
   age_ranges: Record<string, number>;

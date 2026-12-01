@@ -17,6 +17,7 @@ final class CommunicationEmail extends Notification
         private readonly ?string $actionUrl = null,
         private readonly ?string $replyTo = null,
         private readonly ?string $recipientName = null,
+        private readonly ?int $institutionId = null,
     ) {}
 
     public function via(object $notifiable): array
@@ -44,6 +45,13 @@ final class CommunicationEmail extends Notification
 
         if ($this->replyTo) {
             $mail->replyTo($this->replyTo);
+        }
+
+        if ($this->institutionId !== null) {
+            $instId = $this->institutionId;
+            $mail->withSymfonyMessage(static function ($message) use ($instId): void {
+                $message->getHeaders()->addTextHeader('X-YERH-Institution-Id', (string) $instId);
+            });
         }
 
         $paragraphs = preg_split('/\r?\n\r?\n/', trim($this->body)) ?: [];

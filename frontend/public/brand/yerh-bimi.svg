@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.2" baseProfile="tiny-ps" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <title>Youth Entrepreneurship Resource Hub</title>
+  <rect width="120" height="120" fill="#192C57"/>
+  <circle cx="60" cy="60" r="52" fill="#192C57" stroke="#CBAE2D" stroke-width="5"/>
+  <circle cx="60" cy="60" r="44" fill="#FFFFFF"/>
+  <path d="M60 26 L75 50 L66 50 L74 68 L63 68 L63 88 L57 88 L57 68 L46 68 L54 50 L45 50 Z" fill="#192C57"/>
+  <circle cx="60" cy="36" r="6" fill="#CBAE2D"/>
+  <rect x="36" y="88" width="48" height="6" rx="3" fill="#CBAE2D"/>
+</svg>

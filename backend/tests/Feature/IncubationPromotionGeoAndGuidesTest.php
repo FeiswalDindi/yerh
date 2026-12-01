@@ -398,6 +398,9 @@ class IncubationPromotionGeoAndGuidesTest extends TestCase
         $this->assertSame(1, $counties['Kiambu']['count']);
         $this->assertSame(1, $counties['Nairobi']['count']);
         $this->assertSame(3, $membersGeo['summary']['counties_covered']);
+        $this->assertNotEmpty($counties['Uasin Gishu']['sub_counties']);
+        $this->assertSame('Soy', $counties['Uasin Gishu']['constituencies'][0]['name']);
+        $this->assertSame('Westlands', $counties['Nairobi']['constituencies'][0]['name']);
 
         // Filtering ventures by sector=Agribusiness & gender=female & age_range=18_24 returns only Eldo Greens in Uasin Gishu.
         $filteredVentures = $this->actingAs($admin)

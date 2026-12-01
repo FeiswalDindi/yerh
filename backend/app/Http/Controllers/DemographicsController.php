@@ -49,12 +49,33 @@ final class DemographicsController extends Controller
                 'ventures' => 0,
                 'graduated' => 0,
                 'sub_counties' => [],
+                'constituencies' => [],
                 'sectors' => [],
                 'genders' => [],
                 'age_ranges' => [],
                 'roles' => [],
             ];
         }
+
+        $ensureArea = static function (array &$map, string $name, ?string $parent = null): void {
+            if (! isset($map[$name])) {
+                $map[$name] = [
+                    'name' => $name,
+                    'parent' => $parent,
+                    'count' => 0,
+                    'members' => 0,
+                    'entrepreneurs' => 0,
+                    'ventures' => 0,
+                    'graduated' => 0,
+                    'genders' => [],
+                    'age_ranges' => [],
+                    'sectors' => [],
+                    'constituencies' => [],
+                ];
+            } elseif ($parent !== null && $map[$name]['parent'] === null) {
+                $map[$name]['parent'] = $parent;
+            }
+        };
 
         // Pull filtered users for member/entrepreneur metrics and cross-context counts.
         $usersQuery = DB::table('users as u')
@@ -174,9 +195,26 @@ final class DemographicsController extends Controller
             $rKey = (string) $user->role;
 
             if ($loc && isset($buckets[$loc['code']])) {
-                $buckets[$loc['code']]['members']++;
+                $code = $loc['code'];
+                $buckets[$code]['members']++;
                 if ($user->role === 'entrepreneur') {
-                    $buckets[$loc['code']]['entrepreneurs']++;
+                    $buckets[$code]['entrepreneurs']++;
+                }
+                if (! empty($loc['sub_county'])) {
+                    $subName = (string) $loc['sub_county'];
+                    $ensureArea($buckets[$code]['sub_counties'], $subName);
+                    $buckets[$code]['sub_counties'][$subName]['members']++;
+                    if ($user->role === 'entrepreneur') {
+                        $buckets[$code]['sub_counties'][$subName]['entrepreneurs']++;
+                    }
+                }
+                if (! empty($loc['constituency'])) {
+                    $constName = (string) $loc['constituency'];
+                    $ensureArea($buckets[$code]['constituencies'], $constName, $loc['sub_county'] ?? null);
+                    $buckets[$code]['constituencies'][$constName]['members']++;
+                    if ($user->role === 'entrepreneur') {
+                        $buckets[$code]['constituencies'][$constName]['entrepreneurs']++;
+                    }
                 }
             }
 
@@ -194,7 +232,21 @@ final class DemographicsController extends Controller
                     $bump($buckets[$code]['age_ranges'], $aKey);
                     $bump($buckets[$code]['roles'], $rKey);
                     if (! empty($loc['sub_county'])) {
-                        $bump($buckets[$code]['sub_counties'], $loc['sub_county']);
+                        $subName = (string) $loc['sub_county'];
+                        $ensureArea($buckets[$code]['sub_counties'], $subName);
+                        $buckets[$code]['sub_counties'][$subName]['count']++;
+                        $bump($buckets[$code]['sub_counties'][$subName]['genders'], $gKey);
+                        $bump($buckets[$code]['sub_counties'][$subName]['age_ranges'], $aKey);
+                        if (! empty($loc['constituency'])) {
+                            $bump($buckets[$code]['sub_counties'][$subName]['constituencies'], (string) $loc['constituency']);
+                        }
+                    }
+                    if (! empty($loc['constituency'])) {
+                        $constName = (string) $loc['constituency'];
+                        $ensureArea($buckets[$code]['constituencies'], $constName, $loc['sub_county'] ?? null);
+                        $buckets[$code]['constituencies'][$constName]['count']++;
+                        $bump($buckets[$code]['constituencies'][$constName]['genders'], $gKey);
+                        $bump($buckets[$code]['constituencies'][$constName]['age_ranges'], $aKey);
                     }
                 } else {
                     $unmapped++;
@@ -209,11 +261,31 @@ final class DemographicsController extends Controller
             $sKey = trim((string) ($venture->sector ?: 'Other'));
 
             if ($loc && isset($buckets[$loc['code']])) {
-                $buckets[$loc['code']]['ventures']++;
+                $code = $loc['code'];
+                $buckets[$code]['ventures']++;
                 if ($venture->graduated_at !== null) {
-                    $buckets[$loc['code']]['graduated']++;
+                    $buckets[$code]['graduated']++;
                 }
-                $bump($buckets[$loc['code']]['sectors'], $sKey);
+                $bump($buckets[$code]['sectors'], $sKey);
+
+                if (! empty($loc['sub_county'])) {
+                    $subName = (string) $loc['sub_county'];
+                    $ensureArea($buckets[$code]['sub_counties'], $subName);
+                    $buckets[$code]['sub_counties'][$subName]['ventures']++;
+                    if ($venture->graduated_at !== null) {
+                        $buckets[$code]['sub_counties'][$subName]['graduated']++;
+                    }
+                    $bump($buckets[$code]['sub_counties'][$subName]['sectors'], $sKey);
+                }
+                if (! empty($loc['constituency'])) {
+                    $constName = (string) $loc['constituency'];
+                    $ensureArea($buckets[$code]['constituencies'], $constName, $loc['sub_county'] ?? null);
+                    $buckets[$code]['constituencies'][$constName]['ventures']++;
+                    if ($venture->graduated_at !== null) {
+                        $buckets[$code]['constituencies'][$constName]['graduated']++;
+                    }
+                    $bump($buckets[$code]['constituencies'][$constName]['sectors'], $sKey);
+                }
             }
 
             if (in_array($metric, ['ventures', 'graduated'], true)) {
@@ -231,7 +303,21 @@ final class DemographicsController extends Controller
                     $bump($buckets[$code]['age_ranges'], $aKey);
                     $bump($buckets[$code]['roles'], (string) $venture->owner_role);
                     if (! empty($loc['sub_county'])) {
-                        $bump($buckets[$code]['sub_counties'], $loc['sub_county']);
+                        $subName = (string) $loc['sub_county'];
+                        $ensureArea($buckets[$code]['sub_counties'], $subName);
+                        $buckets[$code]['sub_counties'][$subName]['count']++;
+                        $bump($buckets[$code]['sub_counties'][$subName]['genders'], $gKey);
+                        $bump($buckets[$code]['sub_counties'][$subName]['age_ranges'], $aKey);
+                        if (! empty($loc['constituency'])) {
+                            $bump($buckets[$code]['sub_counties'][$subName]['constituencies'], (string) $loc['constituency']);
+                        }
+                    }
+                    if (! empty($loc['constituency'])) {
+                        $constName = (string) $loc['constituency'];
+                        $ensureArea($buckets[$code]['constituencies'], $constName, $loc['sub_county'] ?? null);
+                        $buckets[$code]['constituencies'][$constName]['count']++;
+                        $bump($buckets[$code]['constituencies'][$constName]['genders'], $gKey);
+                        $bump($buckets[$code]['constituencies'][$constName]['age_ranges'], $aKey);
                     }
                 } else {
                     $unmapped++;
@@ -252,6 +338,28 @@ final class DemographicsController extends Controller
             return $out;
         };
 
+        $formatAreas = static function (array $areas) use ($toSortedList): array {
+            $list = [];
+            foreach ($areas as $area) {
+                $list[] = [
+                    'name' => $area['name'],
+                    'sub_county' => $area['parent'],
+                    'count' => (int) $area['count'],
+                    'members' => (int) $area['members'],
+                    'entrepreneurs' => (int) $area['entrepreneurs'],
+                    'ventures' => (int) $area['ventures'],
+                    'graduated' => (int) $area['graduated'],
+                    'genders' => $area['genders'],
+                    'age_ranges' => $area['age_ranges'],
+                    'sectors' => $toSortedList($area['sectors']),
+                    'constituencies' => $toSortedList($area['constituencies']),
+                ];
+            }
+            usort($list, static fn (array $a, array $b) => $b['count'] <=> $a['count'] ?: strcmp($a['name'], $b['name']));
+
+            return $list;
+        };
+
         $countiesPayload = [];
         $countiesCovered = 0;
         $maxCountyCount = 0;
@@ -265,7 +373,8 @@ final class DemographicsController extends Controller
                     $topCounty = ['code' => $bucket['code'], 'name' => $bucket['name'], 'count' => $bucket['count']];
                 }
             }
-            $bucket['sub_counties'] = $toSortedList($bucket['sub_counties']);
+            $bucket['sub_counties'] = $formatAreas($bucket['sub_counties']);
+            $bucket['constituencies'] = $formatAreas($bucket['constituencies']);
             $bucket['sectors'] = $toSortedList($bucket['sectors']);
             $countiesPayload[] = $bucket;
         }

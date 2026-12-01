@@ -2,12 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\DeliverInstitutionEmail;
 use App\Models\User;
 use App\Notifications\CommunicationEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -80,34 +78,100 @@ final class InstitutionOperationsTest extends TestCase
             ->assertOk()->assertJsonPath('data.0.id', $venture);
     }
 
-    public function test_email_audience_and_history_are_scoped_and_queued_delivery_rechecks_membership(): void
+    public function test_institution_email_studio_is_strictly_scoped_to_university_and_hub_members(): void
     {
-        Bus::fake([DeliverInstitutionEmail::class]);
         Notification::fake();
         [$manager, $viewer, $member] = $this->institution('demo-university', 'university');
         [$hubManager, , $hubMember] = $this->institution('demo-hub', 'hub');
-        $path = '/api/v1/workspace/institutions/demo-university/emails';
-        $message = ['subject' => 'Welcome', 'body' => 'See you on campus.', 'user_ids' => [$member->id]];
-        $this->actingAs($viewer)->getJson($path)->assertForbidden();
-        $this->postJson($path, $message)->assertForbidden();
-        $this->actingAs($manager)->getJson($path)->assertOk()->assertJsonCount(1, 'data.members')
-            ->assertJsonPath('data.members.0.id', $member->id);
-        $this->postJson($path, [...$message, 'user_ids' => [$member->id, $hubMember->id]])->assertUnprocessable();
-        $this->postJson($path, $message)->assertAccepted()->assertJsonPath('data.recipient_count', 1);
-        $this->actingAs($hubManager)->getJson('/api/v1/workspace/institutions/demo-hub/emails')
-            ->assertOk()->assertJsonCount(0, 'data.history');
-        Bus::assertDispatchedTimes(DeliverInstitutionEmail::class, 1);
-        $job = Bus::dispatched(DeliverInstitutionEmail::class)->sole();
-        $job->handle();
-        $job->handle();
+        $outsider = User::factory()->create(['role' => 'guest']);
+
+        $schoolId = DB::table('institutions')->insertGetId([
+            'name' => 'Demo High', 'slug' => 'demo-high', 'kind' => 'high-school', 'status' => 'active',
+        ]);
+        $schoolAdmin = User::factory()->create(['role' => 'guest']);
+        DB::table('institution_access')->insert([
+            'institution_id' => $schoolId, 'user_id' => $schoolAdmin->id, 'access' => 'manage',
+        ]);
+
+        $base = '/api/v1/workspace/institutions/demo-university/communications';
+        $hubBase = '/api/v1/workspace/institutions/demo-hub/communications';
+
+        // View-only staff, cross-institution managers, and high schools are blocked.
+        $this->actingAs($viewer)->getJson($base.'/audience')->assertForbidden();
+        $this->actingAs($hubManager)->getJson($base.'/audience')->assertForbidden();
+        $this->actingAs($schoolAdmin)->getJson('/api/v1/workspace/institutions/demo-high/communications/audience')->assertNotFound();
+
+        // University manager sees ONLY their own institution's members.
+        $this->actingAs($manager)->getJson($base.'/audience')
+            ->assertOk()
+            ->assertJsonPath('data.total_users', 1)
+            ->assertJsonCount(1, 'data.users')
+            ->assertJsonPath('data.users.0.id', $member->id);
+
+        // Cannot broadcast to users outside their institution (422).
+        $this->actingAs($manager)->postJson($base.'/broadcast', [
+            'subject' => 'Welcome',
+            'body' => 'See you on campus.',
+            'channel' => 'both',
+            'selection_mode' => 'selected',
+            'user_ids' => [$member->id, $hubMember->id],
+        ])->assertUnprocessable()->assertJsonValidationErrors('user_ids');
+
+        $this->actingAs($manager)->postJson($base.'/broadcast', [
+            'subject' => 'Welcome',
+            'body' => 'See you on campus.',
+            'channel' => 'both',
+            'selection_mode' => 'selected',
+            'user_ids' => [$outsider->id],
+        ])->assertUnprocessable()->assertJsonValidationErrors('user_ids');
+
+        // Institution manager can create/edit/delete their own templates, but CANNOT edit/delete shared starter templates.
+        $templates = $this->actingAs($manager)->getJson($base.'/templates')->assertOk()->json('data');
+        $starterId = $templates[0]['id'];
+        $this->actingAs($manager)->patchJson($base."/templates/{$starterId}", [
+            'name' => 'Hijacked Starter', 'category' => 'general', 'subject' => 'Hi', 'body' => 'Body text',
+        ])->assertForbidden();
+        $this->actingAs($manager)->deleteJson($base."/templates/{$starterId}")->assertForbidden();
+
+        $ownTemplateId = $this->actingAs($manager)->postJson($base.'/templates', [
+            'name' => 'KCA Cohort Welcome',
+            'category' => 'incubation',
+            'subject' => 'Welcome to {{institution}}, {{first_name}}',
+            'body' => 'Orientation starts Monday at the innovation centre.',
+            'action_label' => 'Open Portal',
+            'action_url' => '/dashboard',
+        ])->assertCreated()->json('data.id');
+
+        // Another institution cannot edit or use this institution's private template.
+        $this->actingAs($hubManager)->patchJson($hubBase."/templates/{$ownTemplateId}", [
+            'name' => 'Cross Edit', 'category' => 'general', 'subject' => 'Hi', 'body' => 'Cross',
+        ])->assertForbidden();
+
+        // Broadcast to institution members succeeds and stays isolated from other institutions.
+        $dispatchId = $this->actingAs($manager)->postJson($base.'/broadcast', [
+            'subject' => 'Welcome {{first_name}}',
+            'body' => 'See you on campus at {{institution}}.',
+            'channel' => 'both',
+            'selection_mode' => 'selected',
+            'user_ids' => [$member->id],
+            'template_id' => $ownTemplateId,
+        ])->assertCreated()
+            ->assertJsonPath('data.recipient_count', 1)
+            ->assertJsonPath('data.sent_count', 1)
+            ->json('data.dispatch_id');
+
         Notification::assertSentToTimes($member, CommunicationEmail::class, 1);
         Notification::assertNotSentTo($hubMember, CommunicationEmail::class);
+        Notification::assertNotSentTo($outsider, CommunicationEmail::class);
 
-        $this->actingAs($manager)->postJson($path, $message)->assertAccepted();
-        DB::table('institution_memberships')->where('user_id', $member->id)->delete();
-        Bus::dispatched(DeliverInstitutionEmail::class)->last()->handle();
-        $this->getJson($path)->assertOk()->assertJsonPath('data.history.0.failed_count', 1);
-        Notification::assertSentToTimes($member, CommunicationEmail::class, 1);
+        // History & dispatch detail are strictly isolated per institution.
+        $this->actingAs($manager)->getJson($base.'/history')->assertOk()->assertJsonCount(1, 'data');
+        $this->actingAs($manager)->getJson($base."/history/{$dispatchId}")->assertOk()->assertJsonCount(1, 'data.recipients');
+        $this->actingAs($hubManager)->getJson($hubBase.'/history')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($hubManager)->getJson($hubBase."/history/{$dispatchId}")->assertNotFound();
+
+        // Manager can delete their own institution template.
+        $this->actingAs($manager)->deleteJson($base."/templates/{$ownTemplateId}")->assertOk();
     }
 
     private function institution(string $slug, string $kind): array

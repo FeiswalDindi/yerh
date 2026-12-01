@@ -10,7 +10,6 @@ use App\Http\Controllers\InstitutionAgreementController;
 use App\Http\Controllers\InstitutionCohortController;
 use App\Http\Controllers\InstitutionDirectoryController;
 use App\Http\Controllers\InstitutionIdentityController;
-use App\Http\Controllers\InstitutionCommunicationsController;
 use App\Http\Controllers\InstitutionOnboardingController;
 use App\Http\Controllers\InvestorController;
 use App\Http\Controllers\VentureController;
@@ -91,8 +90,18 @@ Route::prefix('api/v1/workspace')
             Route::post('/reviews/ventures/{id}', [VentureController::class, 'reviewInstitution'])->whereNumber('id');
             Route::get('/reviews/products', [VentureProductController::class, 'index']);
             Route::post('/reviews/products/{id}', [VentureProductController::class, 'reviewInstitution'])->whereNumber('id');
-            Route::get('/emails', [InstitutionCommunicationsController::class, 'index']);
-            Route::post('/emails', [InstitutionCommunicationsController::class, 'store'])
-                ->middleware('throttle:5,1,institution-email:');
+            Route::prefix('communications')->group(function () {
+                Route::get('/audience', [CommunicationsController::class, 'institutionAudience']);
+                Route::post('/broadcast', [CommunicationsController::class, 'institutionBroadcast'])
+                    ->middleware('throttle:10,1,institution-email:');
+                Route::get('/templates', [CommunicationsController::class, 'institutionTemplates']);
+                Route::post('/templates', [CommunicationsController::class, 'institutionSaveTemplate']);
+                Route::patch('/templates/{id}', [CommunicationsController::class, 'institutionUpdateTemplate'])->whereNumber('id');
+                Route::delete('/templates/{id}', [CommunicationsController::class, 'institutionDeleteTemplate'])->whereNumber('id');
+                Route::get('/history', [CommunicationsController::class, 'institutionHistory']);
+                Route::get('/history/{id}', [CommunicationsController::class, 'institutionDispatchDetail'])->whereNumber('id');
+                Route::get('/outbox', [CommunicationsController::class, 'institutionOutbox']);
+                Route::get('/outbox/{id}', [CommunicationsController::class, 'institutionOutboxDetail'])->whereNumber('id');
+            });
         });
     });

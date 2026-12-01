@@ -80,8 +80,13 @@ class AppServiceProvider extends ServiceProvider
 
                 $htmlBody = $event->message->getHtmlBody();
                 $textBody = $event->message->getTextBody();
+                $institutionHeader = $event->message->getHeaders()->get('X-YERH-Institution-Id')?->getBodyAsString();
+                $institutionId = is_string($institutionHeader) && ctype_digit(trim($institutionHeader)) && (int) trim($institutionHeader) > 0
+                    ? (int) trim($institutionHeader)
+                    : null;
 
                 DB::table('sent_emails')->insert([
+                    'institution_id' => $institutionId,
                     'to_email' => Str::limit(implode(', ', $toEmails) ?: 'noreply@yerh.org', 254, ''),
                     'to_name' => $toNames !== [] ? Str::limit(implode(', ', $toNames), 120, '') : null,
                     'from_email' => $fromEmail ?: Str::limit((string) config('mail.from.address', 'yerhdev@gmail.com'), 254, ''),

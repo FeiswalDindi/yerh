@@ -13,7 +13,7 @@ import { displayRoleLabel } from '../../../domain/roles';
 import { Header } from '../../../layout/Header';
 import { AccountLink } from '../../accounts/AccountLink';
 import { InstitutionDirectory, InstitutionPortal } from './InstitutionWorkspace';
-import { InstitutionEmails, InstitutionReviews } from './InstitutionOperations';
+import { InstitutionReviews } from './InstitutionOperations';
 import { SchoolCertificateQueue } from './SchoolResults';
 import {
   CourseAdministration,
@@ -297,7 +297,7 @@ function SessionDashboard() {
                 : []),
               ['Affiliation Requests', base + '&view=requests'],
               ['Venture & Listing Reviews', base + '&view=reviews'],
-              ...(access === 'manage' ? [['Communications / Emails', base + '&view=emails']] : []),
+              ...(access === 'manage' ? [['Emails', base + '&view=emails']] : []),
               ['Member Progress', base + '&view=progress'],
               ['Payments & Certificates', base + '&view=finance'],
             ];
@@ -326,7 +326,7 @@ function SessionDashboard() {
       : portalView === 'reviews'
         ? 'Venture & Listing Reviews'
         : portalView === 'emails'
-          ? 'Communications / Emails'
+          ? 'Emails'
           : portalView === 'requests'
             ? 'Affiliation Requests'
             : portalView === 'finance'
@@ -523,7 +523,11 @@ function SessionDashboard() {
             }
           />
         ) : portal.kind !== 'high-school' && portalView === 'emails' ? (
-          <InstitutionEmails key={portal.slug} slug={portal.slug} />
+          <CommunicationsWorkspace
+            key={portal.slug}
+            institutionSlug={portal.slug}
+            institutionName={portal.name}
+          />
         ) : (
           <InstitutionPortal key={portal.slug} institution={portal} admin={admin} />
         )

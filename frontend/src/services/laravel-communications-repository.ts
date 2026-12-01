@@ -4,6 +4,7 @@ export type AudienceFilterParams = {
   search?: string;
   role?: string;
   institution_id?: string;
+  cohort_id?: string;
   verified?: string;
   status?: string;
   venture?: string;
@@ -27,16 +28,26 @@ export interface AudienceMember {
   venture_count: number;
   venture_status: 'none' | 'pending' | 'approved' | 'rejected';
   venture_names: string[];
+  cohort_ids?: number[];
   incubation_status: 'none' | 'active' | 'graduated';
   event_ids: number[];
   course_count: number;
 }
 
 export interface AudiencePayload {
+  scope?: { institution_id: number; slug: string; name: string } | null;
   users: AudienceMember[];
   total_users: number;
   filters: {
     institutions: { id: number; name: string; kind: string; status: string }[];
+    cohorts?: {
+      id: number;
+      name: string;
+      status: string;
+      starts_on?: string;
+      ends_on?: string;
+      institution_name?: string;
+    }[];
     events: {
       id: number;
       title: string;
@@ -69,6 +80,8 @@ export type EmailTemplateCategory =
 
 export interface EmailTemplate {
   id: number;
+  institution_id?: number | null;
+  can_edit?: boolean;
   name: string;
   category: EmailTemplateCategory;
   subject: string;
@@ -148,26 +161,39 @@ function queryString(filters?: AudienceFilterParams): string {
   return encoded ? `?${encoded}` : '';
 }
 
+function commBase(institutionSlug?: string): string {
+  return institutionSlug
+    ? `/workspace/institutions/${encodeURIComponent(institutionSlug)}/communications`
+    : '/workspace/communications';
+}
+
 export const communicationsRepository = {
-  audience: async (filters?: AudienceFilterParams, signal?: AbortSignal) =>
+  audience: async (
+    filters?: AudienceFilterParams,
+    signal?: AbortSignal,
+    institutionSlug?: string,
+  ) =>
     (
       await laravelRequest<{ data: AudiencePayload }>(
-        `/workspace/communications/audience${queryString(filters)}`,
+        `${commBase(institutionSlug)}/audience${queryString(filters)}`,
         { signal },
       )
     ).data,
 
-  broadcast: async (payload: {
-    subject: string;
-    body: string;
-    channel: 'both' | 'email' | 'notification';
-    selection_mode: 'selected' | 'filtered' | 'all';
-    user_ids?: number[];
-    filters?: AudienceFilterParams;
-    template_id?: number | null;
-    action_label?: string;
-    action_url?: string;
-  }) =>
+  broadcast: async (
+    payload: {
+      subject: string;
+      body: string;
+      channel: 'both' | 'email' | 'notification';
+      selection_mode: 'selected' | 'filtered' | 'all';
+      user_ids?: number[];
+      filters?: AudienceFilterParams;
+      template_id?: number | null;
+      action_label?: string;
+      action_url?: string;
+    },
+    institutionSlug?: string,
+  ) =>
     (
       await laravelRequest<{
         data: {
@@ -177,7 +203,7 @@ export const communicationsRepository = {
           failed_count: number;
           channel: string;
         };
-      }>('/workspace/communications/broadcast', { method: 'POST', data: payload })
+      }>(`${commBase(institutionSlug)}/broadcast`, { method: 'POST', data: payload })
     ).data,
 
   replyToEnquiry: async (
@@ -197,9 +223,9 @@ export const communicationsRepository = {
       )
     ).data,
 
-  templates: async (signal?: AbortSignal) =>
+  templates: async (signal?: AbortSignal, institutionSlug?: string) =>
     (
-      await laravelRequest<{ data: EmailTemplate[] }>('/workspace/communications/templates', {
+      await laravelRequest<{ data: EmailTemplate[] }>(`${commBase(institutionSlug)}/templates`, {
         signal,
       })
     ).data,
@@ -214,45 +240,51 @@ export const communicationsRepository = {
       action_url?: string | null;
     },
     id?: number,
+    institutionSlug?: string,
   ) =>
     (
       await laravelRequest<{ data: EmailTemplate }>(
-        id ? `/workspace/communications/templates/${id}` : '/workspace/communications/templates',
+        id
+          ? `${commBase(institutionSlug)}/templates/${id}`
+          : `${commBase(institutionSlug)}/templates`,
         { method: id ? 'PATCH' : 'POST', data: payload },
       )
     ).data,
 
-  deleteTemplate: async (id: number) =>
+  deleteTemplate: async (id: number, institutionSlug?: string) =>
     laravelRequest<{ data: { id: number; deleted: boolean } }>(
-      `/workspace/communications/templates/${id}`,
+      `${commBase(institutionSlug)}/templates/${id}`,
       { method: 'DELETE' },
     ),
 
-  history: async (signal?: AbortSignal) =>
+  history: async (signal?: AbortSignal, institutionSlug?: string) =>
     (
-      await laravelRequest<{ data: CommunicationDispatch[] }>('/workspace/communications/history', {
-        signal,
-      })
+      await laravelRequest<{ data: CommunicationDispatch[] }>(
+        `${commBase(institutionSlug)}/history`,
+        {
+          signal,
+        },
+      )
     ).data,
 
-  dispatchDetail: async (id: number, signal?: AbortSignal) =>
+  dispatchDetail: async (id: number, signal?: AbortSignal, institutionSlug?: string) =>
     (
       await laravelRequest<{ data: DispatchDetailPayload }>(
-        `/workspace/communications/history/${id}`,
+        `${commBase(institutionSlug)}/history/${id}`,
         { signal },
       )
     ).data,
 
-  outbox: async (signal?: AbortSignal) =>
+  outbox: async (signal?: AbortSignal, institutionSlug?: string) =>
     (
-      await laravelRequest<{ data: SentEmailSummary[] }>('/workspace/communications/outbox', {
+      await laravelRequest<{ data: SentEmailSummary[] }>(`${commBase(institutionSlug)}/outbox`, {
         signal,
       })
     ).data,
 
-  outboxDetail: async (id: number, signal?: AbortSignal) =>
+  outboxDetail: async (id: number, signal?: AbortSignal, institutionSlug?: string) =>
     (
-      await laravelRequest<{ data: SentEmailDetail }>(`/workspace/communications/outbox/${id}`, {
+      await laravelRequest<{ data: SentEmailDetail }>(`${commBase(institutionSlug)}/outbox/${id}`, {
         signal,
       })
     ).data,
