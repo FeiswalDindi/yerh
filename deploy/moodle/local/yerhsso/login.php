@@ -162,6 +162,10 @@ header('Pragma: no-cache');
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Opening YERH Learning…</title>
+  <link rel="icon" href="/local/yerhsso/pix/favicon.ico" sizes="any">
+  <link rel="icon" href="/local/yerhsso/pix/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/local/yerhsso/pix/yerh-favicon-round.png" type="image/png">
+  <link rel="apple-touch-icon" href="/local/yerhsso/pix/yerh-favicon-round.png">
   <script>
     (function () {
       try {

@@ -534,3 +534,28 @@
   background: #ffffff;
   border-color: var(--yerh-border);
 }
+
+:root[data-dashboard-theme='dark'] .course-certificate-section,
+:root[data-dashboard-theme='dark'] .course-certificate-pillar,
+:root[data-dashboard-theme='dark'] .course-certificate-cta-bar,
+:root[data-dashboard-theme='dark'] .course-certificate-digital-bar,
+:root[data-dashboard-theme='dark'] .course-delivery-summary,
+:root[data-dashboard-theme='dark'] .course-delivery-form {
+  background: var(--yerh-card-surface);
+  border-color: var(--yerh-border);
+}
+
+:root[data-dashboard-theme='dark'] .course-certificate-header h2,
+:root[data-dashboard-theme='dark'] .course-certificate-pillar strong,
+:root[data-dashboard-theme='dark'] .course-delivery-summary-head strong,
+:root[data-dashboard-theme='dark'] .course-delivery-form-head h3,
+:root[data-dashboard-theme='dark'] .course-delivery-grid label {
+  color: var(--yerh-ink);
+}
+
+:root[data-dashboard-theme='dark'] .course-delivery-grid input,
+:root[data-dashboard-theme='dark'] .course-delivery-steps li {
+  background: var(--workspace-subtle);
+  border-color: var(--yerh-border);
+  color: var(--yerh-ink);
+}

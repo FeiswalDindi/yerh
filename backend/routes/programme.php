@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CohortWaitlistController;
 use App\Http\Controllers\MarketplaceSectorController;
 use App\Http\Controllers\IncubationController;
 use App\Http\Controllers\IncubationStageController;
@@ -10,6 +11,7 @@ use App\Http\Middleware\VerifiedWorkspaceAccount;
 use Illuminate\Support\Facades\Route;
 
 Route::get('api/v1/marketplace-sectors', [MarketplaceSectorController::class, 'index']);
+Route::post('api/v1/incubation/cohort-waitlist', [CohortWaitlistController::class, 'store'])->middleware('throttle:10,1');
 
 Route::prefix('api/v1/marketplace')->middleware('throttle:60,1')->group(function () {
     Route::get('/', [VentureProductController::class, 'publicIndex']);
@@ -22,6 +24,7 @@ Route::prefix('api/v1/workspace')
         Route::post('/marketplace-sectors', [MarketplaceSectorController::class, 'save']);
         Route::post('/marketplace-sectors/{id}/image', [MarketplaceSectorController::class, 'save'])->whereNumber('id');
         Route::get('/incubation', [IncubationController::class, 'index']);
+        Route::get('/cohort-waitlist', [CohortWaitlistController::class, 'index']);
         Route::get('/incubation/{id}', [IncubationController::class, 'show'])->whereNumber('id');
         Route::post('/ventures/{ventureId}/launch', [IncubationController::class, 'launch'])->whereNumber('ventureId');
         Route::post('/incubation/{id}/mentor', [IncubationController::class, 'assign'])->whereNumber('id');

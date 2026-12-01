@@ -15,6 +15,8 @@ export interface LaravelProfile {
   last_name?: string;
   email: string;
   location: string;
+  gender?: string;
+  age_range?: string;
   headline: string;
   bio: string;
   email_verified: boolean;
@@ -34,6 +36,8 @@ type AccountInput = {
   password: string;
   institution?: string;
   location?: string;
+  gender?: string;
+  age_range?: string;
   remember?: boolean;
   name?: string;
   first_name?: string;
@@ -122,6 +126,8 @@ export const localLaravelIdentity = {
     last_name?: string;
     name: string;
     location: string;
+    gender?: string;
+    age_range?: string;
     headline: string;
     bio: string;
   }) {

@@ -229,6 +229,8 @@ export function GuestAccountHub({
                 name: profile.name,
                 email: profile.email,
                 location: profile.location ?? '',
+                gender: profile.gender ?? '',
+                age_range: profile.age_range ?? '',
                 headline: profile.headline ?? '',
                 bio: profile.bio ?? '',
               }}

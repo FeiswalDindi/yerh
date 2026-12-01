@@ -41,10 +41,16 @@ supervisorctl restart yerh-queue-worker:* || true
 if [ -d /var/www/moodle/public ] && { [ "${2:-}" = "--sync-moodle" ] || git -C /var/www/yerh diff --name-only "$PREV_HEAD" HEAD -- deploy/moodle/ | grep -q .; }; then
   mkdir -p /var/www/moodle/public/local/yerhsso/pix
   cp -a /var/www/yerh/deploy/moodle/local/yerhsso/. /var/www/moodle/public/local/yerhsso/
+  if [ -f /var/www/yerh/deploy/moodle/local/yerhsso/pix/favicon.ico ]; then
+    cp -f /var/www/yerh/deploy/moodle/local/yerhsso/pix/favicon.ico /var/www/moodle/public/favicon.ico
+    if [ -d /var/www/moodle/public/theme/boost/pix ]; then
+      cp -f /var/www/yerh/deploy/moodle/local/yerhsso/pix/favicon.ico /var/www/moodle/public/theme/boost/pix/favicon.ico
+    fi
+  fi
   cp -f /var/www/yerh/deploy/moodle/templates/loginform.mustache /var/www/moodle/public/lib/templates/loginform.mustache
   mkdir -p /var/www/moodle/public/theme/boost/templates/core
   cp -a /var/www/yerh/deploy/moodle/theme/boost/templates/core/. /var/www/moodle/public/theme/boost/templates/core/
-  chown -R www-data:www-data /var/www/moodle/public/local/yerhsso /var/www/moodle/public/lib/templates/loginform.mustache /var/www/moodle/public/theme/boost/templates/core
+  chown -R www-data:www-data /var/www/moodle/public/local/yerhsso /var/www/moodle/public/lib/templates/loginform.mustache /var/www/moodle/public/theme/boost/templates/core /var/www/moodle/public/favicon.ico
   sudo -u www-data php /var/www/yerh/deploy/moodle/apply-yerh-moodle-theme.php /var/www/moodle
   sudo -u www-data php /var/www/moodle/admin/cli/purge_caches.php
   echo "MOODLE_SYNC_COMPLETE"

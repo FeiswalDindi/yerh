@@ -12,6 +12,7 @@ final class UserDirectorySpreadsheet
 
     private const COLUMNS = [
         'Name' => 30, 'Email' => 44, 'Role' => 25, 'Institution' => 30, 'Location' => 22,
+        'Gender' => 18, 'Age range' => 15,
         'Account status' => 18, 'Email verified' => 17, 'Google linked' => 17,
         'Moodle linked' => 17, 'Joined (UTC)' => 24,
     ];
@@ -75,9 +76,24 @@ final class UserDirectorySpreadsheet
         $row = 1;
         $data = $this->row($row, array_keys(self::COLUMNS));
         foreach ($users as $user) {
+            $gender = match ($user['gender'] ?? '') {
+                'female' => 'Female',
+                'male' => 'Male',
+                'non_binary' => 'Non-binary',
+                'prefer_not_to_say' => 'Prefer not to say',
+                default => '',
+            };
+            $ageRange = match ($user['age_range'] ?? '') {
+                'under_18' => 'Under 18',
+                '18_24' => '18-24',
+                '25_34' => '25-34',
+                '35_44' => '35-44',
+                '45_plus' => '45+',
+                default => '',
+            };
             $data .= $this->row(++$row, [
                 $user['name'], $user['email'], $user['role'], $user['institution_name'] ?? 'Independent',
-                $user['location'] ?? '', $user['suspended_at'] ? 'Suspended' : 'Active',
+                $user['location'] ?? '', $gender, $ageRange, $user['suspended_at'] ? 'Suspended' : 'Active',
                 $user['email_verified_at'] ? 'Yes' : 'No', $user['google_connected'] ? 'Yes' : 'No',
                 $user['moodle_linked'] ? 'Yes' : 'No', $user['created_at'] ?? '',
             ]);
@@ -86,7 +102,7 @@ final class UserDirectorySpreadsheet
         return "<worksheet xmlns=\"$namespace\"><sheetViews><sheetView workbookViewId=\"0\">"
             .'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
             .'</sheetView></sheetViews>'
-            ."<cols>$columns</cols><sheetData>$data</sheetData><autoFilter ref=\"A1:J$row\"/></worksheet>";
+            ."<cols>$columns</cols><sheetData>$data</sheetData><autoFilter ref=\"A1:L$row\"/></worksheet>";
     }
 
     private function row(int $number, array $values): string

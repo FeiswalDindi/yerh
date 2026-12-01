@@ -225,4 +225,38 @@ final class IdentityTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('password');
         $this->assertGuest();
     }
+
+    public function test_register_and_profile_update_persist_gender_and_age_range(): void
+    {
+        Notification::fake();
+
+        $this->postJson(self::API.'/register', [
+            'first_name' => 'Amina',
+            'last_name' => 'Ochieng',
+            'email' => 'amina@example.test',
+            'password' => 'StrongPass123',
+            'password_confirmation' => 'StrongPass123',
+            'location' => 'Kisumu',
+            'gender' => 'female',
+            'age_range' => '18_24',
+            'terms' => true,
+        ])->assertCreated()
+            ->assertJsonPath('data.gender', 'female')
+            ->assertJsonPath('data.age_range', '18_24');
+
+        $user = User::query()->where('email', 'amina@example.test')->sole();
+        $user->markEmailAsVerified();
+
+        $this->actingAs($user->fresh())->patchJson(self::API.'/me', [
+            'first_name' => 'Amina',
+            'last_name' => 'Ochieng',
+            'location' => 'Nairobi',
+            'gender' => 'prefer_not_to_say',
+            'age_range' => '25_34',
+            'headline' => 'Social entrepreneur',
+            'bio' => 'Building sustainable agriculture tools for East African youth.',
+        ])->assertOk()
+            ->assertJsonPath('data.gender', 'prefer_not_to_say')
+            ->assertJsonPath('data.age_range', '25_34');
+    }
 }

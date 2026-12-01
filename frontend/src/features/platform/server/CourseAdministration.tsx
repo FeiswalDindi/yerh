@@ -10,6 +10,7 @@ import {
 } from '../../../services/laravel-learning-repository';
 import { WorkspaceTable, WorkspaceTabs } from '../workspace/WorkspaceControls';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
+import { CertificateFulfillmentQueue } from './CertificateFulfillmentQueue';
 import { shillings } from './LearningWorkspace';
 import {
   DecisionAction,
@@ -925,6 +926,11 @@ export function CourseAdministration({
             id: 'enrolments',
             label: 'Enrolments & certificates',
             content: <CourseEnrolmentRegistry />,
+          },
+          {
+            id: 'deliveries',
+            label: 'Print & dispatch',
+            content: <CertificateFulfillmentQueue />,
           },
           {
             id: 'royalties',

@@ -261,6 +261,19 @@ export const laravelProgramme = {
   certificates: (signal?: AbortSignal) => get<Certificate[]>('venture-certificates', signal),
   issueCertificate: (id: number, kind: CredentialKind) =>
     write(`incubation/${id}/certificates/${kind}`, {}),
+  joinCohortWaitlist: async (data: {
+    cohort_key: string;
+    cohort_title: string;
+    institution_slug?: string;
+    name: string;
+    email: string;
+    notes?: string;
+  }) =>
+    (
+      await laravelRequest<{
+        data: { id: number; already_registered: boolean; message: string };
+      }>('/incubation/cohort-waitlist', { method: 'POST', data })
+    ).data,
 };
 
 export async function publicMarketplace(signal?: AbortSignal, category?: string | null) {

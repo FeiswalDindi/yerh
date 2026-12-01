@@ -2,6 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, Download, ExternalLink, Filter } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { dashboardTitles } from '../../dashboard/dashboard-overview';
+import {
+  AGE_RANGE_OPTIONS,
+  GENDER_OPTIONS,
+  ageRangeLabel,
+  genderLabel,
+} from '../../../domain/demographics';
 import { roleLabels, type Role } from '../../../domain/roles';
 import type { LaravelProfile } from '../../../services/laravel-identity-repository';
 import { learningRepository } from '../../../services/laravel-learning-repository';
@@ -196,6 +202,8 @@ type UserFilters = {
     | 'incubation_active'
     | 'incubation_graduated';
   location: string;
+  gender: string;
+  ageRange: string;
   sort: UserSort;
 };
 
@@ -208,6 +216,8 @@ const EMPTY_USER_FILTERS: UserFilters = {
   authSync: 'all',
   journey: 'all',
   location: 'all',
+  gender: 'all',
+  ageRange: 'all',
   sort: 'newest',
 };
 
@@ -289,6 +299,8 @@ export function AccountDirectory({ actor }: { actor: number }) {
     if (filters.authSync !== 'all') count++;
     if (filters.journey !== 'all') count++;
     if (filters.location !== 'all') count++;
+    if (filters.gender !== 'all') count++;
+    if (filters.ageRange !== 'all') count++;
     return count;
   }, [filters]);
 
@@ -303,6 +315,8 @@ export function AccountDirectory({ actor }: { actor: number }) {
           roleLabels[u.role] ?? u.role,
           u.institution_name ?? '',
           u.location ?? '',
+          genderLabel(u.gender),
+          ageRangeLabel(u.age_range),
         ]
           .join(' ')
           .toLowerCase();
@@ -349,6 +363,18 @@ export function AccountDirectory({ actor }: { actor: number }) {
         filters.location !== 'all' &&
         (u.location ?? '').trim().toLowerCase() !== filters.location.toLowerCase()
       ) {
+        return false;
+      }
+
+      if (filters.gender === 'unspecified') {
+        if (u.gender) return false;
+      } else if (filters.gender !== 'all' && (u.gender ?? '') !== filters.gender) {
+        return false;
+      }
+
+      if (filters.ageRange === 'unspecified') {
+        if (u.age_range) return false;
+      } else if (filters.ageRange !== 'all' && (u.age_range ?? '') !== filters.ageRange) {
         return false;
       }
 
@@ -573,6 +599,38 @@ export function AccountDirectory({ actor }: { actor: number }) {
                     ))}
                   </select>
                 </label>
+
+                <label>
+                  Gender
+                  <select
+                    value={filters.gender}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, gender: e.target.value }))}
+                  >
+                    <option value="all">All genders</option>
+                    <option value="unspecified">Not specified</option>
+                    {GENDER_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Age range
+                  <select
+                    value={filters.ageRange}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, ageRange: e.target.value }))}
+                  >
+                    <option value="all">All age ranges</option>
+                    <option value="unspecified">Not specified</option>
+                    {AGE_RANGE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
             )}
           </div>
@@ -607,9 +665,18 @@ export function AccountDirectory({ actor }: { actor: number }) {
             columns={['Member', 'Email', 'Role & Institution', 'Status', 'Action']}
             rows={filteredUsers.map((u) => {
               const joined = formatJoinedDate(u.created_at);
+              const genderText = genderLabel(u.gender);
+              const ageRangeText = ageRangeLabel(u.age_range);
               return {
                 id: String(u.id),
-                search: [u.name, u.email, roleLabels[u.role], u.institution_name ?? ''].join(' '),
+                search: [
+                  u.name,
+                  u.email,
+                  roleLabels[u.role],
+                  u.institution_name ?? '',
+                  genderText,
+                  ageRangeText,
+                ].join(' '),
                 cells: [
                   <div className="users-member-cell">
                     <strong>{u.name}</strong>
@@ -619,6 +686,8 @@ export function AccountDirectory({ actor }: { actor: number }) {
                       )}
                       {u.google_connected && <span className="users-badge">Google</span>}
                       {u.moodle_linked && <span className="users-badge">Moodle</span>}
+                      {genderText && <span className="users-badge">{genderText}</span>}
+                      {ageRangeText && <span className="users-badge">{ageRangeText}</span>}
                       {u.location && <span className="users-meta-text">{u.location}</span>}
                       {joined && <span className="users-meta-text">Joined {joined}</span>}
                     </div>

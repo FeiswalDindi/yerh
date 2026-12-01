@@ -39,16 +39,28 @@ $inlineLogoSrc = is_file($emblemWebp)
     : '/local/yerhsso/pix/yerh-logo-224.webp';
 
 $baseUrl = htmlspecialchars(rtrim((string) $CFG->wwwroot, '/'), ENT_QUOTES, 'UTF-8');
+$faviconIco = $baseUrl . '/local/yerhsso/pix/favicon.ico';
 $faviconSvg = $baseUrl . '/local/yerhsso/pix/favicon.svg';
 $faviconRoundPng = $baseUrl . '/local/yerhsso/pix/yerh-favicon-round.png';
 $logoPng = $baseUrl . '/local/yerhsso/pix/yerh-logo.png';
 $brandMetaHead = <<<HTML
 
 <!-- yerh-moodle-brand-meta -->
-<link rel="icon" href="{$faviconSvg}" type="image/svg+xml" />
-<link rel="icon" href="{$faviconRoundPng}" type="image/png" />
-<link rel="shortcut icon" href="{$faviconRoundPng}" type="image/png" />
-<link rel="apple-touch-icon" href="{$faviconRoundPng}" />
+<script>
+(function () {
+  var links = document.querySelectorAll('head link[rel*="icon"]');
+  for (var i = 0; i < links.length; i++) {
+    if (!links[i].hasAttribute('data-yerh-icon')) {
+      links[i].parentNode && links[i].parentNode.removeChild(links[i]);
+    }
+  }
+})();
+</script>
+<link rel="icon" data-yerh-icon="1" href="{$faviconIco}" sizes="any" />
+<link rel="icon" data-yerh-icon="1" href="{$faviconSvg}" type="image/svg+xml" />
+<link rel="icon" data-yerh-icon="1" href="{$faviconRoundPng}" type="image/png" />
+<link rel="shortcut icon" data-yerh-icon="1" href="{$faviconIco}" />
+<link rel="apple-touch-icon" data-yerh-icon="1" href="{$faviconRoundPng}" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="YERH Learning" />
 <meta property="og:title" content="YERH Learning — Courses & Incubation Pathways" />
@@ -915,6 +927,10 @@ html:not([data-yerh-theme="dark"]) .navbar.fixed-top.bg-white {
   border-bottom: 1px solid #b7c5d9 !important;
   box-shadow: 0 1px 0 rgba(25, 44, 87, 0.05) !important;
 }
+nav.navbar a.navbar-brand img.logo,
+header.navbar a.navbar-brand img.logo {
+  border-radius: 50%;
+}
 
 /* Mobile-only Moodle App onboarding prompt banner */
 .yerh-moodle-app-banner {
@@ -1643,7 +1659,17 @@ $yerhChromeFooter = <<<HTML
     keepDrawersAboveFooter(footer);
   }
 
+  function bindNavbarLogoToHub() {
+    var brandLinks = document.querySelectorAll('nav.navbar a.navbar-brand, header.navbar a.navbar-brand');
+    for (var i = 0; i < brandLinks.length; i++) {
+      brandLinks[i].setAttribute('href', HUB_URL + '/');
+      brandLinks[i].setAttribute('title', 'Back to YERH Hub');
+      brandLinks[i].setAttribute('aria-label', 'Back to Youth Entrepreneurship Resource Hub');
+    }
+  }
+
   function initChrome() {
+    bindNavbarLogoToHub();
     bindLoginSsoCapture();
     mountMobileAppBanner();
     mountWebFooter();
@@ -1674,7 +1700,9 @@ $roundFaviconSource = $pixDir . '/yerh-favicon-round.png';
 $fs = get_file_storage();
 $syscontext = context_system::instance();
 
-if (is_file($logoSource)) {
+$navbarLogoFile = is_file($roundFaviconSource) ? $roundFaviconSource : $logoSource;
+$navbarLogoName = is_file($roundFaviconSource) ? 'yerh-favicon-round.png' : 'yerh-logo.png';
+if (is_file($navbarLogoFile)) {
     foreach (['logo', 'logocompact'] as $area) {
         $fs->delete_area_files($syscontext->id, 'core_admin', $area, 0);
         $fs->create_file_from_pathname([
@@ -1683,9 +1711,9 @@ if (is_file($logoSource)) {
             'filearea'  => $area,
             'itemid'    => 0,
             'filepath'  => '/',
-            'filename'  => 'yerh-logo.png',
-        ], $logoSource);
-        set_config($area, '/yerh-logo.png', 'core_admin');
+            'filename'  => $navbarLogoName,
+        ], $navbarLogoFile);
+        set_config($area, '/' . $navbarLogoName, 'core_admin');
     }
 }
 

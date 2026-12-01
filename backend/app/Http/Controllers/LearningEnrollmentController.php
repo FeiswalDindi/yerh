@@ -134,10 +134,18 @@ final class LearningEnrollmentController extends Controller
 
         $enrolmentPayload = null;
         if ($enrolment) {
+            $delivery = DB::table('certificate_delivery_requests')
+                ->where('enrolment_id', $enrolment->id)
+                ->first([
+                    'id', 'recipient_name', 'phone', 'county', 'town_city', 'delivery_address',
+                    'postal_code', 'delivery_notes', 'status', 'courier_name', 'tracking_number',
+                    'admin_notes', 'printed_at', 'dispatched_at', 'delivered_at', 'created_at', 'updated_at',
+                ]);
             $enrolmentPayload = [
                 ...Arr::only((array) $enrolment, ['id', 'payment_status', 'payment_reference', 'payment_note', 'completed_at', 'certificate_id', 'moodle_enrolled_at', 'moodle_progress', 'moodle_synced_at']),
                 'has_receipt' => ! empty($enrolment->receipt_path),
                 'moodle_launch_url' => $launchUrl,
+                'delivery' => $delivery,
             ];
         }
 

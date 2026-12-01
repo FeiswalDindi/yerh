@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CircleAlert, MailCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLaravelSession } from '../../app/useLaravelSession';
+import { AGE_RANGE_OPTIONS, GENDER_OPTIONS } from '../../domain/demographics';
 import {
   localLaravelIdentity,
   type InstitutionChoice,
@@ -221,6 +222,8 @@ export function LaravelAccountForm({
               last_name: lastName,
               name: `${firstName} ${lastName}`.trim(),
               location: location.trim() || undefined,
+              gender: field('gender') || undefined,
+              age_range: field('age_range') || undefined,
               institution: selectedInstitution || undefined,
               password_confirmation: field('password_confirmation'),
               terms: data.get('terms') === 'on',
@@ -568,6 +571,30 @@ export function LaravelAccountForm({
                     placeholder="e.g. Nairobi"
                   />
                 </label>
+                <div className="account-field-row">
+                  <label className="account-field">
+                    Gender
+                    <select name="gender" defaultValue="">
+                      <option value="">Select gender</option>
+                      {GENDER_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="account-field">
+                    Age range
+                    <select name="age_range" defaultValue="">
+                      <option value="">Select age range</option>
+                      {AGE_RANGE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
               </>
             )}
             <PasswordField

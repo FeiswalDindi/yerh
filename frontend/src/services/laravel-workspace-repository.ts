@@ -175,6 +175,8 @@ export const laravelWorkspace = {
         email: string;
         role: import('../domain/roles').Role;
         location?: string | null;
+        gender?: string | null;
+        age_range?: string | null;
         email_verified_at: string | null;
         suspended_at: string | null;
         google_connected?: boolean;

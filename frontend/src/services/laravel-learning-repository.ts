@@ -38,6 +38,36 @@ export type CourseOverviewSection = {
   activities: { name: string; type: string }[];
 };
 
+export type CertificateDeliveryRecord = {
+  id: number;
+  recipient_name: string;
+  phone: string;
+  county: string;
+  town_city: string;
+  delivery_address: string;
+  postal_code?: string | null;
+  delivery_notes?: string | null;
+  status: 'requested' | 'printing' | 'dispatched' | 'delivered';
+  courier_name?: string | null;
+  tracking_number?: string | null;
+  admin_notes?: string | null;
+  printed_at?: string | null;
+  dispatched_at?: string | null;
+  delivered_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type AdminCertificateDelivery = CertificateDeliveryRecord & {
+  learner_name: string;
+  learner_email: string;
+  course_title?: string | null;
+  course_slug?: string | null;
+  completed_at?: string | null;
+  certificate_id?: string | null;
+  issued_at?: string | null;
+};
+
 export type CourseDetail = {
   course: CourseOffer;
   enrolment: {
@@ -52,6 +82,7 @@ export type CourseDetail = {
     moodle_progress?: number | null;
     moodle_synced_at?: string | null;
     moodle_launch_url?: string | null;
+    delivery?: CertificateDeliveryRecord | null;
   } | null;
   lessons: { id: number; title: string; content?: string | null; url?: string | null }[];
   completed: number[];
@@ -214,6 +245,41 @@ export const learningRepository = {
     write('/registry/' + id + '/payment', { decision, note }),
   issue: (id: number) => write('/registry/' + id + '/certificate'),
   certificate: (uuid: string) => apiUrl('/learning/certificates/' + uuid),
+  requestCertificateDelivery: async (
+    slug: string,
+    data: {
+      recipient_name: string;
+      phone: string;
+      county: string;
+      town_city: string;
+      delivery_address: string;
+      postal_code?: string;
+      delivery_notes?: string;
+    },
+  ) =>
+    (
+      await (write(coursePath(slug) + '/certificate-delivery', data) as Promise<{
+        data: CertificateDeliveryRecord;
+      }>)
+    ).data,
+  certificateDeliveries: (signal?: AbortSignal) =>
+    get<AdminCertificateDelivery[]>('/certificate-deliveries', signal),
+  updateCertificateDelivery: async (
+    id: number,
+    data: {
+      status: string;
+      courier_name?: string;
+      tracking_number?: string;
+      admin_notes?: string;
+    },
+  ) =>
+    (
+      await (write('/certificate-deliveries/' + id, data, 'PATCH') as Promise<{
+        data: AdminCertificateDelivery;
+      }>)
+    ).data,
+  certificatePrintSheetUrl: (id: number) =>
+    apiUrl('/learning/certificate-deliveries/' + id + '/print-sheet'),
   authoring: (signal?: AbortSignal) =>
     get<{
       rows: CourseDraft[];

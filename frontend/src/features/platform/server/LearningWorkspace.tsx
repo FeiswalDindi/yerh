@@ -12,7 +12,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { laravelWorkspace } from '../../../services/laravel-workspace-repository';
 import { laravelProgramme } from '../../../services/laravel-programme-repository';
 import { MpesaInstructionsBox } from './ProgrammeFinance';
@@ -29,6 +29,7 @@ import { usePageTitle } from '../../../shared/usePageTitle';
 import { youtubeEmbedUrl } from '../../../domain/media';
 import { AccountLink } from '../../accounts/AccountLink';
 import { ApplyForIncubationAction } from './AffiliationWorkspace';
+import { CourseCertificateCard } from './CourseCertificateCard';
 import { MoodleAppConnect } from './MoodleAppConnect';
 import {
   fieldValue,
@@ -40,7 +41,7 @@ import {
 export const shillings = (value: number | string) => 'KES ' + Number(value).toLocaleString('en-KE');
 const charge = (course: CourseOffer) => course.price - course.discount;
 const courseIcons = [BookOpen, TrendingUp, Compass, Layers] as const;
-type CourseTabFilter = 'all' | 'enrolled' | 'free' | 'paid';
+type CourseTabFilter = 'all' | 'enrolled';
 
 function FounderPathwayCard() {
   const paths = useWorkspaceRecords(laravelProgramme.paths);
@@ -113,6 +114,7 @@ function FounderPathwayCard() {
 
 function CourseCatalogue() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const dashboard = pathname.startsWith('/dashboard/');
   usePageTitle(dashboard ? 'Courses' : 'YERH LMS — Online Entrepreneurship Courses', {
     description:
@@ -140,8 +142,6 @@ function CourseCatalogue() {
   const myCoursesCount = allCourses.filter(
     (c) => c.enrolment_status === 'confirmed' || c.enrolment_status === 'pending',
   ).length;
-  const freeCount = allCourses.filter((c) => charge(c) <= 0).length;
-  const paidCount = allCourses.filter((c) => charge(c) > 0).length;
 
   const term = query.trim().toLocaleLowerCase();
   const filtered = allCourses.filter((course) => {
@@ -152,8 +152,6 @@ function CourseCatalogue() {
     ) {
       return false;
     }
-    if (tab === 'free' && charge(course) > 0) return false;
-    if (tab === 'paid' && charge(course) <= 0) return false;
     if (level && course.level !== level) return false;
     if (term) {
       const hay = `${course.title} ${course.description} ${course.level}`.toLocaleLowerCase();
@@ -164,7 +162,15 @@ function CourseCatalogue() {
 
   const directoryContent = (
     <div className="learning-hub-stack" aria-label="Courses directory">
-      <section className="learning-pathway-banner" aria-labelledby="incubation-catalogue-title">
+      <section
+        className="learning-pathway-banner learning-pathway-banner--navy"
+        aria-labelledby="incubation-catalogue-title"
+        onClick={(event) => {
+          const target = event.target as HTMLElement | null;
+          if (target?.closest('a, button, dialog, input, select, textarea, form')) return;
+          navigate('/incubation-pathway');
+        }}
+      >
         <div className="learning-pathway-info">
           <div className="learning-pathway-head">
             <span className="learning-pathway-icon" aria-hidden="true">
@@ -172,20 +178,30 @@ function CourseCatalogue() {
             </span>
             <div>
               <p className="eyebrow">Venture development</p>
-              <h2 id="incubation-catalogue-title">Incubation pathway</h2>
+              <h2 id="incubation-catalogue-title">
+                <Link to="/incubation-pathway" className="learning-pathway-title-link">
+                  Incubation pathway
+                </Link>
+              </h2>
             </div>
           </div>
           <p className="learning-pathway-copy">
-            Develop a venture through three structured stages with mentor guidance and assessment.
+            Develop a venture through three structured stages with mentor guidance, institutional
+            cohorts, and verified credentials.
           </p>
+          <Link to="/incubation-pathway" className="learning-pathway-explore-link">
+            Explore pathway, enrolment &amp; cohorts <ArrowRight size={15} aria-hidden="true" />
+          </Link>
         </div>
-        {founder ? (
-          <FounderPathwayCard />
-        ) : (
-          <div className="learning-pathway-actions">
-            <ApplyForIncubationAction />
-          </div>
-        )}
+        <div className="learning-pathway-right" onClick={(event) => event.stopPropagation()}>
+          {founder ? (
+            <FounderPathwayCard />
+          ) : (
+            <div className="learning-pathway-actions">
+              <ApplyForIncubationAction />
+            </div>
+          )}
+        </div>
       </section>
 
       <MoodleAppConnect variant="banner" />
@@ -211,22 +227,6 @@ function CourseCatalogue() {
                 My courses <span>{myCoursesCount}</span>
               </button>
             )}
-            <button
-              type="button"
-              className="learning-filter-tab"
-              aria-pressed={tab === 'free'}
-              onClick={() => setTab('free')}
-            >
-              Free <span>{freeCount}</span>
-            </button>
-            <button
-              type="button"
-              className="learning-filter-tab"
-              aria-pressed={tab === 'paid'}
-              onClick={() => setTab('paid')}
-            >
-              Paid <span>{paidCount}</span>
-            </button>
           </div>
 
           <div className="learning-filter-controls">
@@ -745,6 +745,13 @@ function CoursePage({ slug }: { slug: string }) {
                 )}
               </>
             )}
+
+            <CourseCertificateCard
+              slug={slug}
+              courseTitle={records.course.title}
+              enrolment={records.enrolment}
+              onSaved={reload}
+            />
           </>
         )}
       </section>

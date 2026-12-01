@@ -1,9 +1,13 @@
 import { useState, type FormEvent } from 'react';
+import { AGE_RANGE_OPTIONS, GENDER_OPTIONS } from '../../domain/demographics';
+
 type ProfileFields = {
   first_name?: string;
   last_name?: string;
   name: string;
   location: string;
+  gender?: string;
+  age_range?: string;
   headline: string;
   bio: string;
 };
@@ -35,11 +39,15 @@ export function ProfileForm({
   const firstName = changes.first_name ?? baseFirst;
   const lastName = changes.last_name ?? baseLast;
   const { name, location, headline, bio } = { ...person, ...changes };
+  const gender = changes.gender ?? person.gender ?? '';
+  const ageRange = changes.age_range ?? person.age_range ?? '';
   const dirty =
     (splitName
       ? firstName.trim() !== baseFirst.trim() || lastName.trim() !== baseLast.trim()
       : name.trim() !== person.name) ||
     location.trim() !== person.location ||
+    gender !== (person.gender ?? '') ||
+    ageRange !== (person.age_range ?? '') ||
     headline.trim() !== person.headline ||
     bio.trim() !== person.bio;
 
@@ -60,10 +68,19 @@ export function ProfileForm({
             last_name: lastName.trim(),
             name: `${firstName.trim()} ${lastName.trim()}`.trim(),
             location,
+            gender: gender || undefined,
+            age_range: ageRange || undefined,
             headline,
             bio,
           }
-        : { name, location, headline, bio };
+        : {
+            name,
+            location,
+            gender: gender || undefined,
+            age_range: ageRange || undefined,
+            headline,
+            bio,
+          };
       if (await save(payload)) {
         setChanges({});
         setSaved(true);
@@ -135,6 +152,28 @@ export function ProfileForm({
               value={location}
               onChange={(e) => update('location', e.target.value)}
             />
+          </label>
+          <label>
+            Gender
+            <select value={gender} onChange={(e) => update('gender', e.target.value)}>
+              <option value="">Select gender</option>
+              {GENDER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Age range
+            <select value={ageRange} onChange={(e) => update('age_range', e.target.value)}>
+              <option value="">Select age range</option>
+              {AGE_RANGE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
       </section>

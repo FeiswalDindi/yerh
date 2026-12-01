@@ -20,12 +20,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 final class IdentityController extends Controller
 {
     private const PENDING_VERIFICATION = 'email_verification.pending';
+
+    private const GENDERS = ['female', 'male', 'non_binary', 'prefer_not_to_say'];
+
+    private const AGE_RANGES = ['under_18', '18_24', '25_34', '35_44', '45_plus'];
 
     public function register(Request $request, MoodleClient $moodle): JsonResponse
     {
@@ -38,6 +43,8 @@ final class IdentityController extends Controller
             'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(8)],
             'institution' => ['nullable', 'string', 'max:120'],
             'location' => ['nullable', 'string', 'min:2', 'max:120'],
+            'gender' => ['nullable', 'string', Rule::in(self::GENDERS)],
+            'age_range' => ['nullable', 'string', Rule::in(self::AGE_RANGES)],
             'terms' => ['sometimes', 'accepted'],
             'role' => ['prohibited'],
         ]);
@@ -80,6 +87,12 @@ final class IdentityController extends Controller
             }
             if (! empty($data['location'])) {
                 $extra['location'] = trim($data['location']);
+            }
+            if (! empty($data['gender'])) {
+                $extra['gender'] = $data['gender'];
+            }
+            if (! empty($data['age_range'])) {
+                $extra['age_range'] = $data['age_range'];
             }
             if ($request->has('terms')) {
                 $extra['terms_accepted_at'] = now();
@@ -422,6 +435,8 @@ final class IdentityController extends Controller
             'last_name' => ['sometimes', 'nullable', 'string', 'min:1', 'max:80'],
             'name' => ['required_without_all:first_name,last_name', 'nullable', 'string', 'min:1', 'max:80'],
             'location' => ['required', 'string', 'min:2', 'max:80'],
+            'gender' => ['sometimes', 'nullable', 'string', Rule::in(self::GENDERS)],
+            'age_range' => ['sometimes', 'nullable', 'string', Rule::in(self::AGE_RANGES)],
             'headline' => ['required', 'string', 'min:3', 'max:120'],
             'bio' => ['required', 'string', 'min:10', 'max:600'],
         ]);
@@ -437,14 +452,22 @@ final class IdentityController extends Controller
             $last = $last !== '' ? $last : $splitLast;
         }
 
-        $actor->forceFill([
+        $profileUpdate = [
             'name' => $name,
             'first_name' => $first,
             'last_name' => $last,
             'location' => $data['location'],
             'headline' => $data['headline'],
             'bio' => $data['bio'],
-        ])->save();
+        ];
+        if (array_key_exists('gender', $data)) {
+            $profileUpdate['gender'] = $data['gender'] ?: null;
+        }
+        if (array_key_exists('age_range', $data)) {
+            $profileUpdate['age_range'] = $data['age_range'] ?: null;
+        }
+
+        $actor->forceFill($profileUpdate)->save();
 
         $fresh = $actor->refresh();
         $moodle->syncUserProfile($fresh);
@@ -464,6 +487,8 @@ final class IdentityController extends Controller
             'last_name' => $user->last_name ?? $names['lastname'],
             'email' => $user->email,
             'location' => $user->location ?? '',
+            'gender' => $user->gender ?? '',
+            'age_range' => $user->age_range ?? '',
             'headline' => $user->headline ?? '',
             'bio' => $user->bio ?? '',
             'email_verified' => $user->hasVerifiedEmail(),
