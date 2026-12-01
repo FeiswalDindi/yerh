@@ -3,6 +3,7 @@
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\InstitutionIdentityController;
+use App\Http\Controllers\RoleInvitationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -42,6 +43,12 @@ Route::prefix('api/v1/auth')->group(function () {
 Route::get('/api/v1/identity/invitations/preview/{token}', [InstitutionIdentityController::class, 'preview'])
     ->where('token', '[a-f0-9]{64}')
     ->middleware('throttle:20,1');
+Route::get('/api/v1/identity/role-invitations/preview/{token}', [RoleInvitationController::class, 'preview'])
+    ->where('token', '[a-f0-9]{64}')
+    ->middleware('throttle:20,1');
+Route::post('/api/v1/identity/role-invitations/{token}/accept', [RoleInvitationController::class, 'accept'])
+    ->where('token', '[a-f0-9]{64}')
+    ->middleware('throttle:10,1');
 
 Route::prefix('api/v1/identity')->middleware(['auth', 'throttle:30,1,institution-access'])->group(function () {
     Route::get('/institutions/{slug}/access', [InstitutionIdentityController::class, 'access']);

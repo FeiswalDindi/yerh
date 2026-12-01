@@ -374,12 +374,6 @@
   font-size: 0.78rem;
 }
 
-.server-programme-stage {
-  margin-block: 1.25rem;
-  padding: 1rem;
-  border: 1px solid var(--yerh-border);
-}
-
 .server-account > * + * {
   margin-block-start: 1rem;
 }
@@ -591,21 +585,6 @@
 .learning-pathway-venture {
   font-size: 0.84rem;
   color: var(--yerh-ink);
-}
-
-.learning-stage-track {
-  display: grid;
-  grid-template-columns: repeat(3, 34px);
-  gap: 4px;
-}
-
-.learning-stage-segment {
-  height: 5px;
-  background: var(--yerh-border);
-}
-
-.learning-stage-segment[data-done='true'] {
-  background: var(--yerh-gold);
 }
 
 .learning-pathway-actions {

@@ -5,6 +5,7 @@ import { cohortStatusLabel, cohortTermLabel, formatCohortRange } from '../../../
 import { laravelWorkspace, type Venture } from '../../../services/laravel-workspace-repository';
 import { WorkspaceTable, WorkspaceTabs } from '../workspace/WorkspaceControls';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
+import { AdminInvestorInterests } from './InvestorWorkspace';
 import { RecordsFeedback, useWorkspaceRecords } from './WorkspaceActions';
 
 const registry = '/dashboard/workspace?tab=ventures';
@@ -366,6 +367,11 @@ export function AdminVentures() {
                   }))}
               />
             ),
+          },
+          {
+            id: 'investor-interests',
+            label: 'Investor interests',
+            content: <AdminInvestorInterests />,
           },
         ]}
       />

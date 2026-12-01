@@ -449,7 +449,7 @@ export function ApprovalQueue() {
                             <option value="rejected">Decline request</option>
                           </select>
                         </label>
-                        {req.can_promote && (
+                        {req.can_promote ? (
                           <label className="inline-checkbox">
                             <input type="checkbox" name="promote_account" defaultChecked /> Unlock{' '}
                             <strong>
@@ -460,6 +460,19 @@ export function ApprovalQueue() {
                                   : 'Investor'}
                             </strong>{' '}
                             role on verified YERH account immediately
+                          </label>
+                        ) : (
+                          <label className="inline-checkbox">
+                            <input type="checkbox" name="promote_account" defaultChecked /> Send
+                            secure 14-day{' '}
+                            <strong>
+                              {req.track === 'partnership'
+                                ? 'Partner'
+                                : req.track === 'mentorship'
+                                  ? 'Mentor'
+                                  : 'Investor'}
+                            </strong>{' '}
+                            role invitation link to {req.applicant_email}
                           </label>
                         )}
                         <label>

@@ -30,16 +30,37 @@ final class LearningEnrollmentController extends Controller
     public function index(Request $request, CoursePlacements $placements): JsonResponse
     {
         $publicKeys = $placements->publicKeys();
-        $courses = $publicKeys === []
-            ? collect()
-            : DB::table('learning_courses')
-                ->where('status', 'published')
-                ->whereIn('placement', $publicKeys)
-                ->orderByDesc('featured')
-                ->orderBy('title')
-                ->get(['id', 'slug', 'title', 'description', 'level', 'price', 'discount', 'featured', 'cover_image', 'moodle_course_id', 'coming_soon']);
-
+        $institutionKeys = $placements->institutionKeys();
         $account = $request->user();
+        $allowedInstitutionIds = $this->userInstitutionIds($account);
+
+        $allPublished = DB::table('learning_courses')
+            ->where('status', 'published')
+            ->orderByDesc('featured')
+            ->orderBy('title')
+            ->get([
+                'id', 'slug', 'title', 'description', 'level', 'price', 'discount',
+                'featured', 'cover_image', 'moodle_course_id', 'moodle_category_name',
+                'coming_soon', 'placement', 'placements', 'institution_id',
+            ]);
+
+        $courses = $allPublished->filter(function (object $course) use ($placements, $publicKeys, $institutionKeys, $account, $allowedInstitutionIds): bool {
+            if ($placements->courseMatchesAny($course, $publicKeys)) {
+                return true;
+            }
+            if ($placements->courseMatchesAny($course, $institutionKeys)) {
+                if (! $account || ! $account->isActive() || ! $account->hasVerifiedEmail()) {
+                    return false;
+                }
+                if ($course->institution_id !== null) {
+                    return in_array((int) $course->institution_id, $allowedInstitutionIds, true);
+                }
+
+                return $allowedInstitutionIds !== [];
+            }
+
+            return false;
+        })->values();
         $enrolments = collect();
         if ($courses->isNotEmpty() && $account && $account->isActive() && $account->hasVerifiedEmail() && $this->canLearn($account)) {
             $enrolments = DB::table('learning_enrolments')
@@ -69,7 +90,7 @@ final class LearningEnrollmentController extends Controller
                 ->selectRaw('enrolment_id, count(*) as total')
                 ->pluck('total', 'enrolment_id');
 
-        $payload = $courses->map(function ($course) use ($enrolments, $lessonCounts, $completedCounts) {
+        $payload = $courses->map(function ($course) use ($enrolments, $lessonCounts, $completedCounts, $placements) {
             $enrolment = $enrolments->get($course->id);
             $progress = null;
             if ($enrolment && $enrolment->payment_status === 'confirmed') {
@@ -84,7 +105,8 @@ final class LearningEnrollmentController extends Controller
                 }
             }
 
-            $item = Arr::only((array) $course, ['slug', 'title', 'description', 'level', 'price', 'discount', 'featured', 'cover_image', 'moodle_course_id', 'coming_soon']);
+            $item = Arr::only((array) $course, ['slug', 'title', 'description', 'level', 'price', 'discount', 'featured', 'cover_image', 'moodle_course_id', 'moodle_category_name', 'coming_soon']);
+            $item['placements'] = $placements->resolveCoursePlacements($course);
             if ($accountStatus = $enrolment?->payment_status) {
                 $item['enrolment_status'] = $accountStatus;
                 $item['enrolment_progress'] = $progress;
@@ -97,10 +119,11 @@ final class LearningEnrollmentController extends Controller
         return response()->json(['data' => $payload])->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(Request $request, string $slug, MoodleClient $moodle, MoodleProgressSync $sync): JsonResponse
+    public function show(Request $request, string $slug, MoodleClient $moodle, MoodleProgressSync $sync, CoursePlacements $placements): JsonResponse
     {
         $course = $this->courses()->where('slug', $slug)->first() ?? abort(404);
         $account = $request->user();
+        abort_unless($this->canViewCourse($course, $account, $placements), 403, 'This course is restricted to eligible programme or institution members.');
         $enrolment = $account && $account->isActive() && $account->hasVerifiedEmail() && $this->canLearn($account)
             ? $this->enrolments($course->id, $account->id)->first() : null;
         $access = $enrolment?->payment_status === 'confirmed';
@@ -201,7 +224,7 @@ final class LearningEnrollmentController extends Controller
         ];
     }
 
-    public function enrol(Request $request, string $slug, MoodleClient $moodle): JsonResponse
+    public function enrol(Request $request, string $slug, MoodleClient $moodle, CoursePlacements $placements): JsonResponse
     {
         $account = $request->user();
         abort_unless($this->canLearn($account), 403);
@@ -218,11 +241,13 @@ final class LearningEnrollmentController extends Controller
         $paidSubmission = null;
         $moodleSyncTarget = null;
         try {
-            DB::transaction(function () use ($account, $slug, $data, $storedPath, $receiptName, &$replacedPath, &$paidSubmission, &$moodleSyncTarget) {
+            DB::transaction(function () use ($account, $slug, $data, $storedPath, $receiptName, $placements, &$replacedPath, &$paidSubmission, &$moodleSyncTarget) {
                 $course = $this->courses()->where('slug', $slug)->lockForUpdate()->first() ?? abort(404);
                 abort_if($course->coming_soon, 409, 'This course is coming soon. Enrolment will open when it launches.');
                 abort_if($course->moodle_shortname === 'YERH-SCHOOL-GUIDE', 403,
                     'This guide is accessed through the high-school staff portal.');
+                abort_unless($this->canViewCourse($course, $account, $placements), 403,
+                    'This course is restricted to eligible programme or institution members.');
                 $enrolments = $this->enrolments($course->id, $account->id);
                 $previous = (clone $enrolments)->lockForUpdate()->first();
                 if ($previous && $previous->payment_status !== 'rejected') {
@@ -573,6 +598,58 @@ final class LearningEnrollmentController extends Controller
     private function canLearn(User $account): bool
     {
         return in_array($account->role, ['guest', 'entrepreneur'], true);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function userInstitutionIds(?User $account): array
+    {
+        if (! $account || ! $account->isActive() || ! $account->hasVerifiedEmail()) {
+            return [];
+        }
+
+        $memberIds = DB::table('institution_memberships as m')
+            ->join('institutions as i', 'i.id', '=', 'm.institution_id')
+            ->where('m.user_id', $account->id)
+            ->where('i.status', 'active')
+            ->pluck('i.id')
+            ->all();
+        $staffIds = DB::table('institution_access as a')
+            ->join('institutions as i', 'i.id', '=', 'a.institution_id')
+            ->where('a.user_id', $account->id)
+            ->where('i.status', 'active')
+            ->pluck('i.id')
+            ->all();
+
+        return array_values(array_unique(array_map('intval', [...$memberIds, ...$staffIds])));
+    }
+
+    private function canViewCourse(object $course, ?User $account, CoursePlacements $placements): bool
+    {
+        if ($placements->courseMatchesAny($course, $placements->publicKeys())) {
+            return true;
+        }
+
+        if ($account && $account->isActive() && $account->hasVerifiedEmail()) {
+            if ($account->role === 'admin') {
+                return true;
+            }
+            if ($placements->courseMatchesAny($course, $placements->institutionKeys())) {
+                $instIds = $this->userInstitutionIds($account);
+                if ($course->institution_id !== null) {
+                    return in_array((int) $course->institution_id, $instIds, true);
+                }
+
+                return $instIds !== [];
+            }
+            // Allow already-enrolled learners to view their own course even if placement changed later.
+            if ($this->enrolments((int) $course->id, $account->id)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function courses(): Builder

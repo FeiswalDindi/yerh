@@ -37,11 +37,55 @@ export interface CareerApplication {
   matched_user_id: number | null;
   matched_user_role: string | null;
   can_promote: boolean;
+  requires_invite?: boolean;
   status: 'pending' | 'approved' | 'rejected';
   decision_note: string | null;
   reviewer_name: string | null;
   reviewed_at: string | null;
   created_at: string;
+}
+
+export type InvestorInterestType = 'funding' | 'grant' | 'partnership' | 'mentorship';
+export type InvestorInterestStatus = 'submitted' | 'reviewed' | 'connected' | 'declined';
+
+export interface InvestorDealFlowVenture {
+  id: number;
+  name: string;
+  sector: string;
+  location: string;
+  description: string;
+  institution: string;
+  institution_kind: string;
+  cohort_name: string | null;
+  cohort_term: CohortTermCode | null;
+  stage_status: 'graduated' | 'incubating' | 'approved';
+  moodle_progress: number | null;
+  graduated_at: string | null;
+  products: { id: number; slug: string; name: string; price: number }[];
+  my_interest: {
+    id: number;
+    interest_type: InvestorInterestType;
+    ticket_range: string | null;
+    status: InvestorInterestStatus;
+    admin_notes: string | null;
+    created_at: string;
+  } | null;
+}
+
+export interface AdminInvestorInterest {
+  id: number;
+  interest_type: InvestorInterestType;
+  ticket_range: string | null;
+  message: string;
+  status: InvestorInterestStatus;
+  admin_notes: string | null;
+  created_at: string;
+  investor_name: string;
+  investor_email: string;
+  venture_id: number;
+  venture_name: string;
+  sector: string;
+  institution_name: string;
 }
 
 export interface ContactMessage {
@@ -428,6 +472,26 @@ export const laravelWorkspace = {
   updateContactMessage: (id: number, status: ContactMessage['status'], admin_notes?: string) =>
     post(
       `contact-messages/${id}`,
+      { status, admin_notes: admin_notes?.trim() ? admin_notes.trim() : null },
+      'PATCH',
+    ),
+  investorDealFlow: (signal?: AbortSignal) =>
+    get<InvestorDealFlowVenture[]>('investor/deal-flow', signal),
+  expressInvestorInterest: (data: {
+    venture_id: number;
+    interest_type: InvestorInterestType;
+    ticket_range?: string;
+    message: string;
+  }) => post('investor/interest', data),
+  adminInvestorInterests: (signal?: AbortSignal) =>
+    get<AdminInvestorInterest[]>('investor/interests', signal),
+  reviewInvestorInterest: (
+    id: number,
+    status: 'reviewed' | 'connected' | 'declined',
+    admin_notes?: string,
+  ) =>
+    post(
+      `investor/interests/${id}`,
       { status, admin_notes: admin_notes?.trim() ? admin_notes.trim() : null },
       'PATCH',
     ),

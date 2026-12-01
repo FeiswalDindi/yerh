@@ -119,8 +119,9 @@ export function PartnershipsPage() {
             <h2>Built for ecosystem impact.</h2>
             <p>
               Your partnership proposal goes directly to YERH platform administrators for review. If
-              you already have a verified YERH account using the same email address, Admin can
-              immediately unlock your Partner Dashboard upon approval.
+              you apply while signed in to a verified YERH account, Admin can unlock your Partner
+              Dashboard immediately; otherwise, approved partners receive a secure 14-day invitation
+              link by email.
             </p>
             <ul className="careers-checklist">
               <li>
@@ -129,11 +130,11 @@ export function PartnershipsPage() {
               </li>
               <li>
                 <CheckCircle2 size={16} aria-hidden="true" /> Access live attendee rosters and
-                registration insights
+                community circles
               </li>
               <li>
-                <CheckCircle2 size={16} aria-hidden="true" /> Propose curated course themes for
-                Admin publishing
+                <CheckCircle2 size={16} aria-hidden="true" /> Propose curated courses and track
+                earnings &amp; royalty payouts
               </li>
             </ul>
           </div>

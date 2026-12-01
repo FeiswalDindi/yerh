@@ -46,6 +46,15 @@ type AccountInput = {
   terms?: boolean;
 };
 
+export interface RoleInvitationPreview {
+  role: 'mentor' | 'partner' | 'investor';
+  invitee_name: string;
+  valid: boolean;
+  expired: boolean;
+  accepted: boolean;
+  revoked: boolean;
+}
+
 export const localLaravelIdentity = {
   async profile(signal?: AbortSignal): Promise<LaravelProfile | null> {
     try {
@@ -148,5 +157,26 @@ export const localLaravelIdentity = {
 
   async resendVerification(): Promise<void> {
     await laravelRequest('/auth/verify-email/resend', { method: 'POST' });
+  },
+
+  async previewRoleInvite(token: string, signal?: AbortSignal): Promise<RoleInvitationPreview> {
+    return (
+      await laravelRequest<{ data: RoleInvitationPreview }>(
+        `/identity/role-invitations/preview/${encodeURIComponent(token)}`,
+        { signal },
+      )
+    ).data;
+  },
+
+  async acceptRoleInvite(
+    token: string,
+    payload?: { first_name?: string; last_name?: string; name?: string; password?: string },
+  ): Promise<{ role: Role; accepted: boolean }> {
+    return (
+      await laravelRequest<{ data: { role: Role; accepted: boolean } }>(
+        `/identity/role-invitations/${encodeURIComponent(token)}/accept`,
+        { method: 'POST', data: payload ?? {} },
+      )
+    ).data;
   },
 };

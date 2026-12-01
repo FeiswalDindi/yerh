@@ -68,14 +68,14 @@ const INVEST_PROCESS = [
       'YERH platform administrators review your inquiry inside the Approval Queue and coordinate a tailored briefing.',
   },
   {
-    title: 'Curated Pipeline Access',
+    title: 'Curated Deal-Flow Workspace',
     description:
-      'Review vetted, incubation-ready ventures matching your sector thesis, stage criteria, and impact objectives.',
+      'Approved investors receive a secure invitation link unlocking the Investor Deal-Flow workspace to filter vetted ventures by sector, cohort, and graduation status.',
   },
   {
-    title: 'Deploy Capital or Launch Challenges',
+    title: 'Express Interest & Connect',
     description:
-      'Back selected founders directly or co-publish funding opportunities and seed challenges across YERH.',
+      'Submit funding, grant, or partnership interest directly on any vetted venture for moderated introductions through YERH administration.',
   },
 ];
 

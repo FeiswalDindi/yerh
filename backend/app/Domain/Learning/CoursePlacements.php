@@ -149,6 +149,61 @@ final class CoursePlacements
         ));
     }
 
+    /**
+     * @return list<string>
+     */
+    public function institutionKeys(): array
+    {
+        return array_values(array_column(
+            array_filter($this->all(), static fn (array $item): bool => $item['institution_scoped'] && ! $item['is_draft']),
+            'key'
+        ));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function resolveCoursePlacements(object $course): array
+    {
+        $raw = $course->placements ?? null;
+        $decoded = is_array($raw)
+            ? $raw
+            : (is_string($raw) && trim($raw) !== '' ? json_decode($raw, true) : null);
+
+        if (is_array($decoded) && $decoded !== []) {
+            $valid = [];
+            foreach ($decoded as $item) {
+                if (is_string($item) && trim($item) !== '') {
+                    $key = trim($item);
+                    if (! in_array($key, $valid, true)) {
+                        $valid[] = $key;
+                    }
+                }
+            }
+            if ($valid !== []) {
+                return $valid;
+            }
+        }
+
+        $fallback = is_string($course->placement ?? null) && trim($course->placement) !== ''
+            ? trim($course->placement)
+            : 'draft';
+
+        return [$fallback];
+    }
+
+    /**
+     * @param  list<string>  $targetKeys
+     */
+    public function courseMatchesAny(object $course, array $targetKeys): bool
+    {
+        if ($targetKeys === []) {
+            return false;
+        }
+
+        return array_intersect($this->resolveCoursePlacements($course), $targetKeys) !== [];
+    }
+
     public function isDraft(string $key): bool
     {
         foreach ($this->all() as $item) {

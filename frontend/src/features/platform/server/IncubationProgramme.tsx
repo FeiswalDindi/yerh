@@ -302,7 +302,13 @@ async function searchVerifiedMentors(query: string, signal: AbortSignal) {
         mentor.name.toLocaleLowerCase().includes(term) ||
         mentor.email.toLocaleLowerCase().includes(term),
     )
-    .map(({ id, name }) => ({ id, name }));
+    .map(({ id, name, active_pathways_count }) => ({
+      id,
+      name:
+        typeof active_pathways_count === 'number'
+          ? `${name} (${active_pathways_count} active)`
+          : name,
+    }));
 }
 
 export function ProgrammeMentors() {
@@ -313,7 +319,7 @@ export function ProgrammeMentors() {
       {records && (
         <WorkspaceTable
           label="mentors"
-          columns={['Name', 'Email']}
+          columns={['Name', 'Email', 'Active pathways']}
           actions={
             <WorkspaceAction
               action="Add mentor"
@@ -338,7 +344,7 @@ export function ProgrammeMentors() {
           rows={records.map((mentor) => ({
             id: String(mentor.id),
             search: mentor.name + ' ' + mentor.email,
-            cells: [mentor.name, mentor.email],
+            cells: [mentor.name, mentor.email, mentor.active_pathways_count ?? 0],
           }))}
         />
       )}

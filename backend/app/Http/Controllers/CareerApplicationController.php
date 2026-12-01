@@ -43,6 +43,16 @@ final class CareerApplicationController extends Controller
         $trackLabel = self::TRACK_LABELS[$track];
         $name = trim($data['applicant_name']);
         $email = Str::lower(trim($data['applicant_email']));
+        $duplicatePending = DB::table('career_applications')
+            ->where('track', $track)
+            ->whereRaw('LOWER(applicant_email) = ?', [$email])
+            ->where('status', 'pending')
+            ->exists();
+        if ($duplicatePending) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'applicant_email' => "You already have a pending {$trackLabel} request under this email. Our team will notify you once it is reviewed.",
+            ]);
+        }
         $org = isset($data['organization']) && trim($data['organization']) !== '' ? trim($data['organization']) : null;
         $website = isset($data['website']) && trim($data['website']) !== '' ? trim($data['website']) : null;
         $linkedin = isset($data['linkedin_url']) && trim($data['linkedin_url']) !== '' ? trim($data['linkedin_url']) : null;
@@ -136,7 +146,8 @@ final class CareerApplicationController extends Controller
             ->map(function ($u) {
                 $u->can_promote = $u->role === 'guest'
                     && ! DB::table('institution_memberships')->where('user_id', $u->id)->exists()
-                    && ! DB::table('institution_access')->where('user_id', $u->id)->exists();
+                    && ! DB::table('institution_access')->where('user_id', $u->id)->exists()
+                    && ! DB::table('affiliation_applications')->where('user_id', $u->id)->where('status', 'pending')->exists();
 
                 return $u;
             });
@@ -145,11 +156,13 @@ final class CareerApplicationController extends Controller
         $byEmail = $matchedUsers->keyBy(fn ($u) => Str::lower((string) $u->email));
 
         $payload = $rows->map(function ($row) use ($byId, $byEmail) {
-            $matched = ($row->user_id ? $byId->get($row->user_id) : null)
-                ?? $byEmail->get(Str::lower((string) $row->applicant_email));
+            $authenticatedMatch = $row->user_id ? $byId->get($row->user_id) : null;
+            $matched = $authenticatedMatch ?? $byEmail->get(Str::lower((string) $row->applicant_email));
             $row->matched_user_id = $matched ? (int) $matched->id : null;
             $row->matched_user_role = $matched?->role;
-            $row->can_promote = (bool) ($matched?->can_promote ?? false);
+            // Only directly auto-promote when the applicant submitted while authenticated as that account.
+            $row->can_promote = (bool) ($authenticatedMatch?->can_promote ?? false);
+            $row->requires_invite = ! $row->can_promote;
 
             return $row;
         });
@@ -170,39 +183,53 @@ final class CareerApplicationController extends Controller
         $actor = $request->user();
         $promotedUserId = null;
         $targetRole = null;
+        $inviteToken = null;
 
-        $app = DB::transaction(function () use ($actor, $id, $data, &$promotedUserId, &$targetRole) {
+        $app = DB::transaction(function () use ($actor, $id, $data, &$promotedUserId, &$targetRole, &$inviteToken) {
             $row = DB::table('career_applications')->where('id', $id)->lockForUpdate()->first() ?? abort(404);
             abort_unless($row->status === 'pending', 409, 'This request has already been reviewed.');
 
             $note = isset($data['note']) && trim($data['note']) !== '' ? trim($data['note']) : null;
+            $wantsPromotion = (bool) ($data['promote_account'] ?? false);
 
-            if ($data['decision'] === 'approved' && (bool) ($data['promote_account'] ?? false)) {
+            if ($data['decision'] === 'approved' && $wantsPromotion) {
                 $targetRole = self::PROMOTABLE_ROLES[$row->track] ?? null;
                 if ($targetRole !== null) {
-                    $candidate = DB::table('users')
-                        ->where(function ($q) use ($row): void {
-                            if ($row->user_id) {
-                                $q->where('id', $row->user_id);
-                            } else {
-                                $q->whereRaw('LOWER(email) = ?', [Str::lower((string) $row->applicant_email)]);
-                            }
-                        })
-                        ->where('role', 'guest')
-                        ->whereNull('suspended_at')
-                        ->whereNotNull('email_verified_at')
-                        ->lockForUpdate()
-                        ->first();
+                    $candidate = $row->user_id
+                        ? DB::table('users')
+                            ->where('id', $row->user_id)
+                            ->where('role', 'guest')
+                            ->whereNull('suspended_at')
+                            ->whereNotNull('email_verified_at')
+                            ->lockForUpdate()
+                            ->first()
+                        : null;
 
                     if ($candidate
                         && ! DB::table('institution_memberships')->where('user_id', $candidate->id)->exists()
-                        && ! DB::table('institution_access')->where('user_id', $candidate->id)->exists()) {
+                        && ! DB::table('institution_access')->where('user_id', $candidate->id)->exists()
+                        && ! DB::table('affiliation_applications')->where('user_id', $candidate->id)->where('status', 'pending')->exists()) {
                         DB::table('users')->where('id', $candidate->id)->update([
                             'role' => $targetRole,
                             'requested_institution_id' => null,
                             'updated_at' => now(),
                         ]);
                         $promotedUserId = (int) $candidate->id;
+                    } else {
+                        // Issue a signed single-use role invitation link so unauthenticated or new applicants
+                        // confirm ownership of their email before gaining Mentor / Partner / Investor access.
+                        $inviteToken = bin2hex(random_bytes(32));
+                        DB::table('role_invitations')->insert([
+                            'token_hash' => hash('sha256', $inviteToken),
+                            'role' => $targetRole,
+                            'email' => Str::lower(trim((string) $row->applicant_email)),
+                            'name' => trim((string) $row->applicant_name),
+                            'career_application_id' => $row->id,
+                            'issued_by' => $actor->id,
+                            'expires_at' => now()->addDays(14),
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
                     }
                 }
             }
@@ -240,21 +267,34 @@ final class CareerApplicationController extends Controller
             );
         }
 
-        WorkspaceNotifier::notifyExternalEmail(
-            $app->applicant_email,
-            $app->applicant_name,
-            "Update on your YERH {$trackLabel} request",
-            "Hello {$app->applicant_name},\n\nYour {$trackLabel} request (#{$app->id}) has been {$decisionWord} by the YERH administration team.{$noteText}",
-            'Visit YERH',
-            '/careers',
-        );
+        if ($inviteToken !== null && $targetRole !== null) {
+            $roleTitle = ucfirst($targetRole);
+            WorkspaceNotifier::notifyExternalEmail(
+                $app->applicant_email,
+                $app->applicant_name,
+                "Activate your YERH {$roleTitle} access",
+                "Hello {$app->applicant_name},\n\nYour {$trackLabel} request (#{$app->id}) has been approved! Use the secure button below within 14 days to activate your {$roleTitle} workspace on YERH.{$noteText}",
+                "Accept {$roleTitle} Invitation",
+                "/account/role-invite/{$inviteToken}",
+            );
+        } else {
+            WorkspaceNotifier::notifyExternalEmail(
+                $app->applicant_email,
+                $app->applicant_name,
+                "Update on your YERH {$trackLabel} request",
+                "Hello {$app->applicant_name},\n\nYour {$trackLabel} request (#{$app->id}) has been {$decisionWord} by the YERH administration team.{$noteText}",
+                'Visit YERH',
+                '/careers',
+            );
+        }
 
         return response()->json([
             'data' => [
                 'id' => $id,
                 'status' => $data['decision'],
                 'promoted_user_id' => $promotedUserId,
-                'promoted_role' => $targetRole,
+                'promoted_role' => $promotedUserId !== null ? $targetRole : null,
+                'invitation_sent' => $inviteToken !== null,
             ],
         ]);
     }

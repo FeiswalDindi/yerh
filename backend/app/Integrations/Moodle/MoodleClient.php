@@ -364,6 +364,21 @@ final readonly class MoodleClient
         $this->enrolUser($moodleUserId, $moodleCourseId, $this->mentorRoleId);
     }
 
+    public function unenrolUser(int $moodleUserId, int $moodleCourseId, ?int $roleId = null): void
+    {
+        $enrolment = [
+            'userid' => $moodleUserId,
+            'courseid' => $moodleCourseId,
+        ];
+        if ($roleId !== null) {
+            $enrolment['roleid'] = $roleId;
+        }
+
+        $this->call('enrol_manual_unenrol_users', [
+            'enrolments' => [$enrolment],
+        ]);
+    }
+
     public function ensureCourseGroup(int $moodleCourseId, string $name, string $idnumber): int
     {
         $groups = $this->call('core_group_get_course_groups', [

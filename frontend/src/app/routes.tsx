@@ -31,6 +31,11 @@ const LaravelNotifications = lazy(() =>
     default: m.LaravelNotifications,
   })),
 );
+const RoleInvitationPage = lazy(() =>
+  import('../features/accounts/RoleInvitationPage').then((m) => ({
+    default: m.RoleInvitationPage,
+  })),
+);
 const LaravelAccountPage = lazy(() =>
   loadLaravelWorkspace().then((m) => ({
     default: m.LaravelAccountPage,
@@ -419,6 +424,9 @@ function siteRoutes(): RouteObject[] {
           path: 'account/invitations/:id',
           element: laravelModeEnabled ? <LaravelInvitationPage /> : <InstitutionInvitationPage />,
         },
+        ...(laravelModeEnabled
+          ? [{ path: 'account/role-invite/:token', element: <RoleInvitationPage /> }]
+          : []),
         {
           path: 'reset-password',
           element: <ResetPasswordPage />,

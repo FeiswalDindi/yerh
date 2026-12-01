@@ -32,5 +32,6 @@ Route::prefix('api/v1/learning')->middleware('throttle:60,1')->group(function ()
         Route::post('/authoring/{id}/review', [CourseAuthoringController::class, 'review'])->whereNumber('id');
         Route::post('/authoring/{id}/lessons', [CourseAuthoringController::class, 'addLesson'])->whereNumber('id');
         Route::post('/authoring/{id}/publish', [CourseAuthoringController::class, 'publish'])->whereNumber('id');
+        Route::post('/royalty-payouts', [CourseAuthoringController::class, 'recordPayout']);
     });
 });

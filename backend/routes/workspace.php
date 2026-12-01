@@ -11,6 +11,7 @@ use App\Http\Controllers\InstitutionDirectoryController;
 use App\Http\Controllers\InstitutionIdentityController;
 use App\Http\Controllers\InstitutionCommunicationsController;
 use App\Http\Controllers\InstitutionOnboardingController;
+use App\Http\Controllers\InvestorController;
 use App\Http\Controllers\VentureController;
 use App\Http\Controllers\VentureProductController;
 use App\Http\Middleware\VerifiedWorkspaceAccount;
@@ -38,6 +39,10 @@ Route::prefix('api/v1/workspace')
         Route::post('/institution-applications/{id}/review', [InstitutionOnboardingController::class, 'review'])->whereNumber('id');
         Route::get('/career-applications', [CareerApplicationController::class, 'index']);
         Route::post('/career-applications/{id}/review', [CareerApplicationController::class, 'review'])->whereNumber('id');
+        Route::get('/investor/deal-flow', [InvestorController::class, 'dealFlow']);
+        Route::post('/investor/interest', [InvestorController::class, 'expressInterest']);
+        Route::get('/investor/interests', [InvestorController::class, 'adminInterests']);
+        Route::patch('/investor/interests/{id}', [InvestorController::class, 'reviewInterest'])->whereNumber('id');
         Route::get('/contact-messages', [ContactMessageController::class, 'index']);
         Route::patch('/contact-messages/{id}', [ContactMessageController::class, 'update'])->whereNumber('id');
         Route::prefix('communications')->group(function () {

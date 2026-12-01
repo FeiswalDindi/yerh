@@ -55,39 +55,6 @@ export interface PublicCohort {
   intake_reason: string | null;
 }
 
-export interface Stage {
-  definition: {
-    id: StageKey;
-    title: string;
-    steps: { id: string; title: string; instruction: string }[];
-    examPrompt: string;
-  };
-  work: {
-    attempt?: number;
-    review_requested_at: string | null;
-    meeting_at: string | null;
-    meeting_location: string | null;
-    meeting_note: string | null;
-    exam_opened_at: string | null;
-    submitted_at: string | null;
-    answer: string | null;
-    has_answer_attachment?: boolean;
-    answer_attachment_name?: string | null;
-    score: number | null;
-    passed?: boolean | number | null;
-    grade_note: string | null;
-    graded_at: string | null;
-  } | null;
-  evidence: {
-    step_key: string;
-    body: string;
-    feedback_requested: boolean | number;
-    feedback: string | null;
-    has_attachment?: boolean;
-    attachment_name?: string | null;
-  }[];
-}
-
 export type ProductInput = {
   name: string;
   description: string;
@@ -194,7 +161,6 @@ export const laravelProgramme = {
   path: (id: number, signal?: AbortSignal) =>
     get<{
       path: Pathway;
-      stages: Stage[];
       credentials: { document_id: string; kind: CredentialKind; issued_at: string }[];
     }>('incubation/' + id, signal),
   certificateUrl: (documentId: string) =>
@@ -202,7 +168,10 @@ export const laravelProgramme = {
   launch: (ventureId: number, product_ids: number[]) =>
     write(`ventures/${ventureId}/launch`, { product_ids }),
   mentors: (signal?: AbortSignal) =>
-    get<{ id: number; name: string; email: string }[]>('mentors', signal),
+    get<{ id: number; name: string; email: string; active_pathways_count?: number }[]>(
+      'mentors',
+      signal,
+    ),
   mentorCandidates: (q: string, signal?: AbortSignal) =>
     get<{ id: number; name: string }[]>('mentors/candidates?' + new URLSearchParams({ q }), signal),
   addMentor: (user_id: number) => write('mentors', { user_id }),
@@ -213,14 +182,6 @@ export const laravelProgramme = {
         data: { progress: number; score: number | null; completed: boolean; graduated: boolean };
       }>)
     ).data,
-  updateStage: (id: number, stage: StageKey, action: string, data: object | FormData = {}) =>
-    write(`incubation/${id}/stages/${stage}/${action}`, data),
-  evidenceAttachmentUrl: (id: number, stage: StageKey, step: string) =>
-    apiUrl(
-      `/workspace/incubation/${id}/stages/${encodeURIComponent(stage)}/evidence/${encodeURIComponent(step)}/attachment`,
-    ),
-  examAttachmentUrl: (id: number, stage: StageKey) =>
-    apiUrl(`/workspace/incubation/${id}/stages/${encodeURIComponent(stage)}/exam-attachment`),
   products: (signal?: AbortSignal) => get<Product[]>('products', signal),
   saveProduct: (data: ProductInput, id?: number) => {
     const usesMultipart = Boolean((data.photo && data.photo.size > 0) || data.remove_photo);

@@ -59,6 +59,31 @@ final class DashboardController extends Controller
                     ->where('e.organizer_id', $actor->id)
                     ->count(),
                 'courseProposals' => DB::table('learning_courses')->where('author_id', $actor->id)->count(),
+                'accruedRoyalties' => round((float) DB::table('learning_enrolments as e')
+                    ->join('learning_courses as c', 'c.id', '=', 'e.course_id')
+                    ->where('c.author_id', $actor->id)
+                    ->where('e.payment_status', 'confirmed')
+                    ->selectRaw('coalesce(sum(e.price_paid * e.royalty_rate) / 100.0, 0) as total')
+                    ->value('total'), 2),
+            ],
+            'investor' => [
+                'curatedVentures' => DB::table('ventures as v')
+                    ->join('institutions as i', 'i.id', '=', 'v.institution_id')
+                    ->where('v.status', 'approved')
+                    ->where('v.platform_hold', false)
+                    ->where('i.status', 'active')
+                    ->count(),
+                'graduatedVentures' => DB::table('incubation_paths as p')
+                    ->join('ventures as v', 'v.id', '=', 'p.venture_id')
+                    ->join('institutions as i', 'i.id', '=', 'v.institution_id')
+                    ->where('v.status', 'approved')
+                    ->where('v.platform_hold', false)
+                    ->where('i.status', 'active')
+                    ->whereNotNull('p.graduated_at')
+                    ->count(),
+                'myInterests' => DB::table('investor_interests')
+                    ->where('investor_id', $actor->id)
+                    ->count(),
             ],
             default => [],
         };
@@ -136,13 +161,33 @@ final class DashboardController extends Controller
             $member = $users->get($id);
             abort_unless($member, 404);
             if ($data['role'] !== $member->role) {
-                abort_unless(in_array($member->role, ['guest', 'content_manager', 'partner', 'admin'], true)
-                    && in_array($data['role'], ['guest', 'content_manager', 'partner', 'admin'], true)
+                abort_unless(in_array($member->role, ['guest', 'content_manager', 'partner', 'mentor', 'investor', 'admin'], true)
+                    && in_array($data['role'], ['guest', 'content_manager', 'partner', 'investor', 'admin'], true)
                     && $member->email_verified_at && ! $member->suspended_at
                     && ! DB::table('institution_access')->where('user_id', $id)->exists()
                     && ! DB::table('institution_memberships')->where('user_id', $id)->exists()
                     && ! DB::table('affiliation_applications')->where('pending_user_id', $id)->exists(),
                     422, 'Use the corresponding institution, affiliation or mentor workflow for this account.');
+            }
+            $leavingMentorship = $member->role === 'mentor' && ($data['role'] !== 'mentor' || $data['suspended']);
+            $detachedPaths = [];
+            if ($leavingMentorship) {
+                $activePaths = DB::table('incubation_paths as p')
+                    ->join('ventures as v', 'v.id', '=', 'p.venture_id')
+                    ->where('p.mentor_id', $id)
+                    ->whereNull('p.graduated_at')
+                    ->get(['p.id', 'v.name as venture_name', 'p.moodle_course_id', 'p.moodle_group_id']);
+                if ($activePaths->isNotEmpty()) {
+                    DB::table('incubation_paths')
+                        ->whereIn('id', $activePaths->pluck('id'))
+                        ->update(['mentor_id' => null, 'updated_at' => now()]);
+                    $detachedPaths = $activePaths->map(fn ($p) => [
+                        'id' => (int) $p->id,
+                        'venture_name' => (string) $p->venture_name,
+                        'moodle_course_id' => $p->moodle_course_id ? (int) $p->moodle_course_id : null,
+                        'moodle_group_id' => $p->moodle_group_id ? (int) $p->moodle_group_id : null,
+                    ])->values()->all();
+                }
             }
             $updates = [
                 'role' => $data['role'],
@@ -165,18 +210,50 @@ final class DashboardController extends Controller
                 'new_role' => $data['role'],
                 'newly_suspended' => $data['suspended'] && $member->suspended_at === null,
                 'reactivated' => ! $data['suspended'] && $member->suspended_at !== null,
+                'detached_paths' => $detachedPaths,
             ];
         }, 3);
 
         $targetUser = User::query()->find($id);
         if ($targetUser) {
             $moodle->syncUserProfile($targetUser);
+            if (! empty($outcome['detached_paths']) && $targetUser->moodle_user_id && $moodle->isConfigured()) {
+                $courseIds = [];
+                foreach ($outcome['detached_paths'] as $detached) {
+                    if (! empty($detached['moodle_group_id'])) {
+                        try {
+                            $moodle->removeGroupMembers((int) $detached['moodle_group_id'], [(int) $targetUser->moodle_user_id]);
+                        } catch (\Throwable) {
+                            // Best-effort Moodle group cleanup.
+                        }
+                    }
+                    if (! empty($detached['moodle_course_id'])) {
+                        $courseIds[(int) $detached['moodle_course_id']] = true;
+                    }
+                }
+                foreach (array_keys($courseIds) as $courseId) {
+                    try {
+                        $moodle->unenrolUser((int) $targetUser->moodle_user_id, $courseId);
+                    } catch (\Throwable) {
+                        // Best-effort Moodle unenrolment.
+                    }
+                }
+            }
+        }
+
+        if (! empty($outcome['detached_paths'])) {
+            $names = implode(', ', array_column($outcome['detached_paths'], 'venture_name'));
+            WorkspaceNotifier::notifyAdmins(
+                "{$outcome['name']} was removed from mentorship; active venture(s) awaiting mentor reassignment: {$names}.",
+                '/dashboard/workspace?tab=incubation',
+            );
         }
 
         $roleLabel = match ($outcome['new_role']) {
             'admin' => 'Platform Administrator',
             'content_manager' => 'Content Manager',
             'partner' => 'Partner',
+            'investor' => 'Investor',
             default => ucwords(str_replace('_', ' ', $outcome['new_role'])),
         };
 

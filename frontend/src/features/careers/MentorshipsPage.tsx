@@ -70,12 +70,12 @@ const MENTOR_PROCESS = [
   {
     title: 'Mentor Access & Moodle Sync',
     description:
-      'Once approved, your verified YERH account unlocks the Mentor workspace and synced Moodle educator access.',
+      'Once approved, signed-in verified accounts unlock immediately — or you receive a secure 14-day role invitation link by email to activate your Mentor workspace and Moodle educator access.',
   },
   {
     title: 'Coach Ventures & Propose Courses',
     description:
-      'Receive venture assignments across institutions, grade stage milestones, and optionally publish paid LMS courses.',
+      'Receive venture assignments across institutional cohorts, guide founders inside Moodle, and optionally publish paid LMS courses with tracked royalties.',
   },
 ];
 
@@ -119,9 +119,9 @@ export function MentorshipsPage() {
             <p className="eyebrow">MENTOR APPLICATION</p>
             <h2>Flexible, high-trust coaching.</h2>
             <p>
-              Applications are reviewed directly by YERH platform administrators. If you already
-              have a verified YERH account using the same email address, Admin can unlock your
-              Mentor role immediately upon approval.
+              Applications are reviewed directly by YERH platform administrators. If you apply while
+              signed in to a verified YERH account, Admin can unlock your Mentor role immediately;
+              otherwise, approved applicants receive a secure 14-day invitation link by email.
             </p>
             <ul className="careers-checklist">
               <li>
@@ -129,12 +129,12 @@ export function MentorshipsPage() {
                 multiple institutions
               </li>
               <li>
-                <CheckCircle2 size={16} aria-hidden="true" /> Structured stage assessment and
-                evidence reviews
+                <CheckCircle2 size={16} aria-hidden="true" /> Dedicated Moodle cohort classrooms
+                &amp; progress syncing
               </li>
               <li>
                 <CheckCircle2 size={16} aria-hidden="true" /> Optional course authoring proposals
-                with royalties
+                with tracked royalties
               </li>
             </ul>
           </div>

@@ -12,6 +12,8 @@ export interface CourseOffer {
   featured?: boolean;
   cover_image?: string | null;
   moodle_course_id?: number | null;
+  moodle_category_name?: string | null;
+  placements?: CoursePlacement[];
   enrolment_status?: PaymentStatus | null;
   enrolment_progress?: number | null;
   enrolment_completed?: boolean;
@@ -107,7 +109,9 @@ export type CourseDraft = CourseOffer & {
   has_attachment: boolean;
   moodle_course_id?: number | null;
   moodle_shortname?: string | null;
+  moodle_category_name?: string | null;
   placement?: CoursePlacement;
+  placements?: CoursePlacement[];
   featured?: boolean;
   institution_id?: number | null;
   moodle_synced_at?: string | null;
@@ -137,6 +141,18 @@ export interface RoyaltyLedgerEntry {
   updated_at: string;
 }
 
+export interface RoyaltyPayout {
+  id: number;
+  author_id: number;
+  author_name: string;
+  author_role: string;
+  amount: number;
+  reference: string;
+  notes: string | null;
+  paid_by_name: string | null;
+  paid_at: string;
+}
+
 export interface EarningsSummary {
   total_courses: number;
   published_courses: number;
@@ -145,12 +161,15 @@ export interface EarningsSummary {
   gross_revenue: number;
   accrued_royalties: number;
   pending_royalties: number;
+  paid_royalties?: number;
+  unpaid_balance?: number;
 }
 
 export interface MentorOption {
   id: number;
   name: string;
   email: string;
+  role?: string;
 }
 
 type CourseRegistryEntry = {
@@ -286,11 +305,15 @@ export const learningRepository = {
       lessons: { id: number; course_id: number; title: string }[];
       royalties: CourseRoyaltySummary[];
       ledger?: RoyaltyLedgerEntry[];
+      payouts?: RoyaltyPayout[];
       earnings_summary?: EarningsSummary;
       mentors?: MentorOption[];
+      institutions?: { id: number; name: string; kind: string }[];
       placements?: CoursePlacementConfig[];
       moodle?: { configured: boolean; url: string };
     }>('/authoring', signal),
+  recordPayout: (data: { author_id: number; amount: number; reference: string; notes?: string }) =>
+    write('/royalty-payouts', data),
   updatePlacements: async (placements: CoursePlacementConfig[]) =>
     (
       await (write('/placements', { placements }, 'PUT') as Promise<{

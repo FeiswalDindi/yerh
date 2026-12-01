@@ -77,6 +77,18 @@ final class CmsMediaController extends Controller
             'in_site_library' => ['nullable', 'boolean'],
         ]);
 
+        if ($isPartner) {
+            $partnerStats = DB::table('cms_media')
+                ->where('uploaded_by', $user->id)
+                ->selectRaw('count(*) as total_files, coalesce(sum(size_bytes), 0) as total_bytes')
+                ->first();
+            $totalFiles = (int) ($partnerStats->total_files ?? 0);
+            $totalBytes = (int) ($partnerStats->total_bytes ?? 0);
+            $incomingSize = (int) ($request->file('file')?->getSize() ?? 0);
+            abort_if($totalFiles >= 30, 422, 'Partner media upload limit (30 images) reached. Contact YERH staff to clean up unused files.');
+            abort_if($totalBytes + $incomingSize > 50 * 1024 * 1024, 422, 'Partner storage quota (50 MB) exceeded.');
+        }
+
         $file = $request->file('file');
         $disk = 'local';
         $path = $file->store('cms-media', $disk);

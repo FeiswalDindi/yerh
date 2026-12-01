@@ -114,7 +114,7 @@ function CohortWaitlistDialog({
               As soon as your university or innovation hub opens its next cohort intake, we will
               email you automatically so you can submit your venture from your dashboard.
             </p>
-            <div className="workspace-row-actions">
+            <div className="incubation-actions">
               <button type="button" className="button" onClick={() => finish(true)}>
                 Done
               </button>
@@ -406,7 +406,7 @@ export function IncubationPathwayPage() {
             })}
           </div>
         ) : (
-          <div className="profile-panel" style={{ display: 'grid', gap: '0.9rem' }}>
+          <div className="incubation-panel">
             <div>
               <p className="eyebrow">Cohort Notifications</p>
               <h3 style={{ margin: '0.25rem 0 0.35rem' }}>
@@ -418,7 +418,7 @@ export function IncubationPathwayPage() {
                 you the moment your institution opens intake.
               </p>
             </div>
-            <div className="workspace-row-actions">
+            <div className="incubation-actions">
               <CohortWaitlistDialog
                 cohortKey="general-cohort-intake"
                 cohortTitle="YERH Institutional Cohort Intake"
@@ -464,24 +464,24 @@ export function IncubationPathwayPage() {
         </div>
 
         {partnerList.length > 0 && (
-          <div className="profile-panel" style={{ marginTop: '1.5rem' }}>
+          <div className="incubation-panel" style={{ marginTop: '1.5rem' }}>
             <p className="eyebrow">Active Partner Institutions</p>
-            <h3 style={{ margin: '0.25rem 0 0.5rem' }}>
+            <h3 style={{ margin: '0.25rem 0 0.25rem' }}>
               Participating Universities &amp; Innovation Hubs
             </h3>
-            <p className="source-note" style={{ marginBottom: '0.85rem' }}>
+            <p className="source-note" style={{ margin: 0 }}>
               Select your institution when applying to affiliate, then submit your venture as soon
               as your institution opens a cohort intake.
             </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div className="incubation-partner-pills">
               {partnerList.map((inst) => (
-                <span key={inst.slug} className="users-badge">
+                <span key={inst.slug} className="incubation-partner-pill">
                   <Building2 size={13} aria-hidden="true" />
                   {inst.name} · {inst.kind === 'hub' ? 'Innovation Hub' : 'University'}
                 </span>
               ))}
             </div>
-            <p className="source-note" style={{ marginTop: '1rem', marginBottom: 0 }}>
+            <p className="source-note" style={{ margin: 0 }}>
               <CheckCircle2
                 size={14}
                 aria-hidden="true"
@@ -495,10 +495,7 @@ export function IncubationPathwayPage() {
       </section>
 
       <section className="container section" aria-label="Certificates summary">
-        <div
-          className="profile-panel"
-          style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}
-        >
+        <div className="incubation-panel incubation-panel--row">
           <Award size={26} aria-hidden="true" style={{ flex: '0 0 auto' }} />
           <div>
             <h3 style={{ margin: '0 0 0.25rem' }}>Digital &amp; Printed Completion Certificates</h3>

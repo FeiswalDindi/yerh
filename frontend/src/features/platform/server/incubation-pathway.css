@@ -308,8 +308,8 @@
 
 .incubation-waitlist-sent {
   display: grid;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
+  gap: 0.85rem;
+  padding: 0.35rem 0;
 }
 
 .incubation-waitlist-pill {
@@ -325,26 +325,147 @@
   font-size: 0.86rem;
 }
 
-.incubation-coming-banner {
+.incubation-waitlist-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
   background: #eef3fb;
   border: 1px solid #cad8ed;
   border-inline-start: 4px solid var(--yerh-gold);
-  padding: 0.85rem 1rem;
-  margin-bottom: 0.85rem;
-  display: grid;
-  gap: 0.25rem;
+  padding: 0.9rem 1rem;
 }
 
-.incubation-coming-banner strong {
+.incubation-waitlist-banner svg {
+  flex: 0 0 auto;
+  margin-top: 0.12rem;
   color: var(--yerh-navy);
-  font-size: 0.94rem;
 }
 
-.incubation-coming-banner p {
+.incubation-waitlist-banner strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--yerh-navy);
+  font-size: 0.95rem;
+}
+
+.incubation-waitlist-banner p {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.87rem;
   color: var(--yerh-muted);
-  line-height: 1.45;
+  line-height: 1.5;
+}
+
+.incubation-waitlist-form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.incubation-waitlist-form label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--yerh-navy);
+}
+
+.incubation-waitlist-form input,
+.incubation-waitlist-form select,
+.incubation-waitlist-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--yerh-border);
+  border-radius: 6px;
+  background: var(--yerh-white);
+  color: var(--yerh-ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.incubation-waitlist-form input:focus,
+.incubation-waitlist-form select:focus,
+.incubation-waitlist-form textarea:focus {
+  outline: 2px solid rgba(25, 44, 87, 0.25);
+  border-color: var(--yerh-navy);
+}
+
+.incubation-waitlist-form textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.incubation-waitlist-form button[type='submit'] {
+  justify-self: start;
+  margin-top: 0.2rem;
+}
+
+.incubation-panel {
+  padding: 1.4rem 1.5rem;
+  border: 1px solid var(--yerh-border);
+  background: var(--yerh-white);
+  display: grid;
+  gap: 0.9rem;
+}
+
+.incubation-panel--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.incubation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.incubation-partner-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.incubation-partner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.32rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid var(--yerh-border);
+  background: var(--yerh-surface);
+  color: var(--yerh-navy);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+[data-theme='dark'] .incubation-waitlist-banner {
+  background: rgba(30, 58, 95, 0.35);
+  border-color: rgba(147, 197, 253, 0.25);
+}
+
+[data-theme='dark'] .incubation-waitlist-banner strong,
+[data-theme='dark'] .incubation-waitlist-banner svg,
+[data-theme='dark'] .incubation-waitlist-form label {
+  color: #f3d76d;
+}
+
+[data-theme='dark'] .incubation-waitlist-form input,
+[data-theme='dark'] .incubation-waitlist-form select,
+[data-theme='dark'] .incubation-waitlist-form textarea {
+  background: var(--yerh-surface);
+  color: var(--yerh-ink);
+  border-color: var(--yerh-border);
+}
+
+[data-theme='dark'] .incubation-panel {
+  background: var(--yerh-card-surface);
+}
+
+[data-theme='dark'] .incubation-partner-pill {
+  background: rgba(30, 58, 95, 0.28);
+  color: #e2e8f0;
 }
 
 @media (max-width: 960px) {

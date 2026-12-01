@@ -152,8 +152,8 @@ export const SYSTEM_PAGE_REGISTRY: SystemPageEntry[] = [
           body: 'Receive assigned ventures across high schools, universities, and hubs inside a single unified Mentor Dashboard and synced Moodle classroom.',
         },
         {
-          title: 'Assess Incubation Stages & Propose Courses',
-          body: 'Review student milestones, grade structured venture stages, answer questions in public forums as a recognized Mentor, and propose specialized courses to earn royalties.',
+          title: 'Guide Cohort Ventures & Propose Courses',
+          body: 'Coach assigned student teams inside Moodle, answer questions in public forums as a recognized Mentor, and propose specialized courses to earn royalties.',
         },
         {
           title: 'Measurable Impact & Community Leadership',

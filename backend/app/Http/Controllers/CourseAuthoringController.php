@@ -40,13 +40,20 @@ final class CourseAuthoringController extends Controller
                 'author.role as author_role',
                 'learning_courses.moodle_course_id',
                 'learning_courses.moodle_shortname',
+                'learning_courses.moodle_category_name',
                 'learning_courses.placement',
+                'learning_courses.placements',
                 'learning_courses.featured',
                 'learning_courses.institution_id',
                 'learning_courses.cover_image',
                 'learning_courses.moodle_synced_at',
                 DB::raw('CASE WHEN learning_courses.proposal_file IS NULL THEN 0 ELSE 1 END as has_attachment'),
-            ]);
+            ])
+            ->map(function ($row) use ($placements) {
+                $row->placements = $placements->resolveCoursePlacements($row);
+
+                return $row;
+            });
         $courseIds = $rows->pluck('id');
         $lessons = DB::table('learning_lessons')->whereIn('course_id', $courseIds)->orderBy('position')->get(['id', 'course_id', 'title']);
         $royalties = DB::table('learning_enrolments')
@@ -100,23 +107,66 @@ final class CourseAuthoringController extends Controller
                 ])
                 ->values();
 
+        $actor = $request->user();
+        $payoutsQuery = DB::table('royalty_payouts as p')
+            ->join('users as author', 'author.id', '=', 'p.author_id')
+            ->leftJoin('users as payer', 'payer.id', '=', 'p.paid_by')
+            ->orderByDesc('p.paid_at')
+            ->orderByDesc('p.id');
+        if ($actor->role !== 'admin') {
+            $payoutsQuery->where('p.author_id', $actor->id);
+        }
+        $payouts = $payoutsQuery->limit(150)->get([
+            'p.id',
+            'p.author_id',
+            'author.name as author_name',
+            'author.role as author_role',
+            'p.amount',
+            'p.reference',
+            'p.notes',
+            'payer.name as paid_by_name',
+            'p.paid_at',
+        ])->map(static fn ($p) => [
+            'id' => (int) $p->id,
+            'author_id' => (int) $p->author_id,
+            'author_name' => $p->author_name,
+            'author_role' => $p->author_role,
+            'amount' => round((float) $p->amount, 2),
+            'reference' => $p->reference,
+            'notes' => $p->notes,
+            'paid_by_name' => $p->paid_by_name,
+            'paid_at' => $p->paid_at,
+        ])->values();
+
+        $accruedTotal = round((float) $royalties->sum('accrued'), 2);
+        $paidTotal = round((float) $payouts->sum('amount'), 2);
+
         $earningsSummary = [
             'total_courses' => $rows->count(),
             'published_courses' => $rows->where('status', 'published')->count(),
             'confirmed_enrolments' => (int) $royalties->sum('enrolments'),
             'pending_enrolments' => (int) $royalties->sum('pending_enrolments'),
             'gross_revenue' => round((float) $royalties->sum('gross_revenue'), 2),
-            'accrued_royalties' => round((float) $royalties->sum('accrued'), 2),
+            'accrued_royalties' => $accruedTotal,
+            'paid_royalties' => $paidTotal,
+            'unpaid_balance' => round(max(0, $accruedTotal - $paidTotal), 2),
             'pending_royalties' => round((float) $royalties->sum('pending_accrued'), 2),
         ];
 
-        $mentors = $request->user()->role === 'admin'
+        $mentors = $actor->role === 'admin'
             ? DB::table('users')
-                ->where('role', 'mentor')
+                ->whereIn('role', ['mentor', 'partner'])
                 ->whereNull('suspended_at')
                 ->whereNotNull('email_verified_at')
                 ->orderBy('name')
-                ->get(['id', 'name', 'email'])
+                ->get(['id', 'name', 'email', 'role'])
+            : collect();
+
+        $institutions = $actor->role === 'admin'
+            ? DB::table('institutions')
+                ->where('status', 'active')
+                ->orderBy('name')
+                ->get(['id', 'name', 'kind'])
             : collect();
 
         return response()->json([
@@ -125,8 +175,10 @@ final class CourseAuthoringController extends Controller
                 'lessons' => $lessons,
                 'royalties' => $royalties,
                 'ledger' => $ledger,
+                'payouts' => $payouts,
                 'earnings_summary' => $earningsSummary,
                 'mentors' => $mentors,
+                'institutions' => $institutions,
                 'placements' => $placements->all(),
                 'moodle' => [
                     'configured' => $moodle->isConfigured(),
@@ -134,6 +186,60 @@ final class CourseAuthoringController extends Controller
                 ],
             ],
         ])->header('Cache-Control', 'no-store');
+    }
+
+    public function recordPayout(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        $data = $request->validate([
+            'author_id' => ['required', 'integer', 'exists:users,id'],
+            'amount' => ['required', 'numeric', 'min:1', 'max:10000000'],
+            'reference' => ['required', 'string', 'min:2', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $authorId = (int) $data['author_id'];
+        $amount = round((float) $data['amount'], 2);
+
+        $payoutId = DB::transaction(function () use ($request, $authorId, $amount, $data): int {
+            $author = DB::table('users')->where('id', $authorId)->lockForUpdate()->first();
+            abort_unless($author && in_array($author->role, ['mentor', 'partner'], true), 422, 'Choose a mentor or partner account.');
+
+            $accrued = round((float) DB::table('learning_enrolments as e')
+                ->join('learning_courses as c', 'c.id', '=', 'e.course_id')
+                ->where('c.author_id', $authorId)
+                ->where('e.payment_status', 'confirmed')
+                ->selectRaw('coalesce(sum(e.price_paid * e.royalty_rate) / 100.0, 0) as total')
+                ->value('total'), 2);
+            $paid = round((float) DB::table('royalty_payouts')
+                ->where('author_id', $authorId)
+                ->sum('amount'), 2);
+            $unpaid = round(max(0, $accrued - $paid), 2);
+            if ($amount > $unpaid + 0.01) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Payout exceeds the unpaid royalty balance (KES '.number_format($unpaid, 2).').',
+                ]);
+            }
+
+            return DB::table('royalty_payouts')->insertGetId([
+                'author_id' => $authorId,
+                'amount' => $amount,
+                'reference' => trim($data['reference']),
+                'notes' => isset($data['notes']) && trim((string) $data['notes']) !== '' ? trim((string) $data['notes']) : null,
+                'paid_by' => $request->user()->id,
+                'paid_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }, 3);
+
+        WorkspaceNotifier::notifyUser(
+            $authorId,
+            'A royalty payout of KES '.number_format($amount, 2).' has been recorded (Ref: '.trim($data['reference']).').',
+            '/dashboard/workspace?tab=earnings',
+        );
+
+        return response()->json(['data' => ['id' => $payoutId]], 201);
     }
 
     public function placements(Request $request, CoursePlacements $placements): JsonResponse
@@ -189,6 +295,7 @@ final class CourseAuthoringController extends Controller
                         'description' => $description,
                         'moodle_shortname' => $shortname,
                         'moodle_category_id' => $course['categoryid'],
+                        'moodle_category_name' => $course['categoryname'] ? Str::limit($course['categoryname'], 140, '') : null,
                         'moodle_synced_at' => $now,
                         'updated_at' => $now,
                     ]);
@@ -205,9 +312,11 @@ final class CourseAuthoringController extends Controller
                         'royalty_rate' => 0,
                         'status' => 'approved',
                         'placement' => 'draft',
+                        'placements' => json_encode(['draft'], JSON_THROW_ON_ERROR),
                         'moodle_course_id' => $course['id'],
                         'moodle_shortname' => $shortname,
                         'moodle_category_id' => $course['categoryid'],
+                        'moodle_category_name' => $course['categoryname'] ? Str::limit($course['categoryname'], 140, '') : null,
                         'cover_image' => $course['cover_image'] ? Str::limit($course['cover_image'], 500, '') : null,
                         'moodle_synced_at' => $now,
                         'created_at' => $now,
@@ -331,6 +440,8 @@ final class CourseAuthoringController extends Controller
             'royalty_rate' => ['required', 'integer', 'between:0,100'],
             'author_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
             'placement' => ['sometimes', Rule::in($placements->keys())],
+            'placements' => ['sometimes', 'array', 'min:1', 'max:12'],
+            'placements.*' => ['required', 'string', Rule::in($placements->keys())],
             'featured' => ['sometimes', 'boolean'],
             'coming_soon' => ['sometimes', 'boolean'],
             'institution_id' => ['nullable', 'integer', 'exists:institutions,id'],
@@ -366,16 +477,26 @@ final class CourseAuthoringController extends Controller
             if (! $effectiveAuthorId) {
                 $data['royalty_rate'] = 0;
             }
-            $placement = $data['placement']
-                ?? ($course->placement && ! $placements->isDraft($course->placement) ? $course->placement : 'public');
+            if (! empty($data['placements']) && is_array($data['placements'])) {
+                $selectedPlacements = array_values(array_unique($data['placements']));
+                $nonDraft = array_values(array_filter($selectedPlacements, fn (string $k) => ! $placements->isDraft($k)));
+                $resolvedPlacements = $nonDraft !== [] ? $nonDraft : [$selectedPlacements[0]];
+                $placement = $resolvedPlacements[0];
+            } else {
+                $placement = $data['placement']
+                    ?? ($course->placement && ! $placements->isDraft($course->placement) ? $course->placement : 'public');
+                $resolvedPlacements = [$placement];
+            }
+            $allDraft = collect($resolvedPlacements)->every(fn (string $k) => $placements->isDraft($k));
             $update = [
                 'price' => $data['price'],
                 'discount' => $data['discount'],
                 'royalty_rate' => $data['royalty_rate'],
                 'coming_soon' => (bool) ($data['coming_soon'] ?? $course->coming_soon),
                 'placement' => $placement,
+                'placements' => json_encode($resolvedPlacements, JSON_THROW_ON_ERROR),
                 'featured' => array_key_exists('featured', $data) ? (bool) $data['featured'] : (bool) ($course->featured ?? false),
-                'status' => $placements->isDraft($placement) ? 'approved' : 'published',
+                'status' => $allDraft ? 'approved' : 'published',
                 'updated_at' => now(),
             ];
             if (array_key_exists('author_id', $data)) {
@@ -394,6 +515,7 @@ final class CourseAuthoringController extends Controller
                 'author_id' => $effectiveAuthorId,
                 'royalty_rate' => (int) $data['royalty_rate'],
                 'net_price' => max(0, (int) $data['price'] - (int) $data['discount']),
+                'placements' => $resolvedPlacements,
             ];
         });
 
@@ -408,7 +530,7 @@ final class CourseAuthoringController extends Controller
             );
         }
 
-        return response()->json(['data' => ['published' => true]]);
+        return response()->json(['data' => ['published' => true, 'placements' => $published['placements']]]);
     }
 
     private function accessible(Request $request): Builder

@@ -271,17 +271,42 @@ function PublishCourse({
   record,
   placements,
   mentors,
+  institutions,
   reload,
 }: {
   record: CourseDraft;
   placements: CoursePlacementConfig[];
   mentors: MentorOption[];
+  institutions: { id: number; name: string; kind: string }[];
   reload: () => void;
 }) {
   const defaultPlacement =
     record.placement && record.placement !== 'draft'
       ? record.placement
       : (placements.find((item) => !item.is_draft)?.key ?? 'public');
+  const initialSelected =
+    record.placements && record.placements.length > 0
+      ? record.placements
+      : [record.placement && record.placement !== 'draft' ? record.placement : defaultPlacement];
+  const [selected, setSelected] = useState<string[]>(initialSelected);
+  const needsInstitutionScope = selected.some(
+    (key) => placements.find((p) => p.key === key)?.institution_scoped,
+  );
+
+  function togglePlacement(item: CoursePlacementConfig, checked: boolean) {
+    setSelected((prev) => {
+      if (checked) {
+        if (item.is_draft) return [item.key];
+        const withoutDrafts = prev.filter((key) => {
+          const cfg = placements.find((p) => p.key === key);
+          return cfg ? !cfg.is_draft : key !== 'draft';
+        });
+        return withoutDrafts.includes(item.key) ? withoutDrafts : [...withoutDrafts, item.key];
+      }
+      const next = prev.filter((key) => key !== item.key);
+      return next.length > 0 ? next : ['draft'];
+    });
+  }
 
   return (
     <WorkspaceAction
@@ -289,28 +314,55 @@ function PublishCourse({
       title={record.title}
       save={async (form) => {
         const authorValue = fieldValue(form, 'author_id');
+        const institutionValue = fieldValue(form, 'institution_id');
+        const chosen = selected.length > 0 ? selected : [defaultPlacement];
         await learningRepository.publish(record.id, {
           price: fieldValue(form, 'price'),
           discount: fieldValue(form, 'discount'),
           royalty_rate: fieldValue(form, 'royalty_rate'),
           author_id: authorValue ? Number(authorValue) : null,
-          placement: fieldValue(form, 'placement'),
+          institution_id:
+            needsInstitutionScope && institutionValue ? Number(institutionValue) : null,
+          placement: chosen[0],
+          placements: chosen,
           featured: form.get('featured') === 'on',
           coming_soon: form.get('coming_soon') === 'on',
         });
         reload();
       }}
     >
-      <label>
-        Visibility / Placement
-        <select name="placement" defaultValue={defaultPlacement}>
-          {placements.map((item) => (
-            <option key={item.key} value={item.key}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <fieldset>
+        <legend>Visibility / Placements (select one or more)</legend>
+        {placements.map((item) => (
+          <label key={item.key} className="inline-checkbox">
+            <input
+              type="checkbox"
+              checked={selected.includes(item.key)}
+              onChange={(event) => togglePlacement(item, event.target.checked)}
+            />
+            <span>
+              <strong>{item.label}</strong>
+              {item.description ? ` — ${item.description}` : ''}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {needsInstitutionScope && institutions.length > 0 && (
+        <label>
+          Target partner institution (optional)
+          <select
+            name="institution_id"
+            defaultValue={record.institution_id ? String(record.institution_id) : ''}
+          >
+            <option value="">All active partner institutions</option>
+            {institutions.map((inst) => (
+              <option key={inst.id} value={String(inst.id)}>
+                {inst.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="inline-checkbox">
         <input type="checkbox" name="coming_soon" defaultChecked={Boolean(record.coming_soon)} />
         Coming soon (enrolment closed)
@@ -320,12 +372,12 @@ function PublishCourse({
         on front page
       </label>
       <label>
-        Assigned mentor (royalty recipient)
+        Assigned author (royalty recipient)
         <select name="author_id" defaultValue={record.author_id ? String(record.author_id) : ''}>
           <option value="">None (YERH house course)</option>
           {mentors.map((mentor) => (
             <option key={mentor.id} value={String(mentor.id)}>
-              {mentor.name} ({mentor.email})
+              {mentor.name} ({mentor.role === 'partner' ? 'Partner' : 'Mentor'} · {mentor.email})
             </option>
           ))}
         </select>
@@ -377,6 +429,7 @@ function CourseAuthoring({ admin }: { admin: boolean }) {
   const [syncError, setSyncError] = useState('');
   const placements = records?.placements?.length ? records.placements : DEFAULT_PLACEMENTS;
   const mentors = records?.mentors ?? [];
+  const institutions = records?.institutions ?? [];
   const summary = records?.earnings_summary;
 
   async function handleSyncMoodle() {
@@ -479,13 +532,18 @@ function CourseAuthoring({ admin }: { admin: boolean }) {
             const confirmedCount = Number(royalty?.enrolments ?? 0);
             const pendingCount = Number(royalty?.pending_enrolments ?? 0);
             const pendingRoyalty = Number(royalty?.pending_accrued ?? 0);
+            const recordPlacements =
+              record.placements && record.placements.length > 0
+                ? record.placements
+                : [record.placement ?? 'draft'];
             return {
               id: String(record.id),
               search: [
                 record.title,
                 record.description,
                 record.status,
-                record.placement ?? '',
+                recordPlacements.join(' '),
+                record.moodle_category_name ?? '',
                 record.author_name ?? '',
                 isMoodle ? 'moodle' : '',
               ].join(' '),
@@ -498,9 +556,9 @@ function CourseAuthoring({ admin }: { admin: boolean }) {
                     {admin && record.author_name
                       ? ` · ${record.author_role === 'partner' ? 'Partner' : 'Mentor'}: ${record.author_name}`
                       : ''}
-                    {isMoodle
-                      ? ` · Moodle #${record.moodle_course_id} · ${placementLabel(placements, record.placement)}`
-                      : ''}
+                    {record.moodle_category_name ? ` · ${record.moodle_category_name}` : ''}
+                    {isMoodle ? ` · Moodle #${record.moodle_course_id}` : ''} ·{' '}
+                    {recordPlacements.map((key) => placementLabel(placements, key)).join(', ')}
                     {record.featured ? ' · Featured' : ''}
                   </div>
                 </>,
@@ -546,6 +604,7 @@ function CourseAuthoring({ admin }: { admin: boolean }) {
                         record={record}
                         placements={placements}
                         mentors={mentors}
+                        institutions={institutions}
                         reload={reload}
                       />
                     )}
@@ -676,9 +735,11 @@ export function CourseEnrolmentRegistry({ pendingOnly = false }: { pendingOnly?:
 }
 
 export function MentorEarningsWorkspace({ admin }: { admin: boolean }) {
-  const { records, error } = useWorkspaceRecords(learningRepository.authoring);
+  const { records, error, reload } = useWorkspaceRecords(learningRepository.authoring);
   const summary = records?.earnings_summary;
   const ledger = records?.ledger ?? [];
+  const payouts = records?.payouts ?? [];
+  const authors = records?.mentors ?? [];
 
   return (
     <>
@@ -689,6 +750,14 @@ export function MentorEarningsWorkspace({ admin }: { admin: boolean }) {
             <div className="dashboard-metric">
               <strong>{shillings(summary.accrued_royalties)}</strong>
               <span>Accrued royalties</span>
+            </div>
+            <div className="dashboard-metric">
+              <strong>{shillings(summary.paid_royalties ?? 0)}</strong>
+              <span>Paid out</span>
+            </div>
+            <div className="dashboard-metric">
+              <strong>{shillings(summary.unpaid_balance ?? summary.accrued_royalties)}</strong>
+              <span>Unpaid balance</span>
             </div>
             <div className="dashboard-metric">
               <strong>{shillings(summary.pending_royalties)}</strong>
@@ -706,7 +775,8 @@ export function MentorEarningsWorkspace({ admin }: { admin: boolean }) {
 
           <p className="source-note">
             Royalties are calculated automatically as Net Price Paid × Assigned Royalty Rate (%)
-            once an enrolment payment is confirmed by YERH administration.
+            once an enrolment payment is confirmed by YERH administration. Payout settlements reduce
+            the unpaid balance automatically.
           </p>
 
           <WorkspaceTabs
@@ -812,6 +882,110 @@ export function MentorEarningsWorkspace({ admin }: { admin: boolean }) {
                   />
                 ),
               },
+              {
+                id: 'payouts',
+                label: 'Payout settlements',
+                count: payouts.length,
+                content: (
+                  <WorkspaceTable
+                    label="royalty payout settlements"
+                    empty="No royalty payouts have been recorded yet."
+                    exportLabel="Export payouts CSV"
+                    exportName="yerh-royalty-payouts.csv"
+                    actions={
+                      admin && authors.length > 0 ? (
+                        <WorkspaceAction
+                          action="Record payout"
+                          create
+                          title="Record royalty payout"
+                          submit="Save payout"
+                          save={async (form) => {
+                            await learningRepository.recordPayout({
+                              author_id: Number(fieldValue(form, 'author_id')),
+                              amount: Number(fieldValue(form, 'amount')),
+                              reference: fieldValue(form, 'reference'),
+                              notes: fieldValue(form, 'notes') || undefined,
+                            });
+                            reload();
+                          }}
+                        >
+                          <p className="source-note">
+                            Enter the bank or M-Pesa transfer reference. The payout cannot exceed
+                            the author&apos;s current unpaid royalty balance.
+                          </p>
+                          <label>
+                            Recipient (Mentor / Partner)
+                            <select name="author_id" required defaultValue="">
+                              <option value="" disabled>
+                                Select recipient
+                              </option>
+                              {authors.map((author) => (
+                                <option key={author.id} value={String(author.id)}>
+                                  {author.name} ({author.role === 'partner' ? 'Partner' : 'Mentor'})
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Amount paid (KES)
+                            <input
+                              name="amount"
+                              type="number"
+                              min="1"
+                              step="0.01"
+                              required
+                              placeholder="e.g. 5000"
+                            />
+                          </label>
+                          <label>
+                            Payment reference (M-Pesa / Bank ref)
+                            <input
+                              name="reference"
+                              required
+                              maxLength={120}
+                              placeholder="e.g. MPESA-OUT-2026-01"
+                            />
+                          </label>
+                          <label>
+                            Notes (optional)
+                            <textarea
+                              name="notes"
+                              maxLength={500}
+                              placeholder="Settlement period or remarks"
+                            />
+                          </label>
+                        </WorkspaceAction>
+                      ) : undefined
+                    }
+                    columns={
+                      admin
+                        ? ['Date', 'Recipient', 'Amount', 'Reference', 'Notes', 'Recorded by']
+                        : ['Date', 'Amount', 'Reference', 'Notes', 'Recorded by']
+                    }
+                    rows={payouts.map((payout) => ({
+                      id: String(payout.id),
+                      search: [
+                        payout.author_name,
+                        payout.reference,
+                        payout.notes ?? '',
+                        payout.paid_by_name ?? '',
+                      ].join(' '),
+                      cells: [
+                        payout.paid_at,
+                        ...(admin
+                          ? [
+                              `${payout.author_name} (${payout.author_role === 'partner' ? 'Partner' : 'Mentor'})`,
+                            ]
+                          : []),
+                        <strong>{shillings(payout.amount)}</strong>,
+                        payout.reference,
+                        payout.notes || '—',
+                        payout.paid_by_name || 'YERH Admin',
+                      ],
+                    }))}
+                  />
+                ),
+              },
             ]}
           />
         </>
@@ -822,10 +996,23 @@ export function MentorEarningsWorkspace({ admin }: { admin: boolean }) {
 
 function PartnerCourseProposals() {
   const { records, error, reload } = useWorkspaceRecords(learningRepository.authoring);
+  const summary = records?.earnings_summary;
 
   return (
     <>
       <RecordsFeedback error={error} loading={records === null} />
+      {summary && (summary.accrued_royalties > 0 || summary.pending_royalties > 0) && (
+        <div className="account-status" role="region" aria-label="Partner royalty summary">
+          <strong>Accrued royalties: {shillings(summary.accrued_royalties)}</strong>
+          {summary.unpaid_balance !== undefined
+            ? ` · Unpaid balance: ${shillings(summary.unpaid_balance)}`
+            : ''}{' '}
+          ·{' '}
+          <Link to="/dashboard/workspace?tab=earnings" className="account-link">
+            Open Earnings &amp; royalties
+          </Link>
+        </div>
+      )}
       <p className="source-note">
         Propose a course topic with a syllabus PDF. YERH administration reviews approved proposals
         and sets up the published course inside Moodle.

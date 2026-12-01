@@ -126,6 +126,7 @@ function CourseCatalogue() {
   );
   const [tab, setTab] = useState<CourseTabFilter>('all');
   const [level, setLevel] = useState('');
+  const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
 
   const courseLink = (slug: string) =>
@@ -133,6 +134,13 @@ function CourseCatalogue() {
 
   const allCourses = records ?? [];
   const levels = Array.from(new Set(allCourses.map((course) => course.level).filter(Boolean)));
+  const categories = Array.from(
+    new Set(
+      allCourses
+        .map((course) => course.moodle_category_name)
+        .filter((value): value is string => Boolean(value)),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
   const myCoursesCount = allCourses.filter(
     (c) => c.enrolment_status === 'confirmed' || c.enrolment_status === 'pending',
   ).length;
@@ -147,8 +155,10 @@ function CourseCatalogue() {
       return false;
     }
     if (level && course.level !== level) return false;
+    if (category && course.moodle_category_name !== category) return false;
     if (term) {
-      const hay = `${course.title} ${course.description} ${course.level}`.toLocaleLowerCase();
+      const hay =
+        `${course.title} ${course.description} ${course.level} ${course.moodle_category_name ?? ''}`.toLocaleLowerCase();
       if (!hay.includes(term)) return false;
     }
     return true;
@@ -228,6 +238,20 @@ function CourseCatalogue() {
           </div>
 
           <div className="learning-filter-controls">
+            {categories.length > 0 && (
+              <select
+                aria-label="Filter by category"
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+              >
+                <option value="">All categories</option>
+                {categories.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            )}
             {levels.length > 1 && (
               <select
                 aria-label="Filter by level"
@@ -284,6 +308,7 @@ function CourseCatalogue() {
               onClick={() => {
                 setTab('all');
                 setLevel('');
+                setCategory('');
                 setQuery('');
               }}
             >
@@ -313,7 +338,10 @@ function CourseCatalogue() {
                   )}
                 </div>
                 <div className="learning-course-body">
-                  <span className="learning-course-level">{course.level}</span>
+                  <span className="learning-course-level">
+                    {course.level}
+                    {course.moodle_category_name ? ` · ${course.moodle_category_name}` : ''}
+                  </span>
                   <h3>{course.title}</h3>
                   <p>{course.description}</p>
                   {isConfirmed && (
@@ -429,7 +457,12 @@ function CoursePage({ slug }: { slug: string }) {
           <>
             <div className="course-overview-layout">
               <div className="course-overview-main">
-                <p className="eyebrow">{records.course.level}</p>
+                <p className="eyebrow">
+                  {records.course.level}
+                  {records.course.moodle_category_name
+                    ? ` · ${records.course.moodle_category_name}`
+                    : ''}
+                </p>
                 <h1>{records.course.title}</h1>
                 <p className="course-overview-lead">{records.course.description}</p>
                 <div className="course-facts-grid" aria-label="Course summary">

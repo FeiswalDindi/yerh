@@ -36,6 +36,7 @@ import { LearningWorkspace } from './LearningWorkspace';
 import { EventCatalogue, LaravelEventPage } from './EventCatalogue';
 import { GuestAccountHub } from './GuestAccountHub';
 import { CommunityWorkspace } from './CommunityWorkspace';
+import { InvestorDealFlow } from './InvestorWorkspace';
 import './server-workspace.css';
 
 export function LaravelAccountPage() {
@@ -146,8 +147,9 @@ function SessionDashboard() {
   const founder = profile.role === 'entrepreneur';
   const mentor = profile.role === 'mentor';
   const partner = profile.role === 'partner';
+  const investor = profile.role === 'investor';
   const hasCommunityAccess =
-    admin || contentManager || founder || mentor || profile.staff.length > 0;
+    admin || contentManager || founder || mentor || partner || investor || profile.staff.length > 0;
   const programmeRole = admin ? 'admin' : founder ? 'entrepreneur' : mentor ? 'mentor' : null;
   const portal = (admin ? (institutions ?? []) : profile.staff).find(
     (institution) => institution.slug === params.get('institution'),
@@ -246,6 +248,18 @@ function SessionDashboard() {
           section('Partner workspace', [
             ['My events', '/dashboard/events'],
             ['Course proposals', workspace('courses')],
+            ['Earnings & royalties', workspace('earnings')],
+            ['Community', workspace('community')],
+          ]),
+        ]
+      : []),
+    ...(investor
+      ? [
+          section('Investor workspace', [
+            ['Deal flow', workspace('deal-flow')],
+            ['Marketplace', '/marketplace'],
+            ['Events', '/dashboard/events'],
+            ['Community', workspace('community')],
           ]),
         ]
       : []),
@@ -283,7 +297,13 @@ function SessionDashboard() {
     }),
     section('Account', [
       ['Profile', '/dashboard/profile'],
-      ...(profile.staff.length > 0 && !admin && !contentManager && !founder && !mentor && !partner
+      ...(profile.staff.length > 0 &&
+      !admin &&
+      !contentManager &&
+      !founder &&
+      !mentor &&
+      !partner &&
+      !investor
         ? [['Community', workspace('community')]]
         : []),
       ...(founder || mentor ? [['Events', '/dashboard/events']] : []),
@@ -415,9 +435,10 @@ function SessionDashboard() {
         <CommunicationsWorkspace />
       ) : view === 'sectors' && canEditContent ? (
         <MarketplaceSectorAdmin />
-      ) : dashboardEventMatch?.[1] && (canEditContent || partner || founder || mentor) ? (
+      ) : dashboardEventMatch?.[1] &&
+        (canEditContent || partner || founder || mentor || investor) ? (
         <LaravelEventPage dashboard slugOverride={decodeURIComponent(dashboardEventMatch[1])} />
-      ) : view === 'events' && (canEditContent || partner || founder || mentor) ? (
+      ) : view === 'events' && (canEditContent || partner || founder || mentor || investor) ? (
         canEditContent ? (
           <EventAdministration />
         ) : partner ? (
@@ -433,8 +454,10 @@ function SessionDashboard() {
         <CourseAdministration admin={admin} partner={partner} />
       ) : view === 'community' && hasCommunityAccess ? (
         <CommunityWorkspace canModerate={canEditContent} />
-      ) : view === 'earnings' && (admin || mentor) ? (
+      ) : view === 'earnings' && (admin || mentor || partner) ? (
         <MentorEarningsWorkspace admin={admin} />
+      ) : view === 'deal-flow' && (investor || admin) ? (
+        <InvestorDealFlow admin={admin} />
       ) : view === 'mentors' && admin ? (
         <>
           <ProgrammeMentors />

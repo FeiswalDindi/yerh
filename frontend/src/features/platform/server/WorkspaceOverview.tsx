@@ -61,25 +61,31 @@ const metrics: Record<string, [string, string]> = {
   eventBookings: ['Event registrations', '/dashboard/events'],
   courseProposals: ['Course proposals', tab('courses')],
   partnerEvents: ['Partner events awaiting review', tab('approvals') + '&view=events'],
+  curatedVentures: ['Curated ventures', tab('deal-flow')],
+  graduatedVentures: ['Graduated ventures', tab('deal-flow')],
+  myInterests: ['Funding interests submitted', tab('deal-flow')],
 };
 const descriptions: Record<string, string> = {
+  'Deal flow': 'Browse vetted university & hub ventures and submit funding interest.',
   'Approval queue': 'Moderate product listings, assign incubation mentors, and review requests.',
   'Institution directory': 'Manage institutional onboarding and access.',
-  'Manage ventures': 'Find and manage ventures across the platform.',
-  'Marketplace products': 'Review and manage marketplace listings.',
+  'Manage ventures':
+    'Find and manage ventures, cohorts, and investor interests across the platform.',
+  'Shop products': 'Review and manage marketplace listings.',
   Portal: 'Manage programme participants and agreements.',
   'Member Progress': 'Track member activity and venture pathways.',
   'Incubation Pathway': 'Run team pathways and open assessments.',
-  Ventures: 'Create a venture or continue an existing one.',
-  Incubation: 'Launch or continue a venture pathway.',
-  'Assigned pathways': 'Review evidence and assessments for your assigned ventures.',
-  'Course proposals': 'Propose courses, add lessons, and track course royalty rates.',
+  Ventures: 'Create a venture in an open cohort or manage existing submissions.',
+  Incubation: 'Launch or continue your Moodle incubation classroom.',
+  'Assigned pathways':
+    'Guide your assigned cohort ventures inside Moodle and track graduation progress.',
+  'Course proposals': 'Propose courses, manage drafts, and track course royalty rates.',
   'Earnings & royalties':
-    'Track confirmed enrolments, pending payments, and accrued course royalties.',
+    'Track confirmed enrolments, payout settlements, and accrued course royalties.',
   'My events': 'Create events, submit for YERH review, and view attendee registrations.',
   Community: 'Join circles, access WhatsApp groups, discuss in forums, and view the leaderboard.',
   Courses: 'Open your course workspace.',
-  Enquiries: 'Respond to enquiries submitted from the public contact form.',
+  Emails: 'Respond to enquiries and send targeted email updates.',
 };
 
 export function WorkspaceOverview({
@@ -102,7 +108,9 @@ export function WorkspaceOverview({
           ? 'Institution directory'
           : profile.role === 'entrepreneur'
             ? 'Incubation'
-            : 'Member Progress'),
+            : profile.role === 'investor'
+              ? 'Deal flow'
+              : 'Member Progress'),
     ) ?? available.find((l) => l.label === 'Incubation Pathway');
   const shortcuts = [
     ...available.slice(0, 1),
@@ -183,7 +191,15 @@ export function WorkspaceOverview({
 }
 
 type UserCategory =
-  'all' | 'team' | 'entrepreneur' | 'mentor' | 'partner' | 'guest' | 'unverified' | 'suspended';
+  | 'all'
+  | 'team'
+  | 'entrepreneur'
+  | 'mentor'
+  | 'partner'
+  | 'investor'
+  | 'guest'
+  | 'unverified'
+  | 'suspended';
 
 type UserSort = 'newest' | 'oldest' | 'name';
 
@@ -273,6 +289,7 @@ export function AccountDirectory({ actor }: { actor: number }) {
       entrepreneur: 0,
       mentor: 0,
       partner: 0,
+      investor: 0,
       guest: 0,
       unverified: 0,
       suspended: 0,
@@ -283,6 +300,7 @@ export function AccountDirectory({ actor }: { actor: number }) {
       if (u.role === 'entrepreneur') counts.entrepreneur += 1;
       if (u.role === 'mentor') counts.mentor += 1;
       if (u.role === 'partner') counts.partner += 1;
+      if (u.role === 'investor') counts.investor += 1;
       if (u.role === 'guest') counts.guest += 1;
       if (!u.email_verified_at) counts.unverified += 1;
       if (u.suspended_at) counts.suspended += 1;
@@ -329,6 +347,7 @@ export function AccountDirectory({ actor }: { actor: number }) {
       if (filters.category === 'entrepreneur' && u.role !== 'entrepreneur') return false;
       if (filters.category === 'mentor' && u.role !== 'mentor') return false;
       if (filters.category === 'partner' && u.role !== 'partner') return false;
+      if (filters.category === 'investor' && u.role !== 'investor') return false;
       if (filters.category === 'guest' && u.role !== 'guest') return false;
       if (filters.category === 'unverified' && u.email_verified_at) return false;
       if (filters.category === 'suspended' && !u.suspended_at) return false;
@@ -414,6 +433,7 @@ export function AccountDirectory({ actor }: { actor: number }) {
     { id: 'entrepreneur', label: 'Entrepreneurs' },
     { id: 'mentor', label: 'Mentors' },
     { id: 'partner', label: 'Partners' },
+    { id: 'investor', label: 'Investors' },
     { id: 'guest', label: 'Guests' },
     { id: 'unverified', label: 'Unverified' },
     { id: 'suspended', label: 'Suspended' },
@@ -723,10 +743,11 @@ export function AccountDirectory({ actor }: { actor: number }) {
                                 r === u.role ||
                                 (u.email_verified_at &&
                                   !u.suspended_at &&
-                                  ['guest', 'content_manager', 'partner', 'admin'].includes(
+                                  ((['guest', 'content_manager', 'partner', 'admin'].includes(
                                     u.role,
                                   ) &&
-                                  ['guest', 'content_manager', 'partner', 'admin'].includes(r)),
+                                    ['guest', 'content_manager', 'partner', 'admin'].includes(r)) ||
+                                    (['mentor', 'investor'].includes(u.role) && r === 'guest'))),
                             )
                             .map(([id, label]) => (
                               <option value={id} key={id}>
@@ -735,6 +756,13 @@ export function AccountDirectory({ actor }: { actor: number }) {
                             ))}
                         </select>
                       </label>
+                      {u.role === 'mentor' && (
+                        <p className="source-note">
+                          Demoting or suspending a mentor automatically unassigns them from active
+                          non-graduated incubation pathways and revokes their Moodle mentoring group
+                          access.
+                        </p>
+                      )}
                       <label className="inline-checkbox">
                         <input type="checkbox" name="suspended" defaultChecked={!!u.suspended_at} />{' '}
                         Suspend account
@@ -755,12 +783,14 @@ export function ActivityReport({ summary }: { summary: WorkspaceSummary }) {
   return (
     <>
       <div className="workspace-stats">
-        {Object.entries(summary.metrics).map(([key, value]) => (
-          <Link key={key} className="dashboard-metric" to={metrics[key]![1]}>
-            <strong>{value}</strong>
-            <span>{metrics[key]![0]}</span>
-          </Link>
-        ))}
+        {Object.entries(summary.metrics)
+          .filter(([key]) => Boolean(metrics[key]))
+          .map(([key, value]) => (
+            <Link key={key} className="dashboard-metric" to={metrics[key]![1]}>
+              <strong>{value}</strong>
+              <span>{metrics[key]![0]}</span>
+            </Link>
+          ))}
       </div>
       <ActivityTable />
     </>

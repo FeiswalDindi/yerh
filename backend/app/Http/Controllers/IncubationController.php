@@ -150,8 +150,27 @@ final class IncubationController extends Controller
     {
         abort_unless($request->user()->role === 'admin', 403);
 
-        return response()->json(['data' => User::query()->where('role', 'mentor')
-            ->whereNull('suspended_at')->whereNotNull('email_verified_at')->orderBy('name')->get(['id', 'name', 'email'])]);
+        $counts = DB::table('incubation_paths')
+            ->whereNotNull('mentor_id')
+            ->whereNull('graduated_at')
+            ->groupBy('mentor_id')
+            ->selectRaw('mentor_id, count(*) as total')
+            ->pluck('total', 'mentor_id');
+
+        $mentors = User::query()
+            ->where('role', 'mentor')
+            ->whereNull('suspended_at')
+            ->whereNotNull('email_verified_at')
+            ->orderBy('name')
+            ->get(['id', 'name', 'email'])
+            ->map(static fn (User $mentor) => [
+                'id' => $mentor->id,
+                'name' => $mentor->name,
+                'email' => $mentor->email,
+                'active_pathways_count' => (int) ($counts[$mentor->id] ?? 0),
+            ]);
+
+        return response()->json(['data' => $mentors]);
     }
 
     public function mentorCandidates(Request $request): JsonResponse
@@ -209,14 +228,20 @@ final class IncubationController extends Controller
         }, 3);
 
         $incubationKeys = $placements->incubationKeys();
-        $moodleCourseId = $path->moodle_course_id ?: ($incubationKeys === []
-            ? null
-            : DB::table('learning_courses')
+        $moodleCourseId = $path->moodle_course_id;
+        if (! $moodleCourseId && $incubationKeys !== []) {
+            $candidates = DB::table('learning_courses')
                 ->where('status', 'published')
-                ->whereIn('placement', $incubationKeys)
                 ->whereNotNull('moodle_course_id')
                 ->orderBy('id')
-                ->value('moodle_course_id'));
+                ->get(['moodle_course_id', 'placement', 'placements']);
+            foreach ($candidates as $candidate) {
+                if ($placements->courseMatchesAny($candidate, $incubationKeys)) {
+                    $moodleCourseId = (int) $candidate->moodle_course_id;
+                    break;
+                }
+            }
+        }
 
         if ($moodleCourseId && $moodle->isConfigured()) {
             try {
