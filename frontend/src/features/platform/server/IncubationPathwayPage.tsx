@@ -256,15 +256,17 @@ export function IncubationPathwayPage() {
             <div className="incubation-hero-metrics" aria-label="How incubation works">
               <div className="incubation-metric-tile">
                 <strong>1. Affiliate</strong>
-                <span>Join your university or innovation hub to unlock your founder dashboard</span>
+                <span>Verify your university or innovation hub membership</span>
               </div>
               <div className="incubation-metric-tile">
-                <strong>2. Pick a Cohort</strong>
-                <span>Submit one venture when your institution opens an intake</span>
+                <strong>2. Apply to Cohort</strong>
+                <span>Submit your innovation proposal during an open cohort intake</span>
               </div>
               <div className="incubation-metric-tile">
-                <strong>3. Learn in Moodle</strong>
-                <span>Modules, submissions, and mentor reviews happen inside Moodle</span>
+                <strong>3. Unlock Portal</strong>
+                <span>
+                  Acceptance promotes you to Entrepreneur with classroom &amp; mentor access
+                </span>
               </div>
               <div className="incubation-metric-tile">
                 <strong>4. Graduate</strong>
@@ -302,11 +304,11 @@ export function IncubationPathwayPage() {
             <span className="incubation-stage-badge">
               <Rocket size={14} aria-hidden="true" /> Step 02
             </span>
-            <h3>Submit a Venture in an Open Cohort</h3>
+            <h3>Apply to an Open Cohort</h3>
             <p>
-              From your Entrepreneur dashboard, select an open cohort for your institution and
-              submit your venture (one venture per cohort) for review by your institution
-              administrator.
+              Select an open cohort at your institution and submit your innovation or venture
+              proposal (one venture per cohort) for review by your institution administrator. Once
+              accepted, your Entrepreneur portal unlocks automatically.
             </p>
           </article>
 
@@ -314,10 +316,10 @@ export function IncubationPathwayPage() {
             <span className="incubation-stage-badge">
               <GraduationCap size={14} aria-hidden="true" /> Step 03
             </span>
-            <h3>Incubate in Moodle &amp; Graduate</h3>
+            <h3>Incubate &amp; Graduate</h3>
             <p>
-              Once approved and launched, an administrator assigns a mentor and connects your Moodle
-              Incubation Classroom and cohort group automatically. Progress and graduation sync back
+              Once accepted and launched, an administrator assigns a mentor and connects your
+              incubation classroom and cohort group automatically. Progress and graduation sync back
               to YERH along with your certificates.
             </p>
           </article>
@@ -337,7 +339,7 @@ export function IncubationPathwayPage() {
         {activeCohorts.length > 0 ? (
           <div className="incubation-cohorts-grid">
             {activeCohorts.map((cohort) => {
-              const sameInstitution = profile?.affiliation?.slug === cohort.institution_slug;
+              const cohortUrl = `/incubation-pathway/cohorts/${cohort.id}`;
               return (
                 <article className="incubation-cohort-card" key={`live-${cohort.id}`}>
                   <div>
@@ -348,7 +350,11 @@ export function IncubationPathwayPage() {
                           ? 'Open for venture intake'
                           : cohortStatusLabel(cohort.status)}
                       </span>
-                      <h3>{cohort.name}</h3>
+                      <h3>
+                        <Link to={cohortUrl} style={{ color: 'inherit', textDecoration: 'none' }}>
+                          {cohort.name}
+                        </Link>
+                      </h3>
                       <p>
                         {cohort.institution_name} ·{' '}
                         {cohort.institution_kind === 'hub' ? 'Innovation Hub' : 'University'}
@@ -385,21 +391,26 @@ export function IncubationPathwayPage() {
                         ? '1 venture per member'
                         : (cohort.intake_reason ?? 'Scheduled intake')}
                     </span>
-                    {cohort.accepting_submissions && sameInstitution ? (
-                      <Link className="button button-gold" to="/dashboard/workspace?tab=ventures">
-                        Submit venture <ArrowRight size={15} aria-hidden="true" />
-                      </Link>
-                    ) : cohort.accepting_submissions ? (
-                      <ApplyForIncubationAction className="button button-gold" />
-                    ) : (
-                      <CohortWaitlistDialog
-                        cohortKey={`institution-${cohort.institution_slug}`.slice(0, 80)}
-                        cohortTitle={`${cohort.institution_name} — ${cohort.name}`}
-                        defaultInstitutionSlug={cohort.institution_slug}
-                        triggerLabel="Notify me when open"
-                        institutions={partnerList}
-                      />
-                    )}
+                    <div className="incubation-actions">
+                      {cohort.accepting_submissions ? (
+                        <Link className="button button-gold" to={cohortUrl}>
+                          View cohort &amp; apply <ArrowRight size={15} aria-hidden="true" />
+                        </Link>
+                      ) : (
+                        <>
+                          <Link className="button button-outline" to={cohortUrl}>
+                            Details
+                          </Link>
+                          <CohortWaitlistDialog
+                            cohortKey={`institution-${cohort.institution_slug}`.slice(0, 80)}
+                            cohortTitle={`${cohort.institution_name} — ${cohort.name}`}
+                            defaultInstitutionSlug={cohort.institution_slug}
+                            triggerLabel="Notify me when open"
+                            institutions={partnerList}
+                          />
+                        </>
+                      )}
+                    </div>
                   </div>
                 </article>
               );

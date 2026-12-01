@@ -9,6 +9,7 @@ import { learningRepository } from '../../../services/laravel-learning-repositor
 import { ChangePasswordDialog } from '../../accounts/ChangePasswordForm';
 import { ProfileForm } from '../../dashboard/ProfileForm';
 import { AffiliationWorkspace } from './AffiliationWorkspace';
+import { VentureWorkspace } from './VentureWorkspace';
 import { errorText } from './WorkspaceActions';
 
 function initialsForName(name: string): string {
@@ -159,7 +160,7 @@ export function GuestAccountHub({
             </Link>
             <a href={learningRepository.moodleLaunchUrl()} className="guest-quick-link">
               <ExternalLink size={16} aria-hidden="true" />
-              <span>Open Moodle Classroom</span>
+              <span>Open classroom</span>
             </a>
             <Link to="/groups" className="guest-quick-link">
               <Users size={16} aria-hidden="true" />
@@ -181,41 +182,55 @@ export function GuestAccountHub({
         >
           <header className="guest-card-head">
             <div>
-              <p className="eyebrow">Institutional affiliation</p>
-              <h2 id="guest-affiliation-title">Join a university or innovation hub</h2>
+              <p className="eyebrow">
+                {profile.affiliation ? 'Incubation Application' : 'Institutional affiliation'}
+              </p>
+              <h2 id="guest-affiliation-title">
+                {profile.affiliation
+                  ? `Affiliated with ${profile.affiliation.name}`
+                  : 'Join a university or innovation hub'}
+              </h2>
               <p className="guest-card-copy">
-                Affiliate with your university or innovation hub to unlock your Entrepreneur
-                dashboard, submit a venture during an open cohort intake, and complete incubation in
-                Moodle with a mentor.
+                {profile.affiliation
+                  ? `You are a verified member of ${profile.affiliation.name}. You can enrol in courses anytime and apply to an open cohort with your innovation proposal—once accepted by your institution administrator, your Entrepreneur portal unlocks automatically.`
+                  : 'Affiliate with your university or innovation hub first, then apply to an open incubation cohort with your innovation proposal to unlock your Entrepreneur portal.'}
               </p>
             </div>
           </header>
 
-          <ol className="guest-journey-steps" aria-label="Affiliation progress">
+          <ol className="guest-journey-steps" aria-label="Incubation journey progress">
             <li data-state={profile.email_verified ? 'done' : 'current'}>
               <span className="guest-step-num">1</span>
               <span>Verify email</span>
             </li>
-            <li data-state={profile.email_verified ? 'current' : 'upcoming'}>
+            <li
+              data-state={
+                profile.affiliation ? 'done' : profile.email_verified ? 'current' : 'upcoming'
+              }
+            >
               <span className="guest-step-num">2</span>
               <span>Affiliate with institution / hub</span>
             </li>
-            <li data-state="upcoming">
+            <li data-state={profile.affiliation ? 'current' : 'upcoming'}>
               <span className="guest-step-num">3</span>
-              <span>Submit venture in an open cohort</span>
+              <span>Apply in an open cohort</span>
             </li>
             <li data-state="upcoming">
               <span className="guest-step-num">4</span>
-              <span>Incubate in Moodle</span>
+              <span>Unlock Entrepreneur portal</span>
             </li>
           </ol>
 
           {profile.email_verified ? (
-            <AffiliationWorkspace
-              refresh={refresh}
-              profileEmail={profile.email}
-              defaultLocation={profile.location ?? ''}
-            />
+            profile.affiliation ? (
+              <VentureWorkspace admin={false} />
+            ) : (
+              <AffiliationWorkspace
+                refresh={refresh}
+                profileEmail={profile.email}
+                defaultLocation={profile.location ?? ''}
+              />
+            )
           ) : (
             <p className="account-status">
               {profile.requested_institution

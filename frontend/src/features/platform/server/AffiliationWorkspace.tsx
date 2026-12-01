@@ -1,10 +1,13 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { FileCheck2, FileUp, MailCheck, Sparkles } from 'lucide-react';
+import { FileCheck2, FileUp, MailCheck, Rocket, Sparkles } from 'lucide-react';
 import { useLaravelSession } from '../../../app/useLaravelSession';
+import { formatCohortRange } from '../../../domain/cohorts';
 import { AccountLink } from '../../accounts/AccountLink';
 import { WorkspaceDialog, WorkspaceTable } from '../workspace/WorkspaceControls';
+import { SectorSelect } from './MarketplaceSectors';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
+import { KenyaLocationField } from '../../../shared/KenyaLocationField';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { laravelWorkspace } from '../../../services/laravel-workspace-repository';
 import {
@@ -83,7 +86,7 @@ export function AffiliationWorkspace({
                 <strong>{invite.institution_name}</strong>
                 <p>
                   You have a pending invitation from {invite.institution_name}. Accept below to
-                  unlock your Entrepreneur &amp; Incubation dashboard immediately.
+                  verify your institutional membership and apply for open incubation cohorts.
                 </p>
               </div>
               <WorkspaceAction
@@ -101,8 +104,9 @@ export function AffiliationWorkspace({
                 }}
               >
                 <p>
-                  Accepting links your account to <strong>{invite.institution_name}</strong> and
-                  unlocks your Entrepreneur dashboard.
+                  Accepting links your account to <strong>{invite.institution_name}</strong> so you
+                  can take courses and apply for open incubation cohorts to unlock your Entrepreneur
+                  portal.
                 </p>
                 <LocationConsent defaultLocation={defaultLocation} />
               </WorkspaceAction>
@@ -119,8 +123,8 @@ export function AffiliationWorkspace({
             </span>
             <strong>{matchedInstitution.name}</strong>
             <p>
-              Your verified <code>@{emailDomain}</code> email qualifies for automatic Entrepreneur
-              access with {matchedInstitution.name}.
+              Your verified <code>@{emailDomain}</code> email qualifies for automatic institutional
+              membership with {matchedInstitution.name}.
             </p>
           </div>
           <WorkspaceAction
@@ -138,8 +142,8 @@ export function AffiliationWorkspace({
             }}
           >
             <p>
-              Joining <strong>{matchedInstitution.name}</strong> immediately unlocks your
-              Entrepreneur &amp; Incubation dashboard.
+              Joining <strong>{matchedInstitution.name}</strong> verifies your membership so you can
+              take courses and apply to open incubation cohorts to unlock your Entrepreneur portal.
             </p>
             <LocationConsent defaultLocation={defaultLocation} />
           </WorkspaceAction>
@@ -362,10 +366,13 @@ function AffiliationForm({
 function LocationConsent({ defaultLocation = '' }: { defaultLocation?: string }) {
   return (
     <>
-      <label>
-        Location (city or county)
-        <input name="location" required maxLength={120} defaultValue={defaultLocation} />
-      </label>
+      <KenyaLocationField
+        name="location"
+        label="Location (County, Sub-County & Constituency)"
+        defaultValue={defaultLocation}
+        required
+        compact
+      />
       <label className="inline-checkbox">
         <input type="checkbox" name="consent" required /> I agree to share this application with the
         institution and YERH.
@@ -414,13 +421,18 @@ function IncubationModalBody({
   const [selectedSlug, setSelectedSlug] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const isGuest = Boolean(profile && profile.role === 'guest' && profile.staff.length === 0);
+  const isAffiliatedGuest = Boolean(isGuest && profile?.affiliation);
   const applications = useWorkspaceRecords(
     laravelWorkspace.applications,
-    Boolean(profile?.email_verified && isGuest),
+    Boolean(profile?.email_verified && isGuest && !isAffiliatedGuest),
   );
   const institutions = useWorkspaceRecords(
     localLaravelIdentity.choices,
-    Boolean(profile?.email_verified && isGuest),
+    Boolean(profile?.email_verified && isGuest && !isAffiliatedGuest),
+  );
+  const myCohorts = useWorkspaceRecords(
+    laravelWorkspace.myCohorts,
+    Boolean(profile?.email_verified && isAffiliatedGuest),
   );
 
   if (!profile) return null;
@@ -491,15 +503,204 @@ function IncubationModalBody({
     return (
       <div className="workspace-form">
         <p>
-          Incubation applications are for learner accounts affiliating with a university or
-          innovation hub. Your current account already has workspace access.
+          Incubation applications are for learner accounts affiliated with a university or
+          innovation hub. Your current account already has portal access.
         </p>
         <div className="workspace-row-actions">
           <Link className="button" to="/dashboard" onClick={onDone}>
-            Open dashboard
+            Open portal
           </Link>
         </div>
       </div>
+    );
+  }
+
+  // Already affiliated with a university or hub -> select an open cohort and submit innovation proposal!
+  if (isAffiliatedGuest && profile.affiliation) {
+    const cohortList = myCohorts.records?.cohorts ?? [];
+    const eligibleCohorts = cohortList.filter(
+      (c) => c.accepting_submissions && !c.already_submitted,
+    );
+    const defaultCohortId = eligibleCohorts[0]?.id ? String(eligibleCohorts[0].id) : '';
+
+    async function submitCohortApplication(event: FormEvent<HTMLFormElement>) {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const cohortId = Number(fieldValue(data, 'cohort_id'));
+      if (!Number.isSafeInteger(cohortId) || cohortId < 1) {
+        setLocalError('Select an open cohort for your innovation application.');
+        return;
+      }
+      setBusy(true);
+      setLocalError('');
+      setNotice('');
+      try {
+        await laravelWorkspace.saveVenture({
+          cohort_id: cohortId,
+          name: fieldValue(data, 'name'),
+          sector: fieldValue(data, 'sector'),
+          location: fieldValue(data, 'location'),
+          description: fieldValue(data, 'description'),
+          proposal_document: selectedFile,
+        });
+        myCohorts.reload();
+        setNotice(
+          `Your incubation application has been sent to ${profile!.affiliation!.name} administrators for review. Once accepted, your Entrepreneur portal will unlock automatically.`,
+        );
+      } catch (cause) {
+        setLocalError(errorText(cause));
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    if (notice) {
+      return (
+        <div className="workspace-form">
+          <p role="status" className="form-success">
+            {notice}
+          </p>
+          <div className="workspace-row-actions">
+            <Link className="button" to="/account" onClick={onDone}>
+              Track my application
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <form className="workspace-form" onSubmit={(e) => void submitCohortApplication(e)}>
+        <RecordsFeedback error={myCohorts.error} loading={myCohorts.records === null} />
+        <p className="account-status" role="status">
+          <Rocket size={15} aria-hidden="true" style={{ verticalAlign: 'text-bottom' }} />{' '}
+          Affiliated with <strong>{profile.affiliation.name}</strong>. Select an open cohort and
+          submit your innovation proposal for administrator review.
+        </p>
+
+        {myCohorts.records && eligibleCohorts.length === 0 ? (
+          <>
+            <p className="source-note">
+              {myCohorts.records.open_cohorts_count === 0
+                ? `No cohort intake is open for ${profile.affiliation.name} right now. Join the cohort notification list to be emailed the moment an intake opens.`
+                : `You have already submitted an incubation application for every currently open cohort at ${profile.affiliation.name}.`}
+            </p>
+            <div className="workspace-row-actions">
+              <Link
+                className="button button-gold"
+                to="/incubation-pathway#cohorts"
+                onClick={onDone}
+              >
+                View cohorts &amp; notifications
+              </Link>
+              <Link className="button button-outline" to="/account" onClick={onDone}>
+                Go to my account
+              </Link>
+            </div>
+          </>
+        ) : (
+          myCohorts.records && (
+            <>
+              <label>
+                Select an open cohort
+                <select name="cohort_id" required defaultValue={defaultCohortId}>
+                  <option value="" disabled>
+                    Choose an open cohort
+                  </option>
+                  {cohortList.map((cohort) => {
+                    const disabled = !cohort.accepting_submissions || cohort.already_submitted;
+                    const suffix = cohort.already_submitted
+                      ? ' (Already submitted — 1 per cohort)'
+                      : !cohort.accepting_submissions
+                        ? ` (${cohort.intake_reason ?? 'Closed'})`
+                        : cohort.spots_remaining !== null
+                          ? ` (${cohort.spots_remaining} spots left)`
+                          : '';
+                    return (
+                      <option key={cohort.id} value={cohort.id} disabled={disabled}>
+                        {cohort.name} · {formatCohortRange(cohort.starts_on, cohort.ends_on)}
+                        {suffix}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              <label>
+                Innovation / Venture Name
+                <input
+                  name="name"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  placeholder="e.g. AgriPulse Smart Irrigation"
+                />
+              </label>
+              <label>
+                Sector
+                <SectorSelect />
+              </label>
+              <KenyaLocationField
+                name="location"
+                label="Venture Location (County, Sub-County & Constituency)"
+                defaultValue={profile.location ?? ''}
+                required
+                compact
+              />
+              <label>
+                Describe your innovation or venture idea
+                <textarea
+                  name="description"
+                  required
+                  minLength={10}
+                  maxLength={2000}
+                  rows={3}
+                  placeholder="Summarize the problem, your proposed innovation, and target customers."
+                />
+              </label>
+              <div className="affiliation-upload-box">
+                <div className="affiliation-upload-head">
+                  <strong>Innovation / Venture Proposal Document</strong>
+                  <span className="affiliation-upload-badge">PDF, DOCX, JPG, PNG · max 5 MB</span>
+                </div>
+                <p className="affiliation-upload-copy">
+                  Submit a brief document describing the innovation or venture idea you will build
+                  when accepted into the incubation pathway. Your {profile.affiliation.name}{' '}
+                  administrator will review and accept or provide feedback.
+                </p>
+                <label className="affiliation-upload-trigger">
+                  {selectedFile ? (
+                    <FileCheck2 size={18} aria-hidden="true" />
+                  ) : (
+                    <FileUp size={18} aria-hidden="true" />
+                  )}
+                  <span className="affiliation-upload-selected">
+                    {selectedFile
+                      ? `${selectedFile.name} (${Math.max(1, Math.round(selectedFile.size / 1024))} KB)`
+                      : 'Upload your innovation / venture idea document…'}
+                  </span>
+                  <input
+                    name="proposal_document"
+                    type="file"
+                    required
+                    accept="application/pdf,.doc,.docx,image/jpeg,image/png,image/webp"
+                    onChange={(event) => setSelectedFile(event.currentTarget.files?.[0] ?? null)}
+                  />
+                </label>
+              </div>
+              {localError && (
+                <p role="alert" className="form-error">
+                  {localError}
+                </p>
+              )}
+              <div className="workspace-form-footer">
+                <button className="button button-gold" type="submit" disabled={busy}>
+                  {busy ? 'Submitting…' : 'Submit incubation application'}
+                </button>
+              </div>
+            </>
+          )
+        )}
+      </form>
     );
   }
 
@@ -509,8 +710,8 @@ function IncubationModalBody({
     return (
       <div className="workspace-form">
         <p>
-          Your application to <strong>{pendingApp.institution}</strong> is currently pending review.
-          You will unlock your Entrepreneur &amp; Incubation dashboard as soon as it is approved.
+          Your affiliation request to <strong>{pendingApp.institution}</strong> is currently pending
+          review. Once approved, you can apply to an open cohort to unlock your Entrepreneur portal.
         </p>
         <div className="workspace-row-actions">
           <Link className="button button-outline" to="/account" onClick={onDone}>
@@ -566,9 +767,9 @@ function IncubationModalBody({
         loading={applications.records === null || institutions.records === null}
       />
       <p className="source-note">
-        Affiliate with your partner university or innovation hub to unlock your Entrepreneur
-        dashboard. Once your institution opens a cohort intake, you can submit your venture (one per
-        cohort) and complete mentor-guided incubation in Moodle.
+        Affiliate with your partner university or innovation hub first. Once affiliated, select an
+        open cohort and submit your innovation proposal—when accepted by your institution
+        administrator, your Entrepreneur portal unlocks automatically.
       </p>
       <label>
         University or hub

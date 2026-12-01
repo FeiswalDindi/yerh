@@ -131,10 +131,12 @@ final class CmsMediaController extends Controller
         }
 
         if ($isImage) {
-            try {
-                $optimizer->prepareVariant($disk, $path, 'cms-'.$uuid, null, true);
-            } catch (Throwable) {
-                // Defer WebP conversion to request time if eager pre-warming fails.
+            foreach ([1200, 800, 480] as $targetWidth) {
+                try {
+                    $optimizer->prepareVariant($disk, $path, 'cms-'.$uuid, $targetWidth, true);
+                } catch (Throwable) {
+                    // Defer WebP conversion to request time if eager pre-warming fails.
+                }
             }
         }
 

@@ -48,7 +48,8 @@ export function PageIntro({
             src={heroImage}
             alt={heroImageAlt}
             priority
-            targetWidth={1600}
+            targetWidth={1200}
+            responsiveWidths={[480, 800, 1200]}
             sizes="100vw"
           />
           <div className="page-intro-scrim" />

@@ -11,6 +11,7 @@ import { TermsDialog } from '../legal/TermsDialog';
 import { accountDestination } from './account-navigation';
 import { GoogleAccountButton } from './GoogleAccountButton';
 import { PasswordField } from './PasswordField';
+import { KenyaLocationField } from '../../shared/KenyaLocationField';
 import { LoadingDots } from '../../shared/SiteLoader';
 
 function errorMessage(error: unknown): string {
@@ -554,23 +555,18 @@ export function LaravelAccountForm({
                 {activeChoice && (
                   <p className="account-status" role="status">
                     {verifiedDomains.length > 0
-                      ? `Students using ${verifiedDomains.map((d) => '@' + d).join(' or ')} unlock ${activeChoice.name} automatically after verifying their email. Other emails are sent to ${activeChoice.name} for approval.`
+                      ? `Students using ${verifiedDomains.map((d) => '@' + d).join(' or ')} verify their ${activeChoice.name} membership automatically after verifying their email, then apply for incubation during an open cohort. Other emails are sent to ${activeChoice.name} for approval.`
                       : `After you verify your email, your affiliation request will be sent to ${activeChoice.name} and YERH for approval.`}
                   </p>
                 )}
-                <label className="account-field">
-                  City or county
-                  <input
-                    name="location"
-                    autoComplete="address-level2"
-                    minLength={2}
-                    maxLength={120}
-                    required={Boolean(selectedInstitution)}
-                    value={location}
-                    onChange={(event) => setLocation(event.target.value)}
-                    placeholder="e.g. Nairobi"
-                  />
-                </label>
+                <KenyaLocationField
+                  name="location"
+                  label="Location (County, Sub-County & Constituency)"
+                  value={location}
+                  onChange={(formatted) => setLocation(formatted)}
+                  required={Boolean(selectedInstitution)}
+                  compact
+                />
                 <div className="account-field-row">
                   <label className="account-field">
                     Gender

@@ -8,6 +8,7 @@ import {
 } from '../../services/local-institution-repository';
 import { triggerCardErrorFeedback } from '../../shared/error-feedback';
 import { PageIntro } from '../../shared/PageIntro';
+import { KenyaLocationField } from '../../shared/KenyaLocationField';
 import { LoadingDots } from '../../shared/SiteLoader';
 import { usePageTitle } from '../../shared/usePageTitle';
 import { AccountLink } from './AccountLink';
@@ -67,7 +68,7 @@ export function LaravelInvitationPage() {
     try {
       await localInstitution.accept(token, location.trim(), consent);
       await session?.refresh();
-      navigate('/dashboard', { replace: true });
+      navigate('/account', { replace: true });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not accept this invitation.');
       triggerCardErrorFeedback(panelRef.current);
@@ -83,7 +84,7 @@ export function LaravelInvitationPage() {
       <PageIntro
         eyebrow="Institution invitation"
         title={preview ? `Join ${preview.institution_name}` : 'Institution invitation'}
-        description="Accept your institutional affiliation to unlock your YERH Entrepreneur dashboard."
+        description="Accept your institutional affiliation to access courses and apply for open incubation cohorts."
       />
       <section className="container section">
         <div
@@ -169,20 +170,17 @@ export function LaravelInvitationPage() {
             >
               <p>
                 Signed in as <strong>{profile.name}</strong> ({profile.email}). Accepting links your
-                account to <strong>{preview.institution_name}</strong> and unlocks your Entrepreneur
-                dashboard.
+                account to <strong>{preview.institution_name}</strong> so you can take courses and
+                apply for incubation in an open cohort to unlock your Entrepreneur portal.
               </p>
-              <label className="account-field">
-                City or county
-                <input
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g. Nairobi"
-                />
-              </label>
+              <KenyaLocationField
+                name="location"
+                label="Location (County, Sub-County & Constituency)"
+                value={location}
+                onChange={(formatted) => setLocation(formatted)}
+                required
+                compact
+              />
               <label className="account-checkbox">
                 <input
                   type="checkbox"

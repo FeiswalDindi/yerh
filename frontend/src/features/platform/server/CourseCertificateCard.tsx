@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Award, CheckCircle2, FileCheck2, MapPin, Package, Printer, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLaravelSession } from '../../../app/useLaravelSession';
+import { findKenyaCounty, KENYA_COUNTIES } from '../../../domain/kenya-locations';
 import {
   learningRepository,
   type CertificateDeliveryRecord,
@@ -292,27 +293,53 @@ export function CourseCertificateCard({
                 </label>
                 <label>
                   County
-                  <input
+                  <select
                     name="county"
                     required
-                    minLength={2}
-                    maxLength={80}
                     value={county}
-                    onChange={(e) => setCounty(e.target.value)}
-                    placeholder="e.g. Nairobi"
-                  />
+                    onChange={(e) => {
+                      setCounty(e.target.value);
+                      setTownCity('');
+                    }}
+                  >
+                    <option value="">Select county</option>
+                    {KENYA_COUNTIES.map((item) => (
+                      <option key={item.code} value={item.name}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <label>
-                  Town / City
-                  <input
-                    name="town_city"
-                    required
-                    minLength={2}
-                    maxLength={100}
-                    value={townCity}
-                    onChange={(e) => setTownCity(e.target.value)}
-                    placeholder="e.g. Westlands / Nakuru CBD"
-                  />
+                  Sub-County / Town
+                  {findKenyaCounty(county)?.subCounties.length ? (
+                    <select
+                      name="town_city"
+                      required
+                      value={townCity}
+                      onChange={(e) => setTownCity(e.target.value)}
+                    >
+                      <option value="">Select sub-county</option>
+                      {findKenyaCounty(county)!.subCounties.map((sub) => (
+                        <option key={sub.name} value={sub.name}>
+                          {sub.name}
+                          {sub.constituency && sub.constituency !== sub.name
+                            ? ` (${sub.constituency})`
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      name="town_city"
+                      required
+                      minLength={2}
+                      maxLength={100}
+                      value={townCity}
+                      onChange={(e) => setTownCity(e.target.value)}
+                      placeholder="e.g. Westlands / Nakuru CBD"
+                    />
+                  )}
                 </label>
                 <label className="course-delivery-wide">
                   Street address, building, campus, or pickup station

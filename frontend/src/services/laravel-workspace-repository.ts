@@ -123,8 +123,9 @@ export type VentureInput = {
   location: string;
   description: string;
   cohort_id?: number;
+  proposal_document?: File | null;
 };
-export interface Venture extends Omit<VentureInput, 'cohort_id'> {
+export interface Venture extends Omit<VentureInput, 'cohort_id' | 'proposal_document'> {
   id: number;
   institution_id?: number;
   institution: string;
@@ -135,11 +136,54 @@ export interface Venture extends Omit<VentureInput, 'cohort_id'> {
   cohort_status?: CohortStatus | null;
   cohort_starts_on?: string | null;
   cohort_ends_on?: string | null;
+  has_proposal_document?: boolean;
+  proposal_document_name?: string | null;
   owner: string;
   status: 'pending' | 'approved' | 'rejected';
   decision_note: string | null;
   review_version: number;
   platform_hold: boolean | number;
+}
+
+export type DemographicsGeoMetric = 'members' | 'entrepreneurs' | 'ventures' | 'graduated';
+
+export interface DemographicsGeoCounty {
+  code: number;
+  name: string;
+  slug: string;
+  region: string;
+  count: number;
+  members: number;
+  entrepreneurs: number;
+  ventures: number;
+  graduated: number;
+  sub_counties: { name: string; count: number }[];
+  sectors: { name: string; count: number }[];
+  genders: Record<string, number>;
+  age_ranges: Record<string, number>;
+  roles: Record<string, number>;
+}
+
+export interface DemographicsGeoResponse {
+  metric: DemographicsGeoMetric;
+  summary: {
+    total_matched: number;
+    mapped_kenya: number;
+    unmapped: number;
+    counties_covered: number;
+    max_county_count: number;
+    top_county: { code: number; name: string; count: number } | null;
+    genders: Record<string, number>;
+    age_ranges: Record<string, number>;
+    sectors: { name: string; count: number }[];
+    roles: Record<string, number>;
+  };
+  counties: DemographicsGeoCounty[];
+  filter_options: {
+    sectors: string[];
+    institutions: { id: number; name: string; kind: string }[];
+    cohorts: { id: number; name: string; institution_id: number; institution_name: string }[];
+  };
 }
 
 export interface InstitutionCohort {
@@ -372,8 +416,44 @@ export const laravelWorkspace = {
       review_version: venture.review_version,
       platform_hold,
     }),
-  saveVenture: (data: VentureInput, id?: number) =>
-    id === undefined ? post('ventures', data) : post('ventures/' + id, data, 'PATCH'),
+  saveVenture: (data: VentureInput | FormData, id?: number) => {
+    if (data instanceof FormData) {
+      return post(id === undefined ? 'ventures' : 'ventures/' + id, data, 'POST');
+    }
+    if (data.proposal_document && data.proposal_document.size > 0) {
+      const form = new FormData();
+      form.append('name', data.name);
+      form.append('sector', data.sector);
+      form.append('location', data.location);
+      form.append('description', data.description);
+      if (data.cohort_id !== undefined) form.append('cohort_id', String(data.cohort_id));
+      form.append('proposal_document', data.proposal_document);
+      return post(id === undefined ? 'ventures' : 'ventures/' + id, form, 'POST');
+    }
+    const { proposal_document: _unused, ...payload } = data;
+    void _unused;
+    return id === undefined ? post('ventures', payload) : post('ventures/' + id, payload, 'PATCH');
+  },
+  ventureProposalUrl: (id: number) => apiUrl(`/workspace/ventures/${id}/proposal`),
+  demographicsGeo: (
+    params: {
+      metric?: DemographicsGeoMetric;
+      sector?: string;
+      gender?: string;
+      age_range?: string;
+      role?: string;
+      institution_id?: string;
+      cohort_id?: string;
+    },
+    signal?: AbortSignal,
+  ) => {
+    const query = new URLSearchParams();
+    for (const [key, val] of Object.entries(params)) {
+      if (val) query.set(key, val);
+    }
+    const qs = query.toString();
+    return get<DemographicsGeoResponse>('demographics/geo' + (qs ? `?${qs}` : ''), signal);
+  },
   review: (kind: 'applications' | 'ventures', id: number, decision: string, note: string) =>
     post(`${kind}/${id}/review`, { decision, note }),
   institutions: (signal?: AbortSignal) => get<InstitutionRecord[]>('institutions', signal),

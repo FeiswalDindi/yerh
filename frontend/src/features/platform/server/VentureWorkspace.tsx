@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BellRing, Calendar, CheckCircle2 } from 'lucide-react';
+import { BellRing, Calendar, CheckCircle2, FileCheck2, FileUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLaravelSession } from '../../../app/useLaravelSession';
 import { cohortStatusLabel, formatCohortRange } from '../../../domain/cohorts';
@@ -10,9 +10,11 @@ import {
   type FounderCohortsSummary,
   type Venture,
 } from '../../../services/laravel-workspace-repository';
+import { KenyaLocationField } from '../../../shared/KenyaLocationField';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { WorkspaceTable } from '../workspace/WorkspaceControls';
 import { SectorSelect } from './MarketplaceSectors';
+import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import {
   DecisionAction,
   errorText,
@@ -124,6 +126,13 @@ export function VentureWorkspace({ admin }: { admin: boolean }) {
                   {venture.sector} · {venture.location}
                 </p>
                 <p>{venture.description}</p>
+                {venture.has_proposal_document && (
+                  <ReceiptPreviewModal
+                    url={laravelWorkspace.ventureProposalUrl(venture.id)}
+                    label={venture.proposal_document_name || 'View innovation proposal'}
+                    title={`Innovation proposal — ${venture.name}`}
+                  />
+                )}
               </>,
               venture.cohort_name ? (
                 <div>
@@ -295,6 +304,9 @@ function VentureForm({
         if (!venture && (!cohortId || !Number.isSafeInteger(cohortId))) {
           throw new Error('Select an open cohort for your venture.');
         }
+        const proposalEntry = data.get('proposal_document');
+        const proposalFile =
+          proposalEntry instanceof File && proposalEntry.size > 0 ? proposalEntry : null;
         await laravelWorkspace.saveVenture(
           {
             name: fieldValue(data, 'name'),
@@ -302,6 +314,7 @@ function VentureForm({
             location: fieldValue(data, 'location'),
             description: fieldValue(data, 'description'),
             ...(cohortId ? { cohort_id: cohortId } : {}),
+            ...(proposalFile ? { proposal_document: proposalFile } : {}),
           },
           venture?.id,
         );
@@ -349,10 +362,13 @@ function VentureForm({
         Sector
         <SectorSelect value={venture?.sector} />
       </label>
-      <label>
-        Location
-        <input name="location" required maxLength={120} defaultValue={venture?.location} />
-      </label>
+      <KenyaLocationField
+        name="location"
+        label="Location (County, Sub-County & Constituency)"
+        defaultValue={venture?.location ?? ''}
+        required
+        compact
+      />
       <label>
         Description
         <textarea
@@ -363,6 +379,43 @@ function VentureForm({
           defaultValue={venture?.description}
         />
       </label>
+      <VentureProposalFileInput existingName={venture?.proposal_document_name} />
     </WorkspaceAction>
+  );
+}
+
+function VentureProposalFileInput({ existingName }: { existingName?: string | null }) {
+  const [file, setFile] = useState<File | null>(null);
+  return (
+    <div className="affiliation-upload-box">
+      <div className="affiliation-upload-head">
+        <strong>Innovation / Venture Proposal Document</strong>
+        <span className="affiliation-upload-badge">PDF, DOCX, JPG, PNG · max 5 MB</span>
+      </div>
+      <p className="affiliation-upload-copy">
+        Upload a document describing your innovation or venture idea for your institution
+        administrator to review before accepting you into incubation.
+      </p>
+      <label className="affiliation-upload-trigger">
+        {file ? (
+          <FileCheck2 size={18} aria-hidden="true" />
+        ) : (
+          <FileUp size={18} aria-hidden="true" />
+        )}
+        <span className="affiliation-upload-selected">
+          {file
+            ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`
+            : existingName
+              ? `Current: ${existingName} (click to replace)`
+              : 'Choose concept note, pitch deck, or venture summary…'}
+        </span>
+        <input
+          name="proposal_document"
+          type="file"
+          accept="application/pdf,.doc,.docx,image/jpeg,image/png,image/webp"
+          onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)}
+        />
+      </label>
+    </div>
   );
 }

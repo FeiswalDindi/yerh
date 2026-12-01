@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { AGE_RANGE_OPTIONS, GENDER_OPTIONS } from '../../domain/demographics';
+import { KenyaLocationField } from '../../shared/KenyaLocationField';
 
 type ProfileFields = {
   first_name?: string;
@@ -142,17 +143,13 @@ export function ProfileForm({
               />
             </label>
           )}
-          <label>
-            City or county
-            <input
-              autoComplete="address-level2"
-              required
-              minLength={2}
-              maxLength={80}
-              value={location}
-              onChange={(e) => update('location', e.target.value)}
-            />
-          </label>
+          <KenyaLocationField
+            name="location"
+            label="Location (County, Sub-County & Constituency)"
+            value={location}
+            onChange={(formatted) => update('location', formatted)}
+            required
+          />
           <label>
             Gender
             <select value={gender} onChange={(e) => update('gender', e.target.value)}>

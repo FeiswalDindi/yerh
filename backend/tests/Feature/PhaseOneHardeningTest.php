@@ -135,7 +135,7 @@ final class PhaseOneHardeningTest extends TestCase
             'id' => $alice->id, 'hash' => sha1($alice->email),
         ]);
         $this->getJson($verifyAlice)->assertOk()
-            ->assertJsonPath('data.role', 'entrepreneur')
+            ->assertJsonPath('data.role', 'guest')
             ->assertJsonPath('data.affiliation.slug', 'kca-university');
         $this->postJson('/api/v1/auth/logout')->assertNoContent();
 
@@ -172,7 +172,8 @@ final class PhaseOneHardeningTest extends TestCase
             ->assertJsonPath('data.0.id', $applicationId);
         $this->postJson("/api/v1/workspace/applications/{$applicationId}/review", ['decision' => 'approved'])
             ->assertOk();
-        $this->assertSame('entrepreneur', $bob->fresh()->role);
+        $this->assertSame('guest', $bob->fresh()->role);
+        $this->assertDatabaseHas('institution_memberships', ['user_id' => $bob->id]);
 
         // Admin can remove coordinator and suspend institution.
         $this->actingAs($admin)->deleteJson('/api/v1/workspace/institutions/kca-university/staff/'.$coordinator->id)

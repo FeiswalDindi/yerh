@@ -120,7 +120,6 @@ final class AffiliationApplicationController extends Controller
                         'updated_at' => now(),
                     ]);
                     $actor->forceFill([
-                        'role' => 'entrepreneur',
                         'requested_institution_id' => null,
                         'location' => $actor->location ?: $data['location'],
                     ])->save();
@@ -169,8 +168,8 @@ final class AffiliationApplicationController extends Controller
 
         if ($outcome['auto_approved']) {
             $actor->notify(new WorkspaceAlert(
-                "Your {$institution->name} email was verified automatically. Your Entrepreneur dashboard is now unlocked.",
-                '/dashboard',
+                "Your {$institution->name} email was verified automatically. You can now take courses and submit your venture in an open incubation cohort to unlock your Entrepreneur portal.",
+                '/account',
             ));
 
             return response()->json([
@@ -252,7 +251,7 @@ final class AffiliationApplicationController extends Controller
                     'location' => $application->location, 'consented_at' => $application->consented_at,
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
-                $learner->forceFill(['role' => 'entrepreneur', 'requested_institution_id' => null])->save();
+                $learner->forceFill(['requested_institution_id' => null])->save();
                 DB::table('institution_invitations')
                     ->where('pending_email', Str::lower($learner->email))
                     ->update(['pending_email' => null, 'revoked_at' => now(), 'updated_at' => now()]);
@@ -269,9 +268,9 @@ final class AffiliationApplicationController extends Controller
 
         $learner->notify(new WorkspaceAlert(
             $data['decision'] === 'approved'
-                ? "Your affiliation with {$institutionName} was approved. Your Entrepreneur dashboard is ready."
+                ? "Your affiliation with {$institutionName} was approved. You can now apply for incubation in an open cohort to unlock your Entrepreneur portal."
                 : "Your affiliation request for {$institutionName} was declined.".(! empty($data['note']) ? ' Note: '.$data['note'] : ''),
-            $data['decision'] === 'approved' ? '/dashboard' : '/account',
+            '/account',
         ));
 
         return response()->json(['data' => ['status' => $data['decision']]]);

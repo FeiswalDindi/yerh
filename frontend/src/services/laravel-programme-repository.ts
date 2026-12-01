@@ -261,6 +261,8 @@ export const laravelProgramme = {
     write(`incubation/${id}/certificates/${kind}`, {}),
   publicCohorts: async (signal?: AbortSignal) =>
     (await laravelRequest<{ data: PublicCohort[] }>('/incubation/cohorts', { signal })).data,
+  publicCohort: async (id: number, signal?: AbortSignal) =>
+    (await laravelRequest<{ data: PublicCohort }>(`/incubation/cohorts/${id}`, { signal })).data,
   joinCohortWaitlist: async (data: {
     cohort_key: string;
     cohort_title: string;

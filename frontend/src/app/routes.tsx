@@ -110,6 +110,11 @@ const IncubationPathwayPage = lazy(() =>
     default: m.IncubationPathwayPage,
   })),
 );
+const CohortDetailPage = lazy(() =>
+  import('../features/platform/server/CohortDetailPage').then((m) => ({
+    default: m.CohortDetailPage,
+  })),
+);
 const MoodleLaunchPage = lazy(() =>
   import('../features/platform/server/MoodleLaunchPage').then((m) => ({
     default: m.MoodleLaunchPage,
@@ -379,6 +384,7 @@ function siteRoutes(): RouteObject[] {
         },
         { path: 'learn', element: laravelModeEnabled ? <LearningWorkspace /> : <LearningPage /> },
         { path: 'incubation-pathway', element: <IncubationPathwayPage /> },
+        { path: 'incubation-pathway/cohorts/:cohortId', element: <CohortDetailPage /> },
         { path: 'lms', element: <Navigate to="/learn" replace /> },
         { path: 'yerh-lms', element: <Navigate to="/learn" replace /> },
         {

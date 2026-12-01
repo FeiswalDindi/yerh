@@ -36,6 +36,8 @@ final class LearningEnrollmentController extends Controller
 
         $allPublished = DB::table('learning_courses')
             ->where('status', 'published')
+            ->where('slug', '!=', 'high-school-facilitator-guide')
+            ->where(fn ($q) => $q->whereNull('moodle_shortname')->orWhere('moodle_shortname', '!=', 'YERH-SCHOOL-GUIDE'))
             ->orderByDesc('featured')
             ->orderBy('title')
             ->get([
@@ -627,6 +629,10 @@ final class LearningEnrollmentController extends Controller
 
     private function canViewCourse(object $course, ?User $account, CoursePlacements $placements): bool
     {
+        if ($course->slug === 'high-school-facilitator-guide' || ($course->moodle_shortname ?? null) === 'YERH-SCHOOL-GUIDE') {
+            return (bool) ($account && $account->isActive() && $account->hasVerifiedEmail() && $account->role === 'admin');
+        }
+
         if ($placements->courseMatchesAny($course, $placements->publicKeys())) {
             return true;
         }

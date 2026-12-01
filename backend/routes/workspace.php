@@ -5,6 +5,7 @@ use App\Http\Controllers\CareerApplicationController;
 use App\Http\Controllers\CommunicationsController;
 use App\Http\Controllers\ContactMessageController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DemographicsController;
 use App\Http\Controllers\InstitutionAgreementController;
 use App\Http\Controllers\InstitutionCohortController;
 use App\Http\Controllers\InstitutionDirectoryController;
@@ -26,6 +27,7 @@ Route::prefix('api/v1/workspace')
     ->middleware(['auth', VerifiedWorkspaceAccount::class, 'throttle:60,1'])
     ->group(function () {
         Route::get('/summary', [DashboardController::class, 'summary']);
+        Route::get('/demographics/geo', [DemographicsController::class, 'geo']);
         Route::get('/activity', [DashboardController::class, 'activity']);
         Route::get('/users', [DashboardController::class, 'users']);
         Route::post('/users/export', [DashboardController::class, 'exportUsers']);
@@ -63,6 +65,8 @@ Route::prefix('api/v1/workspace')
         Route::get('/cohorts', [InstitutionCohortController::class, 'adminIndex']);
         Route::get('/institution-ventures', [VentureController::class, 'institutionVentures']);
         Route::post('/ventures', [VentureController::class, 'store']);
+        Route::get('/ventures/{id}/proposal', [VentureController::class, 'proposalDocument'])->whereNumber('id');
+        Route::post('/ventures/{id}', [VentureController::class, 'resubmit'])->whereNumber('id');
         Route::patch('/ventures/{id}', [VentureController::class, 'resubmit'])->whereNumber('id');
         Route::post('/ventures/{id}/review', [VentureController::class, 'review'])->whereNumber('id');
         Route::get('/institutions', [InstitutionDirectoryController::class, 'index']);

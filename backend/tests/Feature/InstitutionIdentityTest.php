@@ -39,10 +39,10 @@ final class InstitutionIdentityTest extends TestCase
         $this->actingAs($learner)->postJson(self::API.'/invitations/accept', [...$data, 'consent' => false])
             ->assertUnprocessable()->assertJsonValidationErrors('consent');
         $this->actingAs($learner)->postJson(self::API.'/invitations/accept', $data)
-            ->assertOk()->assertJsonPath('data.role', 'entrepreneur');
+            ->assertOk()->assertJsonPath('data.role', 'guest');
         $this->postJson(self::API.'/invitations/accept', $data)->assertUnprocessable();
         $this->assertDatabaseHas('institution_memberships', ['user_id' => $learner->id, 'institution_id' => $id]);
-        $this->assertSame('entrepreneur', $learner->fresh()->role);
+        $this->assertSame('guest', $learner->fresh()->role);
     }
 
     public function test_school_access_is_scoped_and_school_admin_does_not_get_individual_invitations(): void

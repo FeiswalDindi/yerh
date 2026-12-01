@@ -86,6 +86,7 @@ const descriptions: Record<string, string> = {
   Community: 'Join circles, access WhatsApp groups, discuss in forums, and view the leaderboard.',
   Courses: 'Open your course workspace.',
   Emails: 'Respond to enquiries and send targeted email updates.',
+  Geo: 'Visualise ventures, age, gender, and member distribution across all 47 Kenyan counties.',
 };
 
 export function WorkspaceOverview({

@@ -488,6 +488,13 @@ final class CourseAuthoringController extends Controller
                 $resolvedPlacements = [$placement];
             }
             $allDraft = collect($resolvedPlacements)->every(fn (string $k) => $placements->isDraft($k));
+            $isSchoolGuide = $course->slug === 'high-school-facilitator-guide'
+                || ($course->moodle_shortname ?? null) === 'YERH-SCHOOL-GUIDE';
+            if ($isSchoolGuide && array_intersect($resolvedPlacements, $placements->publicKeys()) !== []) {
+                throw ValidationException::withMessages([
+                    'placements' => 'The High School Facilitator Guide is restricted to active high-school administrator portals and cannot be placed in the public catalogue.',
+                ]);
+            }
             $update = [
                 'price' => $data['price'],
                 'discount' => $data['discount'],

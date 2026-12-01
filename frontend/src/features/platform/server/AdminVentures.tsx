@@ -6,6 +6,7 @@ import { laravelWorkspace, type Venture } from '../../../services/laravel-worksp
 import { WorkspaceTable, WorkspaceTabs } from '../workspace/WorkspaceControls';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { AdminInvestorInterests } from './InvestorWorkspace';
+import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { RecordsFeedback, useWorkspaceRecords } from './WorkspaceActions';
 
 const registry = '/dashboard/workspace?tab=ventures';
@@ -101,6 +102,15 @@ export function AdminVentures() {
                 </div>
               ))}
             </dl>
+            {selected.has_proposal_document && (
+              <p>
+                <ReceiptPreviewModal
+                  url={laravelWorkspace.ventureProposalUrl(selected.id)}
+                  label={selected.proposal_document_name || 'View innovation proposal document'}
+                  title={`Innovation proposal — ${selected.name}`}
+                />
+              </p>
+            )}
             {selected.decision_note && <p>{selected.decision_note}</p>}
             <ReviewVenture venture={selected} reload={individual.reload} />
           </article>

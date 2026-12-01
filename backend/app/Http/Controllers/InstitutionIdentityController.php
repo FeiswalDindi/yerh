@@ -464,7 +464,7 @@ final class InstitutionIdentityController extends Controller
 
         $institution = $this->redeemInvitation($request, ['token_hash' => hash('sha256', $data['token'])], $data['location'], 'token');
 
-        return response()->json(['data' => ['institution' => $institution, 'role' => 'entrepreneur']])
+        return response()->json(['data' => ['institution' => $institution, 'role' => 'guest']])
             ->header('Cache-Control', 'no-store');
     }
 
@@ -477,7 +477,7 @@ final class InstitutionIdentityController extends Controller
 
         $institution = $this->redeemInvitation($request, ['id' => $id], $data['location'], 'id');
 
-        return response()->json(['data' => ['institution' => $institution, 'role' => 'entrepreneur']])
+        return response()->json(['data' => ['institution' => $institution, 'role' => 'guest']])
             ->header('Cache-Control', 'no-store');
     }
 
@@ -525,7 +525,6 @@ final class InstitutionIdentityController extends Controller
                 'updated_at' => now(),
             ]);
             $actor->forceFill([
-                'role' => 'entrepreneur',
                 'requested_institution_id' => null,
                 'location' => $actor->location ?: $location,
             ])->save();

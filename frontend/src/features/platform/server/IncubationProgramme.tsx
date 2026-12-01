@@ -476,7 +476,7 @@ function PathwayDetail({ id, role }: { id: number; role: ProgrammeRole }) {
                         href={learningRepository.toMoodleHandoffUrl(records.path.moodle_launch_url)}
                       >
                         <ExternalLink size={15} aria-hidden="true" />
-                        Open Incubation Classroom in Moodle
+                        Open classroom
                       </a>
                     )}
                     <button

@@ -189,7 +189,9 @@ final class ImageOptimizer
         $headers = [
             'Content-Type' => $mimeType,
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'public, max-age=31536000, immutable',
+            'Cache-Control' => 'public, max-age=31536000, s-maxage=31536000, immutable',
+            'CDN-Cache-Control' => 'public, max-age=31536000, immutable',
+            'Vercel-CDN-Cache-Control' => 'public, max-age=31536000, immutable',
         ];
         if ($varyAccept) {
             $headers['Vary'] = 'Accept';

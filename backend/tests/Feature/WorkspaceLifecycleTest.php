@@ -46,7 +46,7 @@ final class WorkspaceLifecycleTest extends TestCase
         $this->assertDatabaseCount('institution_memberships', 1);
 
         $this->actingAs($guest->fresh())->getJson('/api/v1/auth/me')
-            ->assertJsonPath('data.role', 'entrepreneur')->assertJsonPath('data.affiliation.slug', $school);
+            ->assertJsonPath('data.role', 'guest')->assertJsonPath('data.affiliation.slug', $school);
         $cohortId = $this->actingAs($admin)->postJson(self::WORKSPACE."/institutions/{$school}/cohorts", [
             'name' => 'JAN-APR 2027', 'term_code' => 'jan-apr',
             'starts_on' => now()->toDateString(), 'ends_on' => now()->addMonths(4)->toDateString(),
@@ -58,10 +58,12 @@ final class WorkspaceLifecycleTest extends TestCase
         $id = $this->postJson(self::WORKSPACE.'/ventures', $venture)->assertCreated()->json('data.id');
         $this->actingAs($admin)->postJson(self::WORKSPACE."/ventures/$id/review", ['decision' => 'rejected', 'note' => 'Explain your delivery plan.'])
             ->assertOk();
+        $this->assertSame('guest', $guest->fresh()->role);
         $this->actingAs($guest->fresh())->patchJson(self::WORKSPACE."/ventures/$id", [
             ...$venture, 'description' => 'Collect orders on Friday and deliver on Saturdays.',
         ])->assertOk()->assertJsonPath('data.status', 'pending');
         $this->actingAs($admin)->postJson(self::WORKSPACE."/ventures/$id/review", ['decision' => 'approved'])->assertOk();
+        $this->assertSame('entrepreneur', $guest->fresh()->role);
         $this->actingAs($guest->fresh())->getJson(self::WORKSPACE.'/ventures')
             ->assertOk()->assertJsonPath('data.0.status', 'approved');
         $this->requestLogout();
@@ -168,7 +170,7 @@ final class WorkspaceLifecycleTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.auto_approved', true);
 
-        $this->assertSame('entrepreneur', $guest->fresh()->role);
+        $this->assertSame('guest', $guest->fresh()->role);
         $this->assertDatabaseHas('institution_memberships', ['user_id' => $guest->id]);
         $this->assertDatabaseCount('affiliation_applications', 0);
     }

@@ -59,7 +59,7 @@ export function SmartImage({
       height={height ?? dims?.height}
       className={classes}
       loading={priority ? 'eager' : (loading ?? 'lazy')}
-      decoding={decoding ?? (priority ? 'sync' : 'async')}
+      decoding={decoding ?? 'async'}
       fetchPriority={priority ? 'high' : fetchPriority}
       onLoad={(event) => {
         setLoaded(true);

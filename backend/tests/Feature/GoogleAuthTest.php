@@ -139,10 +139,10 @@ final class GoogleAuthTest extends TestCase
         ]);
 
         $this->get('/api/v1/auth/google/callback')
-            ->assertRedirect('/dashboard');
+            ->assertRedirect('/account');
 
         $zuri = User::query()->where('email', 'zuri@students.kcau.ac.ke')->sole();
-        $this->assertSame('entrepreneur', $zuri->role);
+        $this->assertSame('guest', $zuri->role);
         $this->assertDatabaseHas('institution_memberships', [
             'user_id' => $zuri->id,
             'institution_id' => $instId,

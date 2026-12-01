@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('api/v1/marketplace-sectors', [MarketplaceSectorController::class, 'index']);
 Route::get('api/v1/incubation/cohorts', [InstitutionCohortController::class, 'publicIndex'])->middleware('throttle:60,1');
+Route::get('api/v1/incubation/cohorts/{id}', [InstitutionCohortController::class, 'publicShow'])->whereNumber('id')->middleware('throttle:60,1');
 Route::post('api/v1/incubation/cohort-waitlist', [CohortWaitlistController::class, 'store'])->middleware('throttle:10,1');
 
 Route::prefix('api/v1/marketplace')->middleware('throttle:60,1')->group(function () {

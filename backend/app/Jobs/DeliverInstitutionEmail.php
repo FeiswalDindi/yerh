@@ -33,7 +33,7 @@ final class DeliverInstitutionEmail implements ShouldQueue
             && ($sender->role === 'admin' || DB::table('institution_access')->where('institution_id', $institution->id)
                 ->where('user_id', $sender->id)->where('access', 'manage')->exists());
         $canReceive = $institution && $member?->isActive() && $member->hasVerifiedEmail()
-            && $member->role === 'entrepreneur' && $member->email === $row->email
+            && in_array($member->role, ['guest', 'entrepreneur'], true) && $member->email === $row->email
             && DB::table('institution_memberships')->where('user_id', $member->id)
                 ->where('institution_id', $institution->id)->exists();
         if (! $canSend || ! $canReceive) {

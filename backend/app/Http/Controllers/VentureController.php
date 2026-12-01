@@ -4,13 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Domain\Incubation\InstitutionCohortAccess;
 use App\Domain\Incubation\InstitutionReview;
+use App\Integrations\Moodle\MoodleClient;
+use App\Models\User;
 use App\Support\WorkspaceNotifier;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 final class VentureController extends Controller
 {
@@ -18,7 +23,7 @@ final class VentureController extends Controller
     {
         $actor = $request->user();
         $institution = $slug === null ? null : InstitutionReview::scope($actor, $slug);
-        abort_unless($institution || in_array($actor->role, ['entrepreneur', 'admin'], true), 403);
+        abort_unless($institution || in_array($actor->role, ['guest', 'entrepreneur', 'admin'], true), 403);
         $query = DB::table('ventures')
             ->join('institutions', 'ventures.institution_id', '=', 'institutions.id')
             ->join('users', 'ventures.owner_id', '=', 'users.id')
@@ -29,6 +34,8 @@ final class VentureController extends Controller
                 'ventures.sector',
                 'ventures.location',
                 'ventures.description',
+                'ventures.proposal_document_path',
+                'ventures.proposal_document_name',
                 'ventures.status',
                 'ventures.decision_note',
                 'ventures.review_version',
@@ -47,7 +54,7 @@ final class VentureController extends Controller
             ->orderByDesc('ventures.id');
         if ($institution) {
             $query->where('ventures.institution_id', $institution->id);
-        } elseif ($actor->role === 'entrepreneur') {
+        } elseif (in_array($actor->role, ['guest', 'entrepreneur'], true)) {
             $query->where('ventures.owner_id', $actor->id);
         } elseif ($request->boolean('exceptions')) {
             $query->where('institutions.status', 'active')
@@ -66,7 +73,14 @@ final class VentureController extends Controller
             $query->where('ventures.institution_id', (int) $request->query('institution_id'));
         }
 
-        return response()->json(['data' => $query->get()])->header('Cache-Control', 'private, no-store');
+        $rows = $query->get()->map(function ($row) {
+            $row->has_proposal_document = ! empty($row->proposal_document_path);
+            unset($row->proposal_document_path);
+
+            return $row;
+        });
+
+        return response()->json(['data' => $rows])->header('Cache-Control', 'private, no-store');
     }
 
     public function institutionVentures(Request $request): JsonResponse
@@ -85,7 +99,7 @@ final class VentureController extends Controller
     public function store(Request $request): JsonResponse
     {
         $actor = $request->user();
-        abort_unless($actor->role === 'entrepreneur', 403);
+        abort_unless(in_array($actor->role, ['guest', 'entrepreneur'], true), 403);
         $institutionId = DB::table('institution_memberships as membership')
             ->join('institutions as institution', 'membership.institution_id', '=', 'institution.id')
             ->where('membership.user_id', $actor->id)
@@ -97,8 +111,13 @@ final class VentureController extends Controller
         $data = $this->validateVenture($request, requireCohort: true);
         $cohortId = (int) $data['cohort_id'];
 
+        $proposalFile = $request->file('proposal_document');
+        $storedPath = $proposalFile?->store('venture-proposals', 'local');
+        abort_if($storedPath === false, 500, 'Could not store your innovation proposal document.');
+        $proposalName = $proposalFile ? mb_substr($proposalFile->getClientOriginalName(), 0, 180) : null;
+
         try {
-            [$id, $cohortName] = DB::transaction(function () use ($actor, $institutionId, $cohortId, $data): array {
+            [$id, $cohortName] = DB::transaction(function () use ($actor, $institutionId, $cohortId, $data, $storedPath, $proposalName): array {
                 $cohort = DB::table('institution_cohorts')
                     ->where('id', $cohortId)
                     ->where('institution_id', $institutionId)
@@ -142,6 +161,8 @@ final class VentureController extends Controller
                     'sector' => $data['sector'],
                     'location' => $data['location'],
                     'description' => $data['description'],
+                    'proposal_document_path' => $storedPath,
+                    'proposal_document_name' => $proposalName,
                     'owner_id' => $actor->id,
                     'institution_id' => $institutionId,
                     'cohort_id' => $cohort->id,
@@ -151,15 +172,21 @@ final class VentureController extends Controller
 
                 return [$id, (string) $cohort->name];
             }, 3);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages([
-                'cohort_id' => 'You have already submitted a venture for this cohort. Only one venture per cohort is allowed.',
-            ]);
+        } catch (Throwable $exception) {
+            if ($storedPath) {
+                Storage::disk('local')->delete($storedPath);
+            }
+            if ($exception instanceof UniqueConstraintViolationException) {
+                throw ValidationException::withMessages([
+                    'cohort_id' => 'You have already submitted a venture for this cohort. Only one venture per cohort is allowed.',
+                ]);
+            }
+            throw $exception;
         }
 
         InstitutionReview::notify(
             (int) $institutionId,
-            "{$actor->name} submitted a new venture for approval ({$cohortName}): {$data['name']}.",
+            "{$actor->name} submitted a new incubation venture application ({$cohortName}): {$data['name']}.",
             'ventures',
         );
 
@@ -169,13 +196,21 @@ final class VentureController extends Controller
     public function resubmit(Request $request, int $id): JsonResponse
     {
         $actor = $request->user();
-        abort_unless($actor->role === 'entrepreneur', 403);
+        abort_unless(in_array($actor->role, ['guest', 'entrepreneur'], true), 403);
         $data = $this->validateVenture($request, requireCohort: false);
 
+        $proposalFile = $request->file('proposal_document');
+        $storedPath = $proposalFile?->store('venture-proposals', 'local');
+        abort_if($storedPath === false, 500, 'Could not store your innovation proposal document.');
+        $proposalName = $proposalFile ? mb_substr($proposalFile->getClientOriginalName(), 0, 180) : null;
+        $replacedPath = null;
+
         try {
-            $record = DB::transaction(function () use ($actor, $id, $data): object {
+            $record = DB::transaction(function () use ($actor, $id, $data, $storedPath, $proposalName, &$replacedPath): object {
                 $ventureQuery = DB::table('ventures')->where('id', $id)->where('owner_id', $actor->id);
-                $record = (clone $ventureQuery)->lockForUpdate()->first(['id', 'institution_id', 'cohort_id', 'status', 'platform_hold']) ?? abort(404);
+                $record = (clone $ventureQuery)->lockForUpdate()->first([
+                    'id', 'institution_id', 'cohort_id', 'status', 'platform_hold', 'proposal_document_path',
+                ]) ?? abort(404);
                 abort_unless($record->status === 'rejected' && ! $record->platform_hold, 409, 'Only a rejected venture can be resubmitted.');
 
                 $currentCohortId = $record->cohort_id ? (int) $record->cohort_id : null;
@@ -232,32 +267,51 @@ final class VentureController extends Controller
                     }
                 }
 
+                $update = [
+                    'name' => $data['name'],
+                    'sector' => $data['sector'],
+                    'location' => $data['location'],
+                    'description' => $data['description'],
+                    'cohort_id' => $targetCohortId,
+                    'status' => 'pending',
+                    'decision_note' => null,
+                    'reviewer_id' => null,
+                    'reviewed_at' => null,
+                    'updated_at' => now(),
+                    'review_version' => DB::raw('review_version + 1'),
+                ];
+                if ($storedPath !== null) {
+                    if ($record->proposal_document_path) {
+                        $replacedPath = $record->proposal_document_path;
+                    }
+                    $update['proposal_document_path'] = $storedPath;
+                    $update['proposal_document_name'] = $proposalName;
+                }
+
                 $changed = DB::table('ventures')
                     ->where('id', $id)
                     ->where('owner_id', $actor->id)
                     ->where('status', 'rejected')
                     ->where('platform_hold', false)
-                    ->update([
-                        'name' => $data['name'],
-                        'sector' => $data['sector'],
-                        'location' => $data['location'],
-                        'description' => $data['description'],
-                        'cohort_id' => $targetCohortId,
-                        'status' => 'pending',
-                        'decision_note' => null,
-                        'reviewer_id' => null,
-                        'reviewed_at' => null,
-                        'updated_at' => now(),
-                        'review_version' => DB::raw('review_version + 1'),
-                    ]);
+                    ->update($update);
                 abort_unless($changed === 1, 409, 'Only a rejected venture can be resubmitted.');
 
                 return $record;
             }, 3);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages([
-                'cohort_id' => 'You have already submitted a venture for this cohort. Only one venture per cohort is allowed.',
-            ]);
+        } catch (Throwable $exception) {
+            if ($storedPath) {
+                Storage::disk('local')->delete($storedPath);
+            }
+            if ($exception instanceof UniqueConstraintViolationException) {
+                throw ValidationException::withMessages([
+                    'cohort_id' => 'You have already submitted a venture for this cohort. Only one venture per cohort is allowed.',
+                ]);
+            }
+            throw $exception;
+        }
+
+        if ($replacedPath) {
+            Storage::disk('local')->delete($replacedPath);
         }
 
         InstitutionReview::notify(
@@ -269,12 +323,35 @@ final class VentureController extends Controller
         return response()->json(['data' => ['status' => 'pending']]);
     }
 
-    public function reviewInstitution(Request $request, string $slug, int $id): JsonResponse
+    public function proposalDocument(Request $request, int $id): StreamedResponse
     {
-        return $this->review($request, $id, $slug);
+        $actor = $request->user();
+        $row = DB::table('ventures')
+            ->where('id', $id)
+            ->first(['owner_id', 'institution_id', 'proposal_document_path', 'proposal_document_name']) ?? abort(404);
+
+        $canView = $actor->role === 'admin'
+            || (int) $row->owner_id === $actor->id
+            || DB::table('institution_access')
+                ->where('institution_id', $row->institution_id)
+                ->where('user_id', $actor->id)
+                ->whereIn('access', ['view', 'manage'])
+                ->exists();
+        abort_unless($canView, 403);
+        abort_unless($row->proposal_document_path && Storage::disk('local')->exists($row->proposal_document_path), 404);
+
+        return Storage::disk('local')->response($row->proposal_document_path, $row->proposal_document_name ?: 'venture-proposal', [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
-    public function review(Request $request, int $id, ?string $slug = null): JsonResponse
+    public function reviewInstitution(Request $request, string $slug, int $id, MoodleClient $moodle): JsonResponse
+    {
+        return $this->review($request, $id, $moodle, $slug);
+    }
+
+    public function review(Request $request, int $id, MoodleClient $moodle, ?string $slug = null): JsonResponse
     {
         $actor = $request->user();
         $institution = $slug === null ? null : InstitutionReview::scope($actor, $slug, write: true);
@@ -286,37 +363,73 @@ final class VentureController extends Controller
             'review_version' => [$institution ? 'required' : 'sometimes', 'integer', 'min:0'],
             'platform_hold' => ['sometimes', Rule::prohibitedIf($institution !== null), 'boolean'],
         ]);
-        $venture = DB::table('ventures')->where('id', $id);
-        if ($institution) {
-            $venture->where('institution_id', $institution->id);
+
+        [$record, $promotedOwner] = DB::transaction(function () use ($request, $actor, $id, $institution, $data): array {
+            $venture = DB::table('ventures')->where('id', $id);
+            if ($institution) {
+                $venture->where('institution_id', $institution->id);
+            }
+            $record = (clone $venture)->lockForUpdate()->first(['owner_id', 'name', 'platform_hold']) ?? abort(404);
+            abort_if($institution && $record->platform_hold, 409, 'This venture is on hold by YERH.');
+            abort_if($institution && (int) $record->owner_id === $actor->id, 403);
+            if (isset($data['review_version'])) {
+                $venture->where('review_version', $data['review_version']);
+            }
+            $platformHold = $data['platform_hold'] ?? $record->platform_hold;
+            abort_if($platformHold && $data['decision'] !== 'rejected', 422, 'Remove the platform hold before changing the decision.');
+            abort_if($record->platform_hold && ! $platformHold && empty($data['note']), 422,
+                'Give a reason for removing the platform hold.');
+            $changed = $venture->where('status', $data['expected_status'] ?? 'pending')->update([
+                'status' => $data['decision'], 'decision_note' => $data['note'] ?? null,
+                'platform_hold' => $platformHold, 'review_version' => DB::raw('review_version + 1'),
+                'reviewer_id' => $request->user()->id, 'reviewed_at' => now(), 'updated_at' => now(),
+            ]);
+            abort_unless($changed === 1, 409, 'The venture has changed. Refresh the registry before reviewing again.');
+
+            $promotedOwner = null;
+            if ($data['decision'] === 'approved') {
+                $owner = User::query()->lockForUpdate()->find($record->owner_id);
+                if ($owner && $owner->role === 'guest' && $owner->isActive() && $owner->hasVerifiedEmail()) {
+                    $owner->forceFill([
+                        'role' => 'entrepreneur',
+                        'requested_institution_id' => null,
+                    ])->save();
+                    $promotedOwner = $owner;
+                }
+            }
+
+            return [$record, $promotedOwner];
+        }, 3);
+
+        if ($promotedOwner instanceof User) {
+            $moodle->syncUserProfile($promotedOwner);
         }
-        $record = (clone $venture)->lockForUpdate()->first(['owner_id', 'name', 'platform_hold']) ?? abort(404);
-        abort_if($institution && $record->platform_hold, 409, 'This venture is on hold by YERH.');
-        abort_if($institution && (int) $record->owner_id === $actor->id, 403);
-        if (isset($data['review_version'])) {
-            $venture->where('review_version', $data['review_version']);
-        }
-        $platformHold = $data['platform_hold'] ?? $record->platform_hold;
-        abort_if($platformHold && $data['decision'] !== 'rejected', 422, 'Remove the platform hold before changing the decision.');
-        abort_if($record->platform_hold && ! $platformHold && empty($data['note']), 422,
-            'Give a reason for removing the platform hold.');
-        $changed = $venture->where('status', $data['expected_status'] ?? 'pending')->update([
-            'status' => $data['decision'], 'decision_note' => $data['note'] ?? null,
-            'platform_hold' => $platformHold, 'review_version' => DB::raw('review_version + 1'),
-            'reviewer_id' => $request->user()->id, 'reviewed_at' => now(), 'updated_at' => now(),
-        ]);
-        abort_unless($changed === 1, 409, 'The venture has changed. Refresh the registry before reviewing again.');
 
         if ($data['decision'] !== 'pending') {
             $noteSuffix = ! empty($data['note']) ? ' Note: '.$data['note'] : '';
-            WorkspaceNotifier::notifyUser(
-                (int) $record->owner_id,
-                "Your venture {$record->name} was {$data['decision']}.{$noteSuffix}",
-                '/dashboard/workspace?tab=ventures',
-            );
+            if ($promotedOwner instanceof User) {
+                WorkspaceNotifier::notifyUser(
+                    (int) $record->owner_id,
+                    "Congratulations! Your incubation application for {$record->name} was accepted. Your YERH Entrepreneur portal is now unlocked.{$noteSuffix}",
+                    '/dashboard',
+                    "Welcome to incubation — {$record->name} accepted!",
+                    'Open Entrepreneur Portal',
+                );
+            } else {
+                WorkspaceNotifier::notifyUser(
+                    (int) $record->owner_id,
+                    "Your venture {$record->name} was {$data['decision']}.{$noteSuffix}",
+                    $data['decision'] === 'approved' ? '/dashboard/workspace?tab=ventures' : '/account',
+                );
+            }
         }
 
-        return response()->json(['data' => ['status' => $data['decision']]]);
+        return response()->json([
+            'data' => [
+                'status' => $data['decision'],
+                'promoted_to_entrepreneur' => $promotedOwner !== null,
+            ],
+        ]);
     }
 
     private function validateVenture(Request $request, bool $requireCohort = true): array
@@ -326,6 +439,7 @@ final class VentureController extends Controller
             'sector' => ['required', 'string', 'max:100', 'exists:marketplace_sectors,name'],
             'location' => ['required', 'string', 'max:120'],
             'description' => ['required', 'string', 'min:10', 'max:2000'],
+            'proposal_document' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpeg,jpg,png,webp', 'max:5120'],
             'cohort_id' => $requireCohort
                 ? ['required', 'integer', 'min:1']
                 : ['sometimes', 'nullable', 'integer', 'min:1'],

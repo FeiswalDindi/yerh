@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
 import { institutionOperations } from '../../../services/laravel-institution-operations';
+import { laravelWorkspace } from '../../../services/laravel-workspace-repository';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { WorkspaceTable, WorkspaceTabs } from '../workspace/WorkspaceControls';
+import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { RegistryReview } from './RegistryReview';
 import {
   fieldValue,
@@ -120,6 +122,16 @@ export function InstitutionReviews({ slug, manage }: { slug: string; manage: boo
                       <div>
                         <strong>{item.name}</strong>
                         <div>{description}</div>
+                        {'has_proposal_document' in item && item.has_proposal_document && (
+                          <ReceiptPreviewModal
+                            url={laravelWorkspace.ventureProposalUrl(item.id)}
+                            label={
+                              ('proposal_document_name' in item && item.proposal_document_name) ||
+                              'View innovation proposal'
+                            }
+                            title={`Innovation proposal — ${item.name}`}
+                          />
+                        )}
                         {'image_url' in item && item.image_url && (
                           <a href={item.image_url} target="_blank" rel="noreferrer">
                             View product photo

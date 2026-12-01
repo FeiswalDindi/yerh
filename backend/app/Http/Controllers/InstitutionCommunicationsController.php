@@ -59,7 +59,7 @@ final class InstitutionCommunicationsController extends Controller
 
     private function members(int $institutionId): Builder
     {
-        return User::query()->where('role', 'entrepreneur')->whereNotNull('email_verified_at')
+        return User::query()->whereIn('role', ['guest', 'entrepreneur'])->whereNotNull('email_verified_at')
             ->whereNull('suspended_at')->whereIn('id', DB::table('institution_memberships')
                 ->where('institution_id', $institutionId)->select('user_id'));
     }

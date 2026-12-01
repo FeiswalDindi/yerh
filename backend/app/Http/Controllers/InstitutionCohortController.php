@@ -79,10 +79,65 @@ final class InstitutionCohortController extends Controller
         return response()->json(['data' => $data])->header('Cache-Control', 'no-store');
     }
 
+    public function publicShow(int $id): JsonResponse
+    {
+        $cohort = DB::table('institution_cohorts as cohort')
+            ->join('institutions as institution', 'institution.id', '=', 'cohort.institution_id')
+            ->where('cohort.id', $id)
+            ->where('institution.status', 'active')
+            ->whereIn('institution.kind', ['university', 'hub'])
+            ->where('cohort.status', '!=', 'archived')
+            ->first([
+                'cohort.id',
+                'cohort.institution_id',
+                'cohort.name',
+                'cohort.term_code',
+                'cohort.starts_on',
+                'cohort.ends_on',
+                'cohort.application_opens_at',
+                'cohort.application_closes_at',
+                'cohort.capacity',
+                'cohort.status',
+                'cohort.description',
+                'institution.name as institution_name',
+                'institution.slug as institution_slug',
+                'institution.kind as institution_kind',
+            ]) ?? abort(404);
+
+        $activeCount = InstitutionCohortAccess::activeVentureCount((int) $cohort->id);
+        $state = InstitutionCohortAccess::intakeState($cohort);
+        $spotsRemaining = $cohort->capacity !== null ? max(0, (int) $cohort->capacity - $activeCount) : null;
+        $accepting = $state['accepting'] && ($spotsRemaining === null || $spotsRemaining > 0);
+        $reason = $state['accepting'] && $spotsRemaining === 0
+            ? 'This cohort has reached its maximum venture capacity.'
+            : $state['reason'];
+
+        return response()->json(['data' => [
+            'id' => (int) $cohort->id,
+            'institution_id' => (int) $cohort->institution_id,
+            'institution_name' => $cohort->institution_name,
+            'institution_slug' => $cohort->institution_slug,
+            'institution_kind' => $cohort->institution_kind,
+            'name' => $cohort->name,
+            'term_code' => $cohort->term_code,
+            'starts_on' => substr((string) $cohort->starts_on, 0, 10),
+            'ends_on' => substr((string) $cohort->ends_on, 0, 10),
+            'application_opens_at' => $cohort->application_opens_at ? substr((string) $cohort->application_opens_at, 0, 10) : null,
+            'application_closes_at' => $cohort->application_closes_at ? substr((string) $cohort->application_closes_at, 0, 10) : null,
+            'capacity' => $cohort->capacity !== null ? (int) $cohort->capacity : null,
+            'active_ventures_count' => $activeCount,
+            'spots_remaining' => $spotsRemaining,
+            'status' => $cohort->status,
+            'description' => $cohort->description,
+            'accepting_submissions' => $accepting,
+            'intake_reason' => $reason,
+        ]])->header('Cache-Control', 'no-store');
+    }
+
     public function founderCohorts(Request $request): JsonResponse
     {
         $actor = $request->user();
-        abort_unless($actor->role === 'entrepreneur', 403);
+        abort_unless(in_array($actor->role, ['guest', 'entrepreneur'], true), 403);
 
         $institution = DB::table('institution_memberships as membership')
             ->join('institutions as institution', 'institution.id', '=', 'membership.institution_id')

@@ -5,7 +5,7 @@ import { laravelWorkspace } from '../../../services/laravel-workspace-repository
 import { ApprovalQueue } from './ApprovalQueue';
 import { AdminVentures } from './AdminVentures';
 import { WorkspaceOverview, ActivityReport, AccountDirectory } from './WorkspaceOverview';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useLaravelSession } from '../../../app/useLaravelSession';
 import { localLaravelIdentity } from '../../../services/laravel-identity-repository';
@@ -37,7 +37,14 @@ import { EventCatalogue, LaravelEventPage } from './EventCatalogue';
 import { GuestAccountHub } from './GuestAccountHub';
 import { CommunityWorkspace } from './CommunityWorkspace';
 import { InvestorDealFlow } from './InvestorWorkspace';
+import { SiteLoader } from '../../../shared/SiteLoader';
 import './server-workspace.css';
+
+const DemographicsGeoWorkspace = lazy(() =>
+  import('./DemographicsGeoWorkspace').then((m) => ({
+    default: m.DemographicsGeoWorkspace,
+  })),
+);
 
 export function LaravelAccountPage() {
   const session = useLaravelSession();
@@ -218,6 +225,7 @@ function SessionDashboard() {
             ['Community', workspace('community')],
           ]),
           section('Communications', [['Emails', workspace('communications')]]),
+          section('DemoGraphics', [['Geo', workspace('demographics-geo')]]),
         ]
       : []),
     ...(founder
@@ -458,6 +466,10 @@ function SessionDashboard() {
         <MentorEarningsWorkspace admin={admin} />
       ) : view === 'deal-flow' && (investor || admin) ? (
         <InvestorDealFlow admin={admin} />
+      ) : view === 'demographics-geo' && admin ? (
+        <Suspense fallback={<SiteLoader />}>
+          <DemographicsGeoWorkspace />
+        </Suspense>
       ) : view === 'mentors' && admin ? (
         <>
           <ProgrammeMentors />

@@ -50,7 +50,6 @@ final class AffiliationResolver
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                $actor->forceFill(['role' => 'entrepreneur'])->save();
 
                 return ['type' => 'approved', 'actor' => $actor, 'institution' => $institution];
             }
@@ -79,8 +78,8 @@ final class AffiliationResolver
 
         if ($outcome['type'] === 'approved') {
             $actor->notify(new WorkspaceAlert(
-                "Your {$institution->name} email was verified automatically. Your Entrepreneur dashboard is now unlocked.",
-                '/dashboard',
+                "Your {$institution->name} email was verified automatically. You can now take courses and apply for incubation during an open cohort to unlock your Entrepreneur portal.",
+                '/account',
             ));
 
             return;
