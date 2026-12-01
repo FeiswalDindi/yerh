@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Incubation\InstitutionCohortAccess;
 use App\Domain\Incubation\InstitutionReview;
 use App\Support\WorkspaceNotifier;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class VentureController extends Controller
 {
@@ -16,11 +19,31 @@ final class VentureController extends Controller
         $actor = $request->user();
         $institution = $slug === null ? null : InstitutionReview::scope($actor, $slug);
         abort_unless($institution || in_array($actor->role, ['entrepreneur', 'admin'], true), 403);
-        $query = DB::table('ventures')->join('institutions', 'ventures.institution_id', '=', 'institutions.id')
+        $query = DB::table('ventures')
+            ->join('institutions', 'ventures.institution_id', '=', 'institutions.id')
             ->join('users', 'ventures.owner_id', '=', 'users.id')
-            ->select('ventures.id', 'ventures.name', 'ventures.sector', 'ventures.location', 'ventures.description',
-                'ventures.status', 'ventures.decision_note', 'ventures.review_version', 'ventures.platform_hold',
-                'institutions.name as institution', 'users.name as owner')
+            ->leftJoin('institution_cohorts as cohort', 'cohort.id', '=', 'ventures.cohort_id')
+            ->select(
+                'ventures.id',
+                'ventures.name',
+                'ventures.sector',
+                'ventures.location',
+                'ventures.description',
+                'ventures.status',
+                'ventures.decision_note',
+                'ventures.review_version',
+                'ventures.platform_hold',
+                'ventures.institution_id',
+                'ventures.cohort_id',
+                'institutions.name as institution',
+                'institutions.slug as institution_slug',
+                'cohort.name as cohort_name',
+                'cohort.term_code as cohort_term',
+                'cohort.status as cohort_status',
+                'cohort.starts_on as cohort_starts_on',
+                'cohort.ends_on as cohort_ends_on',
+                'users.name as owner',
+            )
             ->orderByDesc('ventures.id');
         if ($institution) {
             $query->where('ventures.institution_id', $institution->id);
@@ -29,6 +52,18 @@ final class VentureController extends Controller
         } elseif ($request->boolean('exceptions')) {
             $query->where('institutions.status', 'active')
                 ->whereNotExists(InstitutionReview::reviewers('ventures.institution_id'));
+        }
+
+        if ($request->filled('cohort_id')) {
+            $cohortParam = (string) $request->query('cohort_id');
+            if ($cohortParam === 'none') {
+                $query->whereNull('ventures.cohort_id');
+            } elseif (ctype_digit($cohortParam)) {
+                $query->where('ventures.cohort_id', (int) $cohortParam);
+            }
+        }
+        if ($actor->role === 'admin' && ! $institution && $request->filled('institution_id') && ctype_digit((string) $request->query('institution_id'))) {
+            $query->where('ventures.institution_id', (int) $request->query('institution_id'));
         }
 
         return response()->json(['data' => $query->get()])->header('Cache-Control', 'private, no-store');
@@ -51,41 +86,183 @@ final class VentureController extends Controller
     {
         $actor = $request->user();
         abort_unless($actor->role === 'entrepreneur', 403);
-        $institution = DB::table('institution_memberships as membership')
+        $institutionId = DB::table('institution_memberships as membership')
             ->join('institutions as institution', 'membership.institution_id', '=', 'institution.id')
-            ->where('membership.user_id', $actor->id)->where('institution.status', 'active')
-            ->whereIn('institution.kind', ['university', 'hub'])->value('institution.id');
-        abort_unless($institution, 403, 'An active institution affiliation is required.');
+            ->where('membership.user_id', $actor->id)
+            ->where('institution.status', 'active')
+            ->whereIn('institution.kind', ['university', 'hub'])
+            ->value('institution.id');
+        abort_unless($institutionId, 403, 'An active institution affiliation is required.');
 
-        $data = $this->validateVenture($request);
-        $id = DB::table('ventures')->insertGetId([
-            ...$data, 'owner_id' => $actor->id, 'institution_id' => $institution,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
+        $data = $this->validateVenture($request, requireCohort: true);
+        $cohortId = (int) $data['cohort_id'];
 
-        InstitutionReview::notify((int) $institution,
-            "{$actor->name} submitted a new venture for approval: {$data['name']}.",
+        try {
+            [$id, $cohortName] = DB::transaction(function () use ($actor, $institutionId, $cohortId, $data): array {
+                $cohort = DB::table('institution_cohorts')
+                    ->where('id', $cohortId)
+                    ->where('institution_id', $institutionId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $cohort) {
+                    throw ValidationException::withMessages([
+                        'cohort_id' => 'Select an open cohort belonging to your institution.',
+                    ]);
+                }
+
+                $intake = InstitutionCohortAccess::intakeState($cohort);
+                if (! $intake['accepting']) {
+                    throw ValidationException::withMessages([
+                        'cohort_id' => $intake['reason'] ?? 'This cohort is not accepting submissions.',
+                    ]);
+                }
+
+                $alreadySubmitted = DB::table('ventures')
+                    ->where('owner_id', $actor->id)
+                    ->where('cohort_id', $cohort->id)
+                    ->exists();
+                if ($alreadySubmitted) {
+                    throw ValidationException::withMessages([
+                        'cohort_id' => 'You have already submitted a venture for this cohort. Only one venture per cohort is allowed.',
+                    ]);
+                }
+
+                if ($cohort->capacity !== null) {
+                    $activeCount = InstitutionCohortAccess::activeVentureCount((int) $cohort->id);
+                    if ($activeCount >= (int) $cohort->capacity) {
+                        throw ValidationException::withMessages([
+                            'cohort_id' => 'This cohort has reached its maximum venture capacity.',
+                        ]);
+                    }
+                }
+
+                $id = DB::table('ventures')->insertGetId([
+                    'name' => $data['name'],
+                    'sector' => $data['sector'],
+                    'location' => $data['location'],
+                    'description' => $data['description'],
+                    'owner_id' => $actor->id,
+                    'institution_id' => $institutionId,
+                    'cohort_id' => $cohort->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                return [$id, (string) $cohort->name];
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([
+                'cohort_id' => 'You have already submitted a venture for this cohort. Only one venture per cohort is allowed.',
+            ]);
+        }
+
+        InstitutionReview::notify(
+            (int) $institutionId,
+            "{$actor->name} submitted a new venture for approval ({$cohortName}): {$data['name']}.",
             'ventures',
         );
 
-        return response()->json(['data' => ['id' => $id]], 201);
+        return response()->json(['data' => ['id' => $id, 'cohort_id' => $cohortId]], 201);
     }
 
     public function resubmit(Request $request, int $id): JsonResponse
     {
-        abort_unless($request->user()->role === 'entrepreneur', 403);
-        $data = $this->validateVenture($request);
-        $venture = DB::table('ventures')->where('id', $id)->where('owner_id', $request->user()->id);
-        $record = (clone $venture)->first(['institution_id']) ?? abort(404);
-        $changed = $venture->where('status', 'rejected')->where('platform_hold', false)->update([
-            ...$data, 'status' => 'pending', 'decision_note' => null,
-            'reviewer_id' => null, 'reviewed_at' => null, 'updated_at' => now(),
-            'review_version' => DB::raw('review_version + 1'),
-        ]);
-        abort_unless($changed === 1, 409, 'Only a rejected venture can be resubmitted.');
+        $actor = $request->user();
+        abort_unless($actor->role === 'entrepreneur', 403);
+        $data = $this->validateVenture($request, requireCohort: false);
 
-        InstitutionReview::notify((int) $record->institution_id,
-            "{$request->user()->name} resubmitted venture {$data['name']} for approval.",
+        try {
+            $record = DB::transaction(function () use ($actor, $id, $data): object {
+                $ventureQuery = DB::table('ventures')->where('id', $id)->where('owner_id', $actor->id);
+                $record = (clone $ventureQuery)->lockForUpdate()->first(['id', 'institution_id', 'cohort_id', 'status', 'platform_hold']) ?? abort(404);
+                abort_unless($record->status === 'rejected' && ! $record->platform_hold, 409, 'Only a rejected venture can be resubmitted.');
+
+                $currentCohortId = $record->cohort_id ? (int) $record->cohort_id : null;
+                $requestedCohortId = isset($data['cohort_id']) ? (int) $data['cohort_id'] : $currentCohortId;
+                $targetCohortId = $currentCohortId;
+
+                if ($requestedCohortId !== null && $requestedCohortId !== $currentCohortId) {
+                    $newCohort = DB::table('institution_cohorts')
+                        ->where('id', $requestedCohortId)
+                        ->where('institution_id', $record->institution_id)
+                        ->lockForUpdate()
+                        ->first();
+                    if (! $newCohort) {
+                        throw ValidationException::withMessages([
+                            'cohort_id' => 'Select an open cohort belonging to your institution.',
+                        ]);
+                    }
+                    $intake = InstitutionCohortAccess::intakeState($newCohort);
+                    if (! $intake['accepting']) {
+                        throw ValidationException::withMessages([
+                            'cohort_id' => $intake['reason'] ?? 'This cohort is not accepting submissions.',
+                        ]);
+                    }
+                    $duplicate = DB::table('ventures')
+                        ->where('owner_id', $actor->id)
+                        ->where('cohort_id', $newCohort->id)
+                        ->where('id', '!=', $record->id)
+                        ->exists();
+                    if ($duplicate) {
+                        throw ValidationException::withMessages([
+                            'cohort_id' => 'You have already submitted a venture for this cohort. Only one venture per cohort is allowed.',
+                        ]);
+                    }
+                    if ($newCohort->capacity !== null && InstitutionCohortAccess::activeVentureCount((int) $newCohort->id, (int) $record->id) >= (int) $newCohort->capacity) {
+                        throw ValidationException::withMessages([
+                            'cohort_id' => 'This cohort has reached its maximum venture capacity.',
+                        ]);
+                    }
+                    $targetCohortId = (int) $newCohort->id;
+                } elseif ($currentCohortId !== null) {
+                    $existingCohort = DB::table('institution_cohorts')
+                        ->where('id', $currentCohortId)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($existingCohort && ! InstitutionCohortAccess::canResubmitInto($existingCohort)) {
+                        throw ValidationException::withMessages([
+                            'cohort_id' => 'The original cohort has closed. Select an open cohort to resubmit this venture.',
+                        ]);
+                    }
+                    if ($existingCohort && $existingCohort->capacity !== null && InstitutionCohortAccess::activeVentureCount((int) $existingCohort->id, (int) $record->id) >= (int) $existingCohort->capacity) {
+                        throw ValidationException::withMessages([
+                            'cohort_id' => 'This cohort has reached its maximum venture capacity.',
+                        ]);
+                    }
+                }
+
+                $changed = DB::table('ventures')
+                    ->where('id', $id)
+                    ->where('owner_id', $actor->id)
+                    ->where('status', 'rejected')
+                    ->where('platform_hold', false)
+                    ->update([
+                        'name' => $data['name'],
+                        'sector' => $data['sector'],
+                        'location' => $data['location'],
+                        'description' => $data['description'],
+                        'cohort_id' => $targetCohortId,
+                        'status' => 'pending',
+                        'decision_note' => null,
+                        'reviewer_id' => null,
+                        'reviewed_at' => null,
+                        'updated_at' => now(),
+                        'review_version' => DB::raw('review_version + 1'),
+                    ]);
+                abort_unless($changed === 1, 409, 'Only a rejected venture can be resubmitted.');
+
+                return $record;
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([
+                'cohort_id' => 'You have already submitted a venture for this cohort. Only one venture per cohort is allowed.',
+            ]);
+        }
+
+        InstitutionReview::notify(
+            (int) $record->institution_id,
+            "{$actor->name} resubmitted venture {$data['name']} for approval.",
             'ventures',
         );
 
@@ -142,13 +319,16 @@ final class VentureController extends Controller
         return response()->json(['data' => ['status' => $data['decision']]]);
     }
 
-    private function validateVenture(Request $request): array
+    private function validateVenture(Request $request, bool $requireCohort = true): array
     {
         return $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'sector' => ['required', 'string', 'max:100', 'exists:marketplace_sectors,name'],
             'location' => ['required', 'string', 'max:120'],
             'description' => ['required', 'string', 'min:10', 'max:2000'],
+            'cohort_id' => $requireCohort
+                ? ['required', 'integer', 'min:1']
+                : ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\CommunicationsController;
 use App\Http\Controllers\ContactMessageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InstitutionAgreementController;
+use App\Http\Controllers\InstitutionCohortController;
 use App\Http\Controllers\InstitutionDirectoryController;
 use App\Http\Controllers\InstitutionIdentityController;
 use App\Http\Controllers\InstitutionCommunicationsController;
@@ -53,6 +54,8 @@ Route::prefix('api/v1/workspace')
             Route::get('/outbox/{id}', [CommunicationsController::class, 'outboxDetail'])->whereNumber('id');
         });
         Route::get('/ventures', [VentureController::class, 'index']);
+        Route::get('/my-cohorts', [InstitutionCohortController::class, 'founderCohorts']);
+        Route::get('/cohorts', [InstitutionCohortController::class, 'adminIndex']);
         Route::get('/institution-ventures', [VentureController::class, 'institutionVentures']);
         Route::post('/ventures', [VentureController::class, 'store']);
         Route::patch('/ventures/{id}', [VentureController::class, 'resubmit'])->whereNumber('id');
@@ -71,6 +74,10 @@ Route::prefix('api/v1/workspace')
         Route::get('/institutions/{slug}/agreements/{id}', [InstitutionAgreementController::class, 'download'])->whereNumber('id');
         Route::get('/institutions/{slug}/members', [InstitutionIdentityController::class, 'members']);
         Route::prefix('/institutions/{slug}')->group(function () {
+            Route::get('/cohorts', [InstitutionCohortController::class, 'index']);
+            Route::post('/cohorts', [InstitutionCohortController::class, 'store']);
+            Route::patch('/cohorts/{id}', [InstitutionCohortController::class, 'update'])->whereNumber('id');
+            Route::delete('/cohorts/{id}', [InstitutionCohortController::class, 'destroy'])->whereNumber('id');
             Route::get('/reviews/ventures', [VentureController::class, 'index']);
             Route::post('/reviews/ventures/{id}', [VentureController::class, 'reviewInstitution'])->whereNumber('id');
             Route::get('/reviews/products', [VentureProductController::class, 'index']);

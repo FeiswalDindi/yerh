@@ -16,6 +16,16 @@ export function InstitutionReviews({ slug, manage }: { slug: string; manage: boo
     [slug],
   );
   const { records, error, reload } = useWorkspaceRecords(load);
+  const [cohortFilter, setCohortFilter] = useState('');
+
+  const ventureCohorts = Array.from(
+    new Map(
+      (records?.ventures ?? [])
+        .filter((item) => item.cohort_id && item.cohort_name)
+        .map((item) => [String(item.cohort_id), item.cohort_name!]),
+    ),
+  );
+  const hasLegacyVentures = (records?.ventures ?? []).some((item) => !item.cohort_id);
 
   return (
     <>
@@ -24,32 +34,89 @@ export function InstitutionReviews({ slug, manage }: { slug: string; manage: boo
         <WorkspaceTabs
           label="Institution reviews"
           param="review"
-          views={(['ventures', 'products'] as const).map((kind) => ({
-            id: kind,
-            label: kind === 'ventures' ? 'Ventures' : 'Marketplace listings',
-            count: records[kind].filter(
-              (item) => ('moderation' in item ? item.moderation : item.status) === 'pending',
-            ).length,
-            content: (
-              <WorkspaceTable
-                label={
-                  kind === 'ventures' ? 'institution ventures' : 'institution marketplace listings'
-                }
-                columns={['Submission', 'Entrepreneur', 'Status', 'Review']}
-                rows={records[kind].map((item) => {
-                  const status = 'moderation' in item ? item.moderation : item.status;
-                  const note =
-                    'moderation_note' in item
-                      ? item.moderation_note
-                      : 'decision_note' in item
-                        ? item.decision_note
-                        : null;
-                  const description =
-                    'price' in item ? item.description + ' · KSh ' + item.price : item.description;
-                  return {
-                    id: String(item.id),
-                    search: [item.name, item.owner, status].join(' '),
-                    cells: [
+          views={(['ventures', 'products'] as const).map((kind) => {
+            const items =
+              kind === 'ventures'
+                ? records.ventures.filter((item) => {
+                    if (!cohortFilter) return true;
+                    if (cohortFilter === 'none') return !item.cohort_id;
+                    return String(item.cohort_id ?? '') === cohortFilter;
+                  })
+                : records.products;
+            return {
+              id: kind,
+              label: kind === 'ventures' ? 'Ventures' : 'Marketplace listings',
+              count: records[kind].filter(
+                (item) => ('moderation' in item ? item.moderation : item.status) === 'pending',
+              ).length,
+              content: (
+                <WorkspaceTable
+                  label={
+                    kind === 'ventures'
+                      ? 'institution ventures'
+                      : 'institution marketplace listings'
+                  }
+                  columns={
+                    kind === 'ventures'
+                      ? ['Submission', 'Cohort', 'Entrepreneur', 'Status', 'Review']
+                      : ['Submission', 'Entrepreneur', 'Status', 'Review']
+                  }
+                  actions={
+                    kind === 'ventures' && (ventureCohorts.length > 0 || hasLegacyVentures) ? (
+                      <label className="workspace-toolbar-filter">
+                        Cohort
+                        <select
+                          value={cohortFilter}
+                          onChange={(e) => setCohortFilter(e.target.value)}
+                        >
+                          <option value="">All cohorts</option>
+                          {ventureCohorts.map(([id, name]) => (
+                            <option key={id} value={id}>
+                              {name}
+                            </option>
+                          ))}
+                          {hasLegacyVentures && <option value="none">General / Legacy</option>}
+                        </select>
+                      </label>
+                    ) : undefined
+                  }
+                  rows={items.map((item) => {
+                    const status = 'moderation' in item ? item.moderation : item.status;
+                    const note =
+                      'moderation_note' in item
+                        ? item.moderation_note
+                        : 'decision_note' in item
+                          ? item.decision_note
+                          : null;
+                    const description =
+                      'price' in item
+                        ? item.description + ' · KSh ' + item.price
+                        : item.description;
+                    const cohortName =
+                      'cohort_name' in item ? (item.cohort_name ?? 'General / Legacy') : '';
+                    const reviewCell = item.platform_hold ? (
+                      'On hold by YERH'
+                    ) : manage ? (
+                      <RegistryReview
+                        key={item.review_version}
+                        current={status}
+                        name={item.name}
+                        description={description}
+                        note={note}
+                        decide={async (decision, reason) => {
+                          await institutionOperations.review(slug, kind, item.id, {
+                            decision,
+                            note: reason,
+                            expected_status: status,
+                            review_version: item.review_version,
+                          });
+                          reload();
+                        }}
+                      />
+                    ) : (
+                      (note ?? '—')
+                    );
+                    const submissionCell = (
                       <div>
                         <strong>{item.name}</strong>
                         <div>{description}</div>
@@ -58,37 +125,32 @@ export function InstitutionReviews({ slug, manage }: { slug: string; manage: boo
                             View product photo
                           </a>
                         )}
-                      </div>,
-                      item.owner,
-                      <StatusIndicator status={status} />,
-                      item.platform_hold ? (
-                        'On hold by YERH'
-                      ) : manage ? (
-                        <RegistryReview
-                          key={item.review_version}
-                          current={status}
-                          name={item.name}
-                          description={description}
-                          note={note}
-                          decide={async (decision, reason) => {
-                            await institutionOperations.review(slug, kind, item.id, {
-                              decision,
-                              note: reason,
-                              expected_status: status,
-                              review_version: item.review_version,
-                            });
-                            reload();
-                          }}
-                        />
-                      ) : (
-                        (note ?? '—')
-                      ),
-                    ],
-                  };
-                })}
-              />
-            ),
-          }))}
+                      </div>
+                    );
+                    return {
+                      id: String(item.id),
+                      search: [item.name, item.owner, cohortName, status].join(' '),
+                      cells:
+                        kind === 'ventures'
+                          ? [
+                              submissionCell,
+                              cohortName,
+                              item.owner,
+                              <StatusIndicator status={status} />,
+                              reviewCell,
+                            ]
+                          : [
+                              submissionCell,
+                              item.owner,
+                              <StatusIndicator status={status} />,
+                              reviewCell,
+                            ],
+                    };
+                  })}
+                />
+              ),
+            };
+          })}
         />
       )}
     </>

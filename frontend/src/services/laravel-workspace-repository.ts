@@ -1,3 +1,4 @@
+import type { CohortStatus, CohortTermCode } from '../domain/cohorts';
 import type { InstitutionChoice } from './laravel-identity-repository';
 import { apiUrl, laravelRequest } from './laravel-api';
 
@@ -72,15 +73,92 @@ export interface AffiliationApplication {
   decision_note: string | null;
 }
 
-export type VentureInput = { name: string; sector: string; location: string; description: string };
-export interface Venture extends VentureInput {
+export type VentureInput = {
+  name: string;
+  sector: string;
+  location: string;
+  description: string;
+  cohort_id?: number;
+};
+export interface Venture extends Omit<VentureInput, 'cohort_id'> {
   id: number;
+  institution_id?: number;
   institution: string;
+  institution_slug?: string;
+  cohort_id?: number | null;
+  cohort_name?: string | null;
+  cohort_term?: CohortTermCode | null;
+  cohort_status?: CohortStatus | null;
+  cohort_starts_on?: string | null;
+  cohort_ends_on?: string | null;
   owner: string;
   status: 'pending' | 'approved' | 'rejected';
   decision_note: string | null;
   review_version: number;
   platform_hold: boolean | number;
+}
+
+export interface InstitutionCohort {
+  id: number;
+  institution_id: number;
+  institution_name?: string | null;
+  institution_slug?: string | null;
+  institution_kind?: 'university' | 'hub' | string | null;
+  name: string;
+  term_code: CohortTermCode;
+  starts_on: string;
+  ends_on: string;
+  application_opens_at: string | null;
+  application_closes_at: string | null;
+  capacity: number | null;
+  status: CohortStatus;
+  description: string | null;
+  moodle_group_id?: number | null;
+  accepting_submissions: boolean;
+  intake_reason: string | null;
+  ventures_count: number;
+  active_ventures_count: number;
+  approved_ventures_count: number;
+  pending_ventures_count: number;
+  rejected_ventures_count: number;
+  spots_remaining: number | null;
+  pathways_count: number;
+  graduated_count: number;
+  created_at?: string;
+}
+
+export interface FounderCohortOption {
+  id: number;
+  name: string;
+  term_code: CohortTermCode;
+  starts_on: string;
+  ends_on: string;
+  application_opens_at: string | null;
+  application_closes_at: string | null;
+  capacity: number | null;
+  active_ventures_count: number;
+  spots_remaining: number | null;
+  status: CohortStatus;
+  description: string | null;
+  accepting_submissions: boolean;
+  intake_reason: string | null;
+  already_submitted: boolean;
+  existing_venture_id: number | null;
+  existing_venture_name: string | null;
+  existing_venture_status: Venture['status'] | null;
+}
+
+export interface FounderCohortsSummary {
+  institution: {
+    id: number;
+    name: string;
+    slug: string;
+    kind: 'university' | 'hub';
+  } | null;
+  cohorts: FounderCohortOption[];
+  open_cohorts_count: number;
+  eligible_cohorts_count: number;
+  on_waitlist: boolean;
 }
 
 export interface InstitutionRecord extends InstitutionChoice {
@@ -101,7 +179,14 @@ export interface InstitutionPortalData {
   access: 'view' | 'manage';
   can_invite?: boolean;
   agreement: string | null;
-  paths: { id: number; venture_id: number; graduated_at: string | null }[];
+  paths: {
+    id: number;
+    venture_id: number;
+    graduated_at: string | null;
+    moodle_progress?: number | null;
+    moodle_score?: number | null;
+    moodle_completed_at?: string | null;
+  }[];
   stages: {
     path_id: number;
     stage: string;
@@ -126,9 +211,25 @@ export interface InstitutionPortalData {
   ventures: {
     id: number;
     owner_id: number;
+    cohort_id?: number | null;
+    cohort_name?: string | null;
+    cohort_term?: CohortTermCode | null;
+    cohort_status?: CohortStatus | null;
     name: string;
     sector: string;
     status: Venture['status'];
+  }[];
+  cohorts?: {
+    id: number;
+    name: string;
+    term_code: CohortTermCode;
+    starts_on: string;
+    ends_on: string;
+    application_opens_at: string | null;
+    application_closes_at: string | null;
+    capacity: number | null;
+    status: CohortStatus;
+    description: string | null;
   }[];
   invitations: {
     id: number;
@@ -203,6 +304,8 @@ export const laravelWorkspace = {
     }>,
   applicationDocumentUrl: (id: number) => apiUrl(`/workspace/applications/${id}/document`),
   ventures: (signal?: AbortSignal) => get<Venture[]>('ventures', signal),
+  myCohorts: (signal?: AbortSignal) => get<FounderCohortsSummary>('my-cohorts', signal),
+  allCohorts: (signal?: AbortSignal) => get<InstitutionCohort[]>('cohorts', signal),
   ventureExceptions: (signal?: AbortSignal) => get<Venture[]>('ventures?exceptions=1', signal),
   institutionVentures: (signal?: AbortSignal) =>
     get<

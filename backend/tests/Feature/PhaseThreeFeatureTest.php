@@ -132,9 +132,14 @@ final class PhaseThreeFeatureTest extends TestCase
             'institution_id' => $instId, 'user_id' => $founder->id, 'location' => 'Nairobi', 'consented_at' => now(),
         ]);
         DB::table('marketplace_sectors')->insertOrIgnore(['name' => 'Technology']);
+        $cohortId = DB::table('institution_cohorts')->insertGetId([
+            'institution_id' => $instId, 'name' => 'JAN-APR 2027', 'term_code' => 'jan-apr',
+            'starts_on' => now()->toDateString(), 'ends_on' => now()->addMonths(4)->toDateString(),
+            'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
         $ventureId = $this->actingAs($founder)->postJson('/api/v1/workspace/ventures', [
-            'name' => 'Solar Pack', 'sector' => 'Technology', 'location' => 'Nairobi', 'description' => 'Modular solar kits for campuses.',
+            'name' => 'Solar Pack', 'sector' => 'Technology', 'location' => 'Nairobi', 'description' => 'Modular solar kits for campuses.', 'cohort_id' => $cohortId,
         ])->assertCreated()->json('data.id');
         $this->actingAs($admin)->postJson("/api/v1/workspace/ventures/{$ventureId}/review", ['decision' => 'approved'])->assertOk();
         $pathId = $this->actingAs($founder)->postJson("/api/v1/workspace/ventures/{$ventureId}/launch", [])->assertCreated()->json('data.id');
@@ -363,9 +368,14 @@ final class PhaseThreeFeatureTest extends TestCase
             'institution_id' => $instId, 'user_id' => $founder->id, 'location' => 'Nairobi', 'consented_at' => now(),
         ]);
         DB::table('marketplace_sectors')->insertOrIgnore(['name' => 'Technology']);
+        $cohortId = DB::table('institution_cohorts')->insertGetId([
+            'institution_id' => $instId, 'name' => 'MAY-AUG 2027', 'term_code' => 'may-aug',
+            'starts_on' => now()->toDateString(), 'ends_on' => now()->addMonths(4)->toDateString(),
+            'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
         $ventureId = $this->actingAs($founder)->postJson('/api/v1/workspace/ventures', [
-            'name' => 'Notify Venture', 'sector' => 'Technology', 'location' => 'Nairobi', 'description' => 'Automated notification test venture.',
+            'name' => 'Notify Venture', 'sector' => 'Technology', 'location' => 'Nairobi', 'description' => 'Automated notification test venture.', 'cohort_id' => $cohortId,
         ])->assertCreated()->json('data.id');
         $this->assertGreaterThanOrEqual(1, $admin->notifications()->count());
 

@@ -70,8 +70,37 @@ final class InstitutionIdentityController extends Controller
             ->join('users', 'membership.user_id', '=', 'users.id')
             ->where('membership.institution_id', $institution->id)
             ->orderBy('users.name')->get(['users.id', 'users.name', 'membership.location', 'membership.created_at']);
-        $ventures = DB::table('ventures')->where('institution_id', $institution->id)
-            ->orderBy('name')->get(['id', 'owner_id', 'name', 'sector', 'status']);
+        $ventures = DB::table('ventures')
+            ->leftJoin('institution_cohorts as cohort', 'cohort.id', '=', 'ventures.cohort_id')
+            ->where('ventures.institution_id', $institution->id)
+            ->orderByDesc('ventures.id')
+            ->get([
+                'ventures.id',
+                'ventures.owner_id',
+                'ventures.cohort_id',
+                'ventures.name',
+                'ventures.sector',
+                'ventures.status',
+                'cohort.name as cohort_name',
+                'cohort.term_code as cohort_term',
+                'cohort.status as cohort_status',
+            ]);
+        $cohorts = DB::table('institution_cohorts')
+            ->where('institution_id', $institution->id)
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            ->get([
+                'id',
+                'name',
+                'term_code',
+                'starts_on',
+                'ends_on',
+                'application_opens_at',
+                'application_closes_at',
+                'capacity',
+                'status',
+                'description',
+            ]);
         $canInvite = $this->canManageInvitations($request->user(), $institution);
         $invitations = $canInvite
             ? DB::table('institution_invitations')->where('institution_id', $institution->id)->latest('id')
@@ -97,7 +126,7 @@ final class InstitutionIdentityController extends Controller
 
         $paths = DB::table('incubation_paths as path')->join('ventures as venture', 'venture.id', '=', 'path.venture_id')
             ->where('venture.institution_id', $institution->id)->whereIn('venture.owner_id', $members->pluck('id'))
-            ->get(['path.id', 'path.venture_id', 'path.graduated_at']);
+            ->get(['path.id', 'path.venture_id', 'path.graduated_at', 'path.moodle_progress', 'path.moodle_score', 'path.moodle_completed_at']);
         $stages = DB::table('incubation_stages')->whereIn('path_id', $paths->pluck('id'))
             ->get(['path_id', 'stage', 'score', 'passed', 'graded_at']);
         $payments = DB::table('programme_payments')->whereIn('path_id', $paths->pluck('id'))
@@ -111,6 +140,7 @@ final class InstitutionIdentityController extends Controller
             'can_invite' => $canInvite,
             'members' => $members,
             'ventures' => $ventures,
+            'cohorts' => $cohorts,
             'invitations' => $invitations,
             'applications' => $applications,
             'paths' => $paths,

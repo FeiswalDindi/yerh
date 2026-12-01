@@ -121,6 +121,10 @@ final class IncubationController extends Controller
             $venture = DB::table('ventures')->where('id', $ventureId)
                 ->where('owner_id', $request->user()->id)->lockForUpdate()->first() ?? abort(404);
             abort_unless($venture->status === 'approved', 409, 'Get the venture approved before launching it.');
+            if (! empty($venture->cohort_id)) {
+                $cohortStatus = DB::table('institution_cohorts')->where('id', $venture->cohort_id)->value('status');
+                abort_if($cohortStatus === 'archived', 409, 'This venture belongs to an archived cohort and can no longer be launched.');
+            }
             $existing = DB::table('incubation_paths')->where('venture_id', $ventureId)->first();
             abort_if($existing, 409, 'This venture already has an incubation pathway.');
             $products = $data['product_ids'] ?? [];
@@ -243,6 +247,31 @@ final class IncubationController extends Controller
                     }
                 }
                 $moodle->addGroupMembers($groupId, [$ownerMoodleId, $mentorMoodleId]);
+                if (! empty($path->cohort_id) && ! empty($path->cohort_name)) {
+                    try {
+                        $cohortGroupName = Str::limit(
+                            trim(($path->institution ? $path->institution.' · ' : '').$path->cohort_name),
+                            254,
+                            '',
+                        );
+                        $cohortGroupId = $moodle->ensureCourseGroup(
+                            (int) $moodleCourseId,
+                            $cohortGroupName,
+                            "yerh_cohort_{$path->cohort_id}",
+                        );
+                        $moodle->addGroupMembers($cohortGroupId, [$ownerMoodleId, $mentorMoodleId]);
+                        DB::table('institution_cohorts')
+                            ->where('id', $path->cohort_id)
+                            ->whereNull('moodle_group_id')
+                            ->update(['moodle_group_id' => $cohortGroupId, 'updated_at' => now()]);
+                    } catch (Throwable $cohortSyncException) {
+                        Log::warning('Could not sync Moodle cohort group.', [
+                            'path_id' => $id,
+                            'cohort_id' => $path->cohort_id,
+                            'error' => $cohortSyncException->getMessage(),
+                        ]);
+                    }
+                }
                 $now = now();
                 DB::table('incubation_paths')->where('id', $id)->update([
                     'moodle_course_id' => (int) $moodleCourseId,

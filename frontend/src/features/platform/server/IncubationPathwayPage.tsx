@@ -20,7 +20,11 @@ import {
   localLaravelIdentity,
   type InstitutionChoice,
 } from '../../../services/laravel-identity-repository';
-import { laravelProgramme } from '../../../services/laravel-programme-repository';
+import { cohortStatusLabel, cohortTermLabel, formatCohortRange } from '../../../domain/cohorts';
+import {
+  laravelProgramme,
+  type PublicCohort,
+} from '../../../services/laravel-programme-repository';
 import { usePageTitle } from '../../../shared/usePageTitle';
 import { WorkspaceDialog } from '../workspace/WorkspaceControls';
 import { ApplyForIncubationAction } from './AffiliationWorkspace';
@@ -251,9 +255,12 @@ export function IncubationPathwayPage() {
     canonicalPath: '/incubation-pathway',
   });
   const session = useLaravelSession();
-  const founder = session?.profile?.role === 'entrepreneur';
+  const profile = session?.profile;
+  const founder = profile?.role === 'entrepreneur';
   const { records: institutions } = useWorkspaceRecords(localLaravelIdentity.choices);
+  const { records: liveCohorts } = useWorkspaceRecords(laravelProgramme.publicCohorts);
   const partnerList = (institutions ?? []).filter((item) => item.kind !== 'high-school');
+  const activeCohorts: PublicCohort[] = liveCohorts ?? [];
 
   return (
     <>
@@ -433,11 +440,11 @@ export function IncubationPathwayPage() {
             <div className="incubation-governance-pill">
               <Building2 size={18} aria-hidden="true" />
               <div>
-                <strong>University &amp; Innovation Hub Cohorts (Coming Soon)</strong>
+                <strong>University &amp; Innovation Hub Cohorts (Live)</strong>
                 <span>
-                  Currently founders affiliate with their University or Hub for individual pathways.
-                  Administrator-controlled cohort application windows are launching next — join a
-                  waitlist below to be alerted automatically.
+                  University and Hub administrators open and schedule their own trimester cohorts
+                  (JAN–APR, MAY–AUG, SEPT–DEC). Affiliated founders submit one venture per open
+                  cohort and progress through Moodle with assigned mentors.
                 </span>
               </div>
             </div>
@@ -451,14 +458,94 @@ export function IncubationPathwayPage() {
         aria-labelledby="cohorts-heading"
       >
         <header className="incubation-section-head">
-          <p className="eyebrow">Upcoming Intakes</p>
+          <p className="eyebrow">Institutional Intakes</p>
           <h2 id="cohorts-heading">Institutional Cohorts &amp; Early Access</h2>
           <p>
-            Cohort enrolment is opening soon through participating University and Hub
-            administrators. Select any cohort track below to receive an automated confirmation email
-            and be first in line when your institution opens applications.
+            Every partner university and innovation hub schedules its own cohorts. When an intake is
+            open for your institution, submit your venture directly from your dashboard — or join
+            the notification list to be emailed the moment the next cohort opens.
           </p>
         </header>
+
+        {activeCohorts.length > 0 && (
+          <div className="incubation-cohorts-grid" style={{ marginBottom: '2rem' }}>
+            {activeCohorts.map((cohort) => {
+              const sameInstitution = profile?.affiliation?.slug === cohort.institution_slug;
+              return (
+                <article className="incubation-cohort-card" key={`live-${cohort.id}`}>
+                  <div>
+                    <div className="incubation-cohort-top">
+                      <span className="incubation-cohort-status">
+                        <Clock size={12} aria-hidden="true" />{' '}
+                        {cohort.accepting_submissions
+                          ? 'Open for venture intake'
+                          : cohortStatusLabel(cohort.status)}
+                      </span>
+                      <h3>{cohort.name}</h3>
+                      <p>
+                        {cohort.institution_name} ·{' '}
+                        {cohort.institution_kind === 'hub' ? 'Innovation Hub' : 'University'}
+                      </p>
+                    </div>
+                    <div className="incubation-cohort-body">
+                      <div className="incubation-cohort-meta">
+                        <span>
+                          <Calendar size={14} aria-hidden="true" />{' '}
+                          {formatCohortRange(cohort.starts_on, cohort.ends_on)}
+                        </span>
+                        <span>
+                          <Users size={14} aria-hidden="true" />{' '}
+                          {cohort.spots_remaining !== null
+                            ? `${cohort.spots_remaining} of ${cohort.capacity} spots left`
+                            : `${cohortTermLabel(cohort.term_code)} cohort`}
+                        </span>
+                      </div>
+                      {cohort.description && (
+                        <p className="workspace-detail-copy" style={{ margin: 0 }}>
+                          {cohort.description}
+                        </p>
+                      )}
+                      {cohort.application_closes_at && cohort.accepting_submissions && (
+                        <p className="source-note" style={{ margin: 0 }}>
+                          Venture submissions close on {cohort.application_closes_at}.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="incubation-cohort-footer">
+                    <span className="source-note">
+                      {cohort.accepting_submissions
+                        ? '1 venture per member'
+                        : (cohort.intake_reason ?? 'Scheduled intake')}
+                    </span>
+                    {cohort.accepting_submissions && sameInstitution ? (
+                      <Link className="button button-gold" to="/dashboard/workspace?tab=ventures">
+                        Submit venture <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <CohortWaitlistDialog
+                        cohort={{
+                          key: `institution-${cohort.institution_slug}`.slice(0, 80),
+                          title: `${cohort.institution_name} — ${cohort.name}`,
+                          audience: `${cohort.institution_name} members`,
+                          cadence: formatCohortRange(cohort.starts_on, cohort.ends_on),
+                          duration: cohortTermLabel(cohort.term_code),
+                          seats: cohort.capacity
+                            ? `${cohort.capacity} ventures`
+                            : 'Institution managed',
+                          summary: cohort.description ?? '',
+                          highlights: [],
+                          institutionKind: cohort.institution_kind,
+                        }}
+                        institutions={partnerList}
+                      />
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
 
         <div className="incubation-cohorts-grid">
           {COHORT_TRACKS.map((cohort) => (

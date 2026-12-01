@@ -47,7 +47,7 @@ function FounderPathwayCard() {
   const paths = useWorkspaceRecords(laravelProgramme.paths);
   const ventures = useWorkspaceRecords(laravelWorkspace.ventures);
   const active = paths.records?.find((p) => !p.graduated_at) ?? paths.records?.[0];
-  const completedStages = active?.graded_stages ?? 0;
+  const progress = active?.graduated_at ? 100 : (active?.moodle_progress ?? 0);
 
   return (
     <div className="learning-pathway-footer">
@@ -58,17 +58,11 @@ function FounderPathwayCard() {
       {active && (
         <div className="learning-pathway-progress">
           <span className="learning-pathway-venture">
-            <strong>{active.venture}</strong> · {completedStages} of 3 stages completed
+            <strong>{active.venture}</strong>
+            {active.cohort_name ? ` · ${active.cohort_name}` : ''} ·{' '}
+            {active.graduated_at ? 'Graduated' : `${progress}% in Moodle`}
           </span>
-          <div className="learning-stage-track" aria-hidden="true">
-            {[1, 2, 3].map((stage) => (
-              <span
-                key={stage}
-                className="learning-stage-segment"
-                data-done={stage <= completedStages ? 'true' : 'false'}
-              />
-            ))}
-          </div>
+          <progress className="moodle-progress-bar" max={100} value={progress} />
         </div>
       )}
       <div className="learning-pathway-actions">

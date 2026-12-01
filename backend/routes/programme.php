@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CohortWaitlistController;
+use App\Http\Controllers\InstitutionCohortController;
 use App\Http\Controllers\MarketplaceSectorController;
 use App\Http\Controllers\IncubationController;
 use App\Http\Controllers\IncubationStageController;
@@ -11,6 +12,7 @@ use App\Http\Middleware\VerifiedWorkspaceAccount;
 use Illuminate\Support\Facades\Route;
 
 Route::get('api/v1/marketplace-sectors', [MarketplaceSectorController::class, 'index']);
+Route::get('api/v1/incubation/cohorts', [InstitutionCohortController::class, 'publicIndex'])->middleware('throttle:60,1');
 Route::post('api/v1/incubation/cohort-waitlist', [CohortWaitlistController::class, 'store'])->middleware('throttle:10,1');
 
 Route::prefix('api/v1/marketplace')->middleware('throttle:60,1')->group(function () {

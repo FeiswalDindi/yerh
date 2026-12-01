@@ -2202,3 +2202,226 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Institution cohorts & Moodle-first incubation classroom */
+.cohort-manager-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.cohort-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .cohort-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cohort-waitlist-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: 10px;
+  border: 1px solid rgba(30, 58, 95, 0.2);
+  background: rgba(30, 58, 95, 0.06);
+  color: var(--yerh-ink);
+  font-size: 0.92rem;
+}
+
+.cohort-waitlist-callout svg {
+  flex: 0 0 auto;
+  margin-top: 0.12rem;
+  color: var(--yerh-navy);
+}
+
+.cohort-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.cohort-date-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 500;
+}
+
+.cohort-intake-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 1.25rem 1.4rem;
+  margin-bottom: 1.15rem;
+  border-radius: 14px;
+  border: 1px solid rgba(30, 58, 95, 0.22);
+  background: linear-gradient(135deg, rgba(24, 49, 83, 0.08) 0%, rgba(212, 165, 29, 0.1) 100%);
+  color: var(--yerh-ink);
+}
+
+.cohort-intake-notice--info {
+  background: rgba(30, 58, 95, 0.06);
+  border-color: rgba(30, 58, 95, 0.18);
+}
+
+.cohort-intake-notice--info svg {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+  color: var(--yerh-navy);
+}
+
+.cohort-intake-notice-body {
+  display: grid;
+  gap: 0.85rem;
+  width: 100%;
+}
+
+.cohort-intake-notice-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.cohort-intake-notice-head svg {
+  flex: 0 0 auto;
+  margin-top: 0.2rem;
+  color: var(--yerh-navy);
+}
+
+.cohort-intake-notice-head h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+  color: var(--yerh-navy);
+}
+
+.cohort-intake-notice-head p,
+.cohort-intake-notice--info p {
+  margin: 0;
+  font-size: 0.93rem;
+  line-height: 1.5;
+  color: var(--yerh-body);
+}
+
+.cohort-upcoming-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cohort-upcoming-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.38rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(30, 58, 95, 0.16);
+  font-size: 0.84rem;
+}
+
+.cohort-waitlist-confirmed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #15803d;
+}
+
+.moodle-pathway-detail {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.moodle-classroom-card {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.moodle-classroom-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.moodle-classroom-head h2 {
+  margin: 0.2rem 0 0.4rem;
+}
+
+.moodle-classroom-body {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--yerh-border);
+}
+
+.moodle-progress-block {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.moodle-progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.94rem;
+}
+
+.moodle-progress-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  accent-color: #1e3a5f;
+}
+
+.moodle-credentials-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.moodle-credentials-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--yerh-border);
+}
+
+[data-theme='dark'] .cohort-intake-notice,
+[data-theme='dark'] .cohort-waitlist-callout {
+  background: rgba(30, 58, 95, 0.25);
+  border-color: rgba(147, 197, 253, 0.24);
+}
+
+[data-theme='dark'] .cohort-intake-notice-head h3,
+[data-theme='dark'] .cohort-intake-notice-head svg,
+[data-theme='dark'] .cohort-intake-notice--info svg,
+[data-theme='dark'] .cohort-waitlist-callout svg {
+  color: #f3d76d;
+}
+
+[data-theme='dark'] .cohort-upcoming-chip {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(147, 197, 253, 0.22);
+}
+
+[data-theme='dark'] .cohort-waitlist-confirmed {
+  color: #86efac;
+}

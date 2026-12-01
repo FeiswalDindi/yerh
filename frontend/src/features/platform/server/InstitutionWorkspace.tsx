@@ -3,13 +3,12 @@ import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { useCallback, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { passMark } from '../../../domain/incubation';
 import { WorkspaceTable, WorkspaceTabs } from '../workspace/WorkspaceControls';
 import { schoolRepository, type SchoolStage } from '../../../services/laravel-school-repository';
-import { stageIds } from '../../../domain/incubation';
 import { ActivityTable } from './WorkspaceOverview';
 import { SchoolPortal } from './SchoolPortal';
 import { InstitutionAgreements } from './InstitutionAgreements';
+import { InstitutionCohortManager } from './InstitutionCohortManager';
 import {
   laravelWorkspace,
   type InstitutionRecord,
@@ -340,7 +339,12 @@ function InstitutionRecordView({
     (signal: AbortSignal) => laravelWorkspace.institution(entry.slug, signal),
     [entry.slug],
   );
-  const { records, error } = useWorkspaceRecords(load, entry.status === 'active');
+  const {
+    records,
+    error,
+    reload: reloadPortal,
+  } = useWorkspaceRecords(load, entry.status === 'active');
+  const [recordCohortFilter, setRecordCohortFilter] = useState('');
   const noData = <p>Available once this institution is active.</p>;
   const feedback = <RecordsFeedback error={error} loading={records === null} />;
   const scopeNote =
@@ -482,6 +486,27 @@ function InstitutionRecordView({
               <InstitutionAgreements school={entry} slug={entry.slug} reference={reference} admin />
             ),
           },
+          ...(entry.kind !== 'high-school'
+            ? [
+                {
+                  id: 'cohorts',
+                  label: 'Cohorts',
+                  count: records?.cohorts?.length,
+                  content:
+                    entry.status !== 'active' ? (
+                      noData
+                    ) : (
+                      <InstitutionCohortManager
+                        slug={entry.slug}
+                        onChanged={() => {
+                          reloadPortal();
+                          reload();
+                        }}
+                      />
+                    ),
+                },
+              ]
+            : []),
           {
             id: 'students',
             label: 'Students',
@@ -529,16 +554,47 @@ function InstitutionRecordView({
                 ) : records ? (
                   <WorkspaceTable
                     label="ventures"
-                    columns={['Venture', 'Sector', 'Status']}
-                    rows={records.ventures.map((venture) => ({
-                      id: String(venture.id),
-                      search: venture.name + ' ' + venture.sector,
-                      cells: [
-                        venture.name,
-                        venture.sector,
-                        <StatusIndicator status={venture.status} />,
-                      ],
-                    }))}
+                    columns={['Venture', 'Cohort', 'Sector', 'Status']}
+                    actions={
+                      (records.cohorts?.length ?? 0) > 0 ? (
+                        <label className="workspace-toolbar-filter">
+                          Cohort
+                          <select
+                            value={recordCohortFilter}
+                            onChange={(e) => setRecordCohortFilter(e.target.value)}
+                          >
+                            <option value="">All cohorts</option>
+                            {(records.cohorts ?? []).map((c) => (
+                              <option key={c.id} value={String(c.id)}>
+                                {c.name}
+                              </option>
+                            ))}
+                            <option value="none">General / Legacy</option>
+                          </select>
+                        </label>
+                      ) : undefined
+                    }
+                    rows={records.ventures
+                      .filter((venture) => {
+                        if (!recordCohortFilter) return true;
+                        if (recordCohortFilter === 'none') return !venture.cohort_id;
+                        return String(venture.cohort_id ?? '') === recordCohortFilter;
+                      })
+                      .map((venture) => ({
+                        id: String(venture.id),
+                        search: [
+                          venture.name,
+                          venture.cohort_name ?? 'General',
+                          venture.sector,
+                          venture.status,
+                        ].join(' '),
+                        cells: [
+                          venture.name,
+                          venture.cohort_name ?? 'General / Legacy',
+                          venture.sector,
+                          <StatusIndicator status={venture.status} />,
+                        ],
+                      }))}
                   />
                 ) : (
                   feedback
@@ -597,6 +653,7 @@ export function InstitutionPortal({
   const { slug, name, kind } = institution;
   const [params] = useSearchParams();
   const [inviteSummary, setInviteSummary] = useState<string | null>(null);
+  const [portalCohortFilter, setPortalCohortFilter] = useState('');
   const candidates = useCallback(
     (query: string, signal: AbortSignal) => localInstitution.candidates(slug, query, signal),
     [slug],
@@ -647,25 +704,69 @@ export function InstitutionPortal({
           label="Institution portal"
           views={[
             {
+              id: 'cohorts',
+              label: 'Cohorts',
+              count: records.cohorts?.length,
+              content: <InstitutionCohortManager slug={slug} onChanged={reload} />,
+            },
+            {
               id: 'members',
               label: 'Members',
               count: records.members.length,
               content: (
                 <WorkspaceTable
                   label="members"
-                  columns={['Member', 'Location', 'Ventures']}
-                  rows={records.members.map((member) => ({
-                    id: String(member.id),
-                    search: [member.name, member.location].join(' '),
-                    cells: [
-                      member.name,
-                      member.location,
-                      records.ventures
-                        .filter((venture) => venture.owner_id === member.id)
-                        .map((venture) => venture.name)
-                        .join(', ') || '—',
-                    ],
-                  }))}
+                  columns={['Member', 'Location', 'Ventures & Cohorts']}
+                  actions={
+                    (records.cohorts?.length ?? 0) > 0 ? (
+                      <label className="workspace-toolbar-filter">
+                        Cohort
+                        <select
+                          value={portalCohortFilter}
+                          onChange={(e) => setPortalCohortFilter(e.target.value)}
+                        >
+                          <option value="">All cohorts</option>
+                          {(records.cohorts ?? []).map((c) => (
+                            <option key={c.id} value={String(c.id)}>
+                              {c.name}
+                            </option>
+                          ))}
+                          <option value="none">No cohort yet</option>
+                        </select>
+                      </label>
+                    ) : undefined
+                  }
+                  rows={records.members
+                    .filter((member) => {
+                      if (!portalCohortFilter) return true;
+                      const memberVentures = records.ventures.filter(
+                        (v) => v.owner_id === member.id,
+                      );
+                      if (portalCohortFilter === 'none') {
+                        return (
+                          memberVentures.length === 0 || memberVentures.every((v) => !v.cohort_id)
+                        );
+                      }
+                      return memberVentures.some(
+                        (v) => String(v.cohort_id ?? '') === portalCohortFilter,
+                      );
+                    })
+                    .map((member) => {
+                      const memberVentures = records.ventures.filter(
+                        (venture) => venture.owner_id === member.id,
+                      );
+                      const ventureText = memberVentures
+                        .map(
+                          (venture) =>
+                            venture.name + (venture.cohort_name ? ` (${venture.cohort_name})` : ''),
+                        )
+                        .join(', ');
+                      return {
+                        id: String(member.id),
+                        search: [member.name, member.location, ventureText].join(' '),
+                        cells: [member.name, member.location, ventureText || '—'],
+                      };
+                    })}
                 />
               ),
             },
@@ -679,52 +780,72 @@ export function InstitutionPortal({
                   columns={[
                     'Member',
                     'Venture',
-                    'Current stage',
-                    'Stages completed',
+                    'Cohort',
+                    'Moodle progress',
                     'Certificate fees',
                     'Certificates issued',
                   ]}
                   exportName={slug + '-pathway-progress.csv'}
-                  rows={records.paths.map((path) => {
-                    const venture = records.ventures.find((item) => item.id === path.venture_id);
-                    const member = records.members.find((item) => item.id === venture?.owner_id);
-                    const completed = records.stages.filter(
-                      (item) =>
-                        item.path_id === path.id &&
-                        item.graded_at &&
-                        (item.passed === true ||
-                          item.passed === 1 ||
-                          (item.passed == null && (item.score ?? 0) >= passMark)),
-                    );
-                    const current = stageIds.find(
-                      (key) => !completed.some((stage) => stage.stage === key),
-                    );
-                    const fees = records.payments
-                      .filter((item) => item.path_id === path.id)
-                      .map(
-                        (item) =>
-                          (programmeStageTitles[item.purpose as SchoolStage] ?? item.purpose) +
-                          ' · ' +
-                          item.status,
-                      )
-                      .join(', ');
-                    const issued = records.credentials.filter(
-                      (item) => item.path_id === path.id,
-                    ).length;
-                    const stage = current ? programmeStageTitles[current] : 'Graduated';
-                    return {
-                      id: String(path.id),
-                      search: [member?.name, venture?.name, stage].join(' '),
-                      cells: [
-                        member?.name,
-                        venture?.name,
-                        stage,
-                        completed.length,
-                        fees || '—',
-                        issued,
-                      ],
-                    };
-                  })}
+                  actions={
+                    (records.cohorts?.length ?? 0) > 0 ? (
+                      <label className="workspace-toolbar-filter">
+                        Cohort
+                        <select
+                          value={portalCohortFilter}
+                          onChange={(e) => setPortalCohortFilter(e.target.value)}
+                        >
+                          <option value="">All cohorts</option>
+                          {(records.cohorts ?? []).map((c) => (
+                            <option key={c.id} value={String(c.id)}>
+                              {c.name}
+                            </option>
+                          ))}
+                          <option value="none">General / Legacy</option>
+                        </select>
+                      </label>
+                    ) : undefined
+                  }
+                  rows={records.paths
+                    .filter((path) => {
+                      if (!portalCohortFilter) return true;
+                      const venture = records.ventures.find((item) => item.id === path.venture_id);
+                      if (portalCohortFilter === 'none') return !venture?.cohort_id;
+                      return String(venture?.cohort_id ?? '') === portalCohortFilter;
+                    })
+                    .map((path) => {
+                      const venture = records.ventures.find((item) => item.id === path.venture_id);
+                      const member = records.members.find((item) => item.id === venture?.owner_id);
+                      const fees = records.payments
+                        .filter((item) => item.path_id === path.id)
+                        .map(
+                          (item) =>
+                            (programmeStageTitles[item.purpose as SchoolStage] ?? item.purpose) +
+                            ' · ' +
+                            item.status,
+                        )
+                        .join(', ');
+                      const issued = records.credentials.filter(
+                        (item) => item.path_id === path.id,
+                      ).length;
+                      const progressLabel = path.graduated_at
+                        ? 'Graduated (100%)'
+                        : path.moodle_progress !== null && path.moodle_progress !== undefined
+                          ? `${path.moodle_progress}%${path.moodle_score !== null && path.moodle_score !== undefined ? ` · Score ${path.moodle_score}%` : ''}`
+                          : 'In Moodle';
+                      const cohortLabel = venture?.cohort_name ?? 'General / Legacy';
+                      return {
+                        id: String(path.id),
+                        search: [member?.name, venture?.name, cohortLabel, progressLabel].join(' '),
+                        cells: [
+                          member?.name,
+                          venture?.name,
+                          cohortLabel,
+                          progressLabel,
+                          fees || '—',
+                          issued,
+                        ],
+                      };
+                    })}
                 />
               ),
             },

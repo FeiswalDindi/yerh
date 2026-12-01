@@ -1,3 +1,4 @@
+import type { CohortStatus, CohortTermCode } from '../domain/cohorts';
 import { apiUrl, laravelRequest } from './laravel-api';
 
 export type StageKey = 'getting-started' | 'advanced' | 'funding';
@@ -10,6 +11,15 @@ export interface Pathway {
   graded_stages?: number;
   id: number;
   venture_id: number;
+  institution_id?: number;
+  institution?: string | null;
+  institution_slug?: string | null;
+  cohort_id?: number | null;
+  cohort_name?: string | null;
+  cohort_term?: CohortTermCode | null;
+  cohort_status?: CohortStatus | null;
+  cohort_starts_on?: string | null;
+  cohort_ends_on?: string | null;
   mentor_id: number | null;
   venture: string;
   owner: string;
@@ -22,6 +32,27 @@ export interface Pathway {
   moodle_completed_at?: string | null;
   moodle_synced_at?: string | null;
   moodle_launch_url?: string | null;
+}
+
+export interface PublicCohort {
+  id: number;
+  institution_id: number;
+  institution_name: string;
+  institution_slug: string;
+  institution_kind: 'university' | 'hub';
+  name: string;
+  term_code: CohortTermCode;
+  starts_on: string;
+  ends_on: string;
+  application_opens_at: string | null;
+  application_closes_at: string | null;
+  capacity: number | null;
+  active_ventures_count: number;
+  spots_remaining: number | null;
+  status: CohortStatus;
+  description: string | null;
+  accepting_submissions: boolean;
+  intake_reason: string | null;
 }
 
 export interface Stage {
@@ -161,7 +192,13 @@ function write(path: string, data: object, method = 'POST') {
 export const laravelProgramme = {
   paths: (signal?: AbortSignal) => get<Pathway[]>('incubation', signal),
   path: (id: number, signal?: AbortSignal) =>
-    get<{ path: Pathway; stages: Stage[] }>('incubation/' + id, signal),
+    get<{
+      path: Pathway;
+      stages: Stage[];
+      credentials: { document_id: string; kind: CredentialKind; issued_at: string }[];
+    }>('incubation/' + id, signal),
+  certificateUrl: (documentId: string) =>
+    apiUrl(`/workspace/venture-certificates/${encodeURIComponent(documentId)}/document`),
   launch: (ventureId: number, product_ids: number[]) =>
     write(`ventures/${ventureId}/launch`, { product_ids }),
   mentors: (signal?: AbortSignal) =>
@@ -261,6 +298,8 @@ export const laravelProgramme = {
   certificates: (signal?: AbortSignal) => get<Certificate[]>('venture-certificates', signal),
   issueCertificate: (id: number, kind: CredentialKind) =>
     write(`incubation/${id}/certificates/${kind}`, {}),
+  publicCohorts: async (signal?: AbortSignal) =>
+    (await laravelRequest<{ data: PublicCohort[] }>('/incubation/cohorts', { signal })).data,
   joinCohortWaitlist: async (data: {
     cohort_key: string;
     cohort_title: string;

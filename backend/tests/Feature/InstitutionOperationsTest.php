@@ -26,9 +26,19 @@ final class InstitutionOperationsTest extends TestCase
             'description' => 'This venture sells locally grown produce.',
         ];
         config(['yerh.mail_notifications' => false]);
-        $venture = $this->actingAs($member)->postJson('/api/v1/workspace/ventures', $ventureData)
+        $uniCohort = $this->actingAs($manager)->postJson('/api/v1/workspace/institutions/demo-university/cohorts', [
+            'name' => 'JAN-APR 2027', 'term_code' => 'jan-apr',
+            'starts_on' => now()->toDateString(), 'ends_on' => now()->addMonths(4)->toDateString(),
+            'status' => 'open',
+        ])->assertCreated()->json('data.id');
+        $hubCohort = $this->actingAs($hubManager)->postJson('/api/v1/workspace/institutions/demo-hub/cohorts', [
+            'name' => 'MAY-AUG 2027', 'term_code' => 'may-aug',
+            'starts_on' => now()->toDateString(), 'ends_on' => now()->addMonths(4)->toDateString(),
+            'status' => 'open',
+        ])->assertCreated()->json('data.id');
+        $venture = $this->actingAs($member)->postJson('/api/v1/workspace/ventures', [...$ventureData, 'cohort_id' => $uniCohort])
             ->assertCreated()->json('data.id');
-        $hubVenture = $this->actingAs($hubMember)->postJson('/api/v1/workspace/ventures', $ventureData)
+        $hubVenture = $this->actingAs($hubMember)->postJson('/api/v1/workspace/ventures', [...$ventureData, 'cohort_id' => $hubCohort])
             ->assertCreated()->json('data.id');
         $base = '/api/v1/workspace/institutions/demo-university/reviews';
         $decision = ['decision' => 'approved', 'review_version' => 0];

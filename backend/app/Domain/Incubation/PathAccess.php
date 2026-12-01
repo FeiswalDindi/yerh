@@ -13,14 +13,23 @@ final class PathAccess
         $query = DB::table('incubation_paths as path')
             ->join('ventures as venture', 'venture.id', '=', 'path.venture_id')
             ->join('institutions as institution', 'institution.id', '=', 'venture.institution_id')
+            ->leftJoin('institution_cohorts as cohort', 'cohort.id', '=', 'venture.cohort_id')
             ->leftJoin('users as mentor', 'mentor.id', '=', 'path.mentor_id')
             ->join('users as owner', 'owner.id', '=', 'venture.owner_id')
             ->select(
                 'path.*',
                 'venture.owner_id',
                 'venture.institution_id',
+                'venture.cohort_id',
                 'venture.status as venture_status',
+                'institution.name as institution',
+                'institution.slug as institution_slug',
                 'institution.status as institution_status',
+                'cohort.name as cohort_name',
+                'cohort.term_code as cohort_term',
+                'cohort.status as cohort_status',
+                'cohort.starts_on as cohort_starts_on',
+                'cohort.ends_on as cohort_ends_on',
                 'venture.name as venture',
                 'mentor.name as mentor',
                 'owner.name as owner',

@@ -47,7 +47,13 @@ final class WorkspaceLifecycleTest extends TestCase
 
         $this->actingAs($guest->fresh())->getJson('/api/v1/auth/me')
             ->assertJsonPath('data.role', 'entrepreneur')->assertJsonPath('data.affiliation.slug', $school);
-        $this->postJson(self::WORKSPACE.'/ventures', [...$venture, 'sector' => 'Unlisted sector'])
+        $cohortId = $this->actingAs($admin)->postJson(self::WORKSPACE."/institutions/{$school}/cohorts", [
+            'name' => 'JAN-APR 2027', 'term_code' => 'jan-apr',
+            'starts_on' => now()->toDateString(), 'ends_on' => now()->addMonths(4)->toDateString(),
+            'status' => 'open',
+        ])->assertCreated()->json('data.id');
+        $venture['cohort_id'] = $cohortId;
+        $this->actingAs($guest->fresh())->postJson(self::WORKSPACE.'/ventures', [...$venture, 'sector' => 'Unlisted sector'])
             ->assertUnprocessable()->assertJsonValidationErrors('sector');
         $id = $this->postJson(self::WORKSPACE.'/ventures', $venture)->assertCreated()->json('data.id');
         $this->actingAs($admin)->postJson(self::WORKSPACE."/ventures/$id/review", ['decision' => 'rejected', 'note' => 'Explain your delivery plan.'])
