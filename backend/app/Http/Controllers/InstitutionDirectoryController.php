@@ -2,15 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Schools\SchoolKind;
+use App\Integrations\Moodle\IomadClient;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 final class InstitutionDirectoryController extends Controller
 {
@@ -30,12 +35,33 @@ final class InstitutionDirectoryController extends Controller
         return response()->json(['data' => $rows]);
     }
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, IomadClient $iomad): JsonResponse
     {
         $this->requireAdmin($request);
 
         $rows = DB::table('institutions')->orderBy('name')
-            ->select(['slug', 'name', 'kind', 'status', 'agreement_reference', 'allowed_domains', 'contact_email', 'contact_phone'])
+            ->select([
+                'slug',
+                'name',
+                'kind',
+                'status',
+                'agreement_reference',
+                'allowed_domains',
+                'contact_email',
+                'contact_phone',
+                'iomad_company_id',
+                'iomad_shortname',
+                'iomad_subdomain',
+                'iomad_hostname',
+                'iomad_status',
+                'iomad_provisioned_at',
+                'iomad_last_error',
+                'principal_name',
+                'principal_email',
+                'principal_phone',
+                'principal_iomad_user_id',
+                'principal_iomad_username',
+            ])
             ->selectSub(DB::table('institution_access as access')
                 ->join('users', 'users.id', '=', 'access.user_id')
                 ->whereColumn('access.institution_id', 'institutions.id')->where('access.access', 'manage')
@@ -61,13 +87,20 @@ final class InstitutionDirectoryController extends Controller
             ->selectSub(DB::table('school_cohorts as cohort')
                 ->whereColumn('cohort.institution_id', 'institutions.id')->selectRaw('count(*)'), 'school_cohorts_count')
             ->get()
-            ->map(function ($row) {
+            ->map(function ($row) use ($iomad) {
+                $isSchool = SchoolKind::isSchool($row->kind);
                 $row->allowed_domains = $this->decodeDomains($row->allowed_domains ?? null);
                 $row->staff_count = (int) $row->staff_count;
                 $row->agreements = (int) $row->agreements;
-                $row->students_count = $row->kind === 'high-school' ? (int) $row->school_students_count : (int) $row->members_count;
-                $row->ventures_count = $row->kind === 'high-school' ? (int) $row->school_ventures_count : (int) $row->ventures_count;
-                $row->results_count = $row->kind === 'high-school' ? (int) $row->school_cohorts_count : (int) $row->credentials_count;
+                $row->students_count = $isSchool ? (int) $row->school_students_count : (int) $row->members_count;
+                $row->ventures_count = $isSchool ? (int) $row->school_ventures_count : (int) $row->ventures_count;
+                $row->results_count = $isSchool ? (int) $row->school_cohorts_count : (int) $row->credentials_count;
+                if ($isSchool && $row->principal_name) {
+                    $row->administrator = $row->principal_name;
+                }
+                $row->iomad_portal_url = $row->iomad_subdomain
+                    ? $iomad->portalUrlFor((string) $row->iomad_subdomain, $row->iomad_hostname ? (string) $row->iomad_hostname : null)
+                    : null;
                 unset($row->members_count, $row->school_students_count, $row->school_ventures_count, $row->credentials_count, $row->school_cohorts_count);
 
                 return $row;
@@ -76,32 +109,69 @@ final class InstitutionDirectoryController extends Controller
         return response()->json(['data' => $rows]);
     }
 
-    public function create(Request $request): JsonResponse
+    public function create(Request $request, IomadClient $iomad): JsonResponse
     {
         $this->requireAdmin($request);
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
-            'kind' => ['required', Rule::in(['high-school', 'university', 'hub'])],
+            'kind' => ['required', Rule::in(SchoolKind::ALL_KINDS)],
             'agreement_reference' => ['nullable', 'string', 'max:180'],
             'contact_email' => ['nullable', 'email', 'max:254'],
             'contact_phone' => ['nullable', 'string', 'max:40'],
             'allowed_domains' => ['nullable', 'array', 'max:20'],
             'allowed_domains.*' => ['required', 'string', 'max:120', 'regex:/^@?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/'],
+            'iomad_subdomain' => ['nullable', 'string', 'max:80'],
+            'principal_name' => ['nullable', 'string', 'max:120'],
+            'principal_email' => ['nullable', 'email', 'max:254'],
+            'principal_phone' => ['nullable', 'string', 'max:40'],
         ]);
         $slug = Str::slug($data['name']);
         if ($slug === '' || $slug === 'yerh') {
             throw ValidationException::withMessages(['name' => 'Enter a different institution name.']);
         }
 
-        $domains = $this->normalizeDomains($data['allowed_domains'] ?? []);
+        $isSchool = SchoolKind::isSchool($data['kind']);
+        $domains = $isSchool ? [] : $this->normalizeDomains($data['allowed_domains'] ?? []);
+
+        $subdomain = null;
+        $shortname = null;
+        $hostname = null;
+        $iomadStatus = null;
+        if ($isSchool) {
+            $subdomain = SchoolKind::normalizeSubdomain($data['iomad_subdomain'] ?? null, $data['name']);
+            if (! SchoolKind::isValidSubdomain($subdomain)) {
+                throw ValidationException::withMessages(['iomad_subdomain' => 'Enter a valid school subdomain (2–50 lowercase letters, numbers, or hyphens).']);
+            }
+            if (DB::table('institutions')->where('iomad_subdomain', $subdomain)->exists()) {
+                throw ValidationException::withMessages(['iomad_subdomain' => "The subdomain '{$subdomain}' is already assigned to another school."]);
+            }
+            $shortname = SchoolKind::shortnameFromSubdomain($subdomain);
+            if (DB::table('institutions')->where('iomad_shortname', $shortname)->exists()) {
+                $shortname = substr($shortname, 0, 18).'_'.substr(sha1($slug), 0, 4);
+            }
+            $hostname = $iomad->hostnameFor($subdomain);
+            $iomadStatus = 'not_provisioned';
+        }
+
+        $principalName = isset($data['principal_name']) && trim($data['principal_name']) !== '' ? trim($data['principal_name']) : null;
+        $principalEmail = isset($data['principal_email']) && trim($data['principal_email']) !== '' ? Str::lower(trim($data['principal_email'])) : null;
+        $principalPhone = isset($data['principal_phone']) && trim($data['principal_phone']) !== '' ? SchoolKind::normalizeKenyaPhone($data['principal_phone']) : null;
+
         $payload = [
             'name' => trim($data['name']),
             'kind' => $data['kind'],
             'slug' => $slug,
             'agreement_reference' => isset($data['agreement_reference']) && trim($data['agreement_reference']) !== '' ? trim($data['agreement_reference']) : null,
-            'contact_email' => isset($data['contact_email']) && trim($data['contact_email']) !== '' ? Str::lower(trim($data['contact_email'])) : null,
-            'contact_phone' => isset($data['contact_phone']) && trim($data['contact_phone']) !== '' ? trim($data['contact_phone']) : null,
+            'contact_email' => isset($data['contact_email']) && trim($data['contact_email']) !== '' ? Str::lower(trim($data['contact_email'])) : $principalEmail,
+            'contact_phone' => isset($data['contact_phone']) && trim($data['contact_phone']) !== '' ? trim($data['contact_phone']) : $principalPhone,
             'allowed_domains' => $domains !== [] ? json_encode($domains, JSON_THROW_ON_ERROR) : null,
+            'iomad_subdomain' => $subdomain,
+            'iomad_shortname' => $shortname,
+            'iomad_hostname' => $hostname,
+            'iomad_status' => $iomadStatus,
+            'principal_name' => $principalName,
+            'principal_email' => $principalEmail,
+            'principal_phone' => $principalPhone,
             'created_at' => now(),
             'updated_at' => now(),
         ];
@@ -109,41 +179,81 @@ final class InstitutionDirectoryController extends Controller
         try {
             DB::table('institutions')->insert($payload);
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['name' => 'An institution with this name already exists.']);
+            throw ValidationException::withMessages(['name' => 'An institution with this name or subdomain already exists.']);
         }
 
-        return response()->json(['data' => ['slug' => $slug]], 201);
+        return response()->json(['data' => [
+            'slug' => $slug,
+            'iomad_subdomain' => $subdomain,
+            'iomad_hostname' => $hostname,
+        ]], 201);
     }
 
-    public function activate(Request $request, string $slug): JsonResponse
+    public function activate(Request $request, string $slug, IomadClient $iomad): JsonResponse
     {
         $this->requireAdmin($request);
-        DB::transaction(function () use ($slug) {
+        $school = DB::transaction(function () use ($slug) {
             $school = DB::table('institutions')->where('slug', $slug)->lockForUpdate()->first();
             abort_unless($school, 404);
             DB::table('institutions')->where('id', $school->id)->update([
                 'status' => 'active', 'updated_at' => now(),
             ]);
+
+            return $school;
         });
+
+        if (SchoolKind::isSchool($school->kind) && $school->iomad_company_id && $iomad->isConfigured()) {
+            try {
+                $iomad->setCompanySuspended((int) $school->iomad_company_id, false);
+                DB::table('institutions')->where('id', $school->id)->update([
+                    'iomad_status' => 'provisioned',
+                    'iomad_last_error' => null,
+                    'updated_at' => now(),
+                ]);
+            } catch (Throwable $exception) {
+                Log::warning('Could not reactivate IOMAD company for school.', [
+                    'slug' => $slug,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         return response()->json(['data' => ['status' => 'active']]);
     }
 
-    public function deactivate(Request $request, string $slug): JsonResponse
+    public function deactivate(Request $request, string $slug, IomadClient $iomad): JsonResponse
     {
         $this->requireAdmin($request);
-        DB::transaction(function () use ($slug) {
+        $school = DB::transaction(function () use ($slug) {
             $school = DB::table('institutions')->where('slug', $slug)->lockForUpdate()->first();
             abort_unless($school, 404);
             DB::table('institutions')->where('id', $school->id)->update([
                 'status' => 'suspended', 'updated_at' => now(),
             ]);
+
+            return $school;
         });
+
+        if (SchoolKind::isSchool($school->kind) && $school->iomad_company_id && $iomad->isConfigured()) {
+            try {
+                $iomad->setCompanySuspended((int) $school->iomad_company_id, true);
+                DB::table('institutions')->where('id', $school->id)->update([
+                    'iomad_status' => 'suspended',
+                    'iomad_last_error' => null,
+                    'updated_at' => now(),
+                ]);
+            } catch (Throwable $exception) {
+                Log::warning('Could not suspend IOMAD company for school.', [
+                    'slug' => $slug,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         return response()->json(['data' => ['status' => 'suspended']]);
     }
 
-    public function update(Request $request, string $slug): JsonResponse
+    public function update(Request $request, string $slug, IomadClient $iomad): JsonResponse
     {
         $this->requireAdmin($request);
         $data = $request->validate([
@@ -154,8 +264,12 @@ final class InstitutionDirectoryController extends Controller
             'status' => ['sometimes', Rule::in(['pending', 'active', 'suspended'])],
             'allowed_domains' => ['sometimes', 'nullable', 'array', 'max:20'],
             'allowed_domains.*' => ['required', 'string', 'max:120', 'regex:/^@?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/'],
+            'iomad_subdomain' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'principal_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'principal_email' => ['sometimes', 'nullable', 'email', 'max:254'],
+            'principal_phone' => ['sometimes', 'nullable', 'string', 'max:40'],
         ]);
-        $school = DB::table('institutions')->where('slug', $slug)->first(['id']);
+        $school = DB::table('institutions')->where('slug', $slug)->first(['id', 'kind', 'iomad_company_id']);
         abort_unless($school, 404);
 
         $updates = ['updated_at' => now()];
@@ -183,6 +297,34 @@ final class InstitutionDirectoryController extends Controller
         if (array_key_exists('allowed_domains', $data)) {
             $domains = $this->normalizeDomains($data['allowed_domains'] ?? []);
             $updates['allowed_domains'] = $domains !== [] ? json_encode($domains, JSON_THROW_ON_ERROR) : null;
+        }
+        if (SchoolKind::isSchool($school->kind)) {
+            if (array_key_exists('iomad_subdomain', $data) && trim((string) $data['iomad_subdomain']) !== '') {
+                $subdomain = SchoolKind::normalizeSubdomain((string) $data['iomad_subdomain']);
+                if (! SchoolKind::isValidSubdomain($subdomain)) {
+                    throw ValidationException::withMessages(['iomad_subdomain' => 'Enter a valid school subdomain.']);
+                }
+                if (DB::table('institutions')->where('iomad_subdomain', $subdomain)->where('id', '<>', $school->id)->exists()) {
+                    throw ValidationException::withMessages(['iomad_subdomain' => "The subdomain '{$subdomain}' is already taken."]);
+                }
+                $updates['iomad_subdomain'] = $subdomain;
+                $updates['iomad_hostname'] = $iomad->hostnameFor($subdomain);
+            }
+            if (array_key_exists('principal_name', $data)) {
+                $updates['principal_name'] = $data['principal_name'] !== null && trim($data['principal_name']) !== ''
+                    ? trim($data['principal_name'])
+                    : null;
+            }
+            if (array_key_exists('principal_email', $data)) {
+                $updates['principal_email'] = $data['principal_email'] !== null && trim($data['principal_email']) !== ''
+                    ? Str::lower(trim($data['principal_email']))
+                    : null;
+            }
+            if (array_key_exists('principal_phone', $data)) {
+                $updates['principal_phone'] = $data['principal_phone'] !== null && trim($data['principal_phone']) !== ''
+                    ? SchoolKind::normalizeKenyaPhone($data['principal_phone'])
+                    : null;
+            }
         }
 
         DB::table('institutions')->where('id', $school->id)->update($updates);
@@ -218,7 +360,7 @@ final class InstitutionDirectoryController extends Controller
             ->orderBy('name')->orderBy('id')->limit(24)->get(['id', 'name'])]);
     }
 
-    private function eligibleStaff(int $institutionId): \Illuminate\Database\Eloquent\Builder
+    private function eligibleStaff(int $institutionId): Builder
     {
         return User::query()->whereNull('suspended_at')->whereNotNull('email_verified_at')
             ->whereIn('role', ['guest', 'school_admin'])

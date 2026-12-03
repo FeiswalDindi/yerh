@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download } from 'lucide-react';
+import { Download, ExternalLink } from 'lucide-react';
 import { displayRoleLabel } from '../../../domain/roles';
 import { engagementRepository } from '../../../services/laravel-engagement-repository';
+import { isK12School } from '../../../services/laravel-identity-repository';
 import { learningRepository } from '../../../services/laravel-learning-repository';
 import { laravelWorkspace } from '../../../services/laravel-workspace-repository';
 import { laravelProgramme } from '../../../services/laravel-programme-repository';
@@ -28,7 +30,9 @@ async function loadQueue(signal: AbortSignal) {
     careerRequests,
     courseEnrolments,
     eventsFeed,
+    opportunitiesList,
     authoring,
+    iomadConfig,
   ] = await Promise.all([
     laravelProgramme.products(signal),
     laravelProgramme.paths(signal),
@@ -38,7 +42,9 @@ async function loadQueue(signal: AbortSignal) {
     laravelWorkspace.careerApplications(signal),
     learningRepository.registry(signal),
     engagementRepository.manageEvents(signal),
+    engagementRepository.manageOpportunities(signal),
     learningRepository.authoring(signal),
+    laravelWorkspace.iomadConfig(signal).catch(() => null),
   ]);
   return {
     products,
@@ -49,12 +55,20 @@ async function loadQueue(signal: AbortSignal) {
     careerRequests,
     courseEnrolments,
     eventsFeed,
+    opportunitiesList,
     authoring,
+    iomadConfig,
   };
 }
 
 export function ApprovalQueue() {
   const { records, error, reload } = useWorkspaceRecords(loadQueue);
+  const [provisionNotice, setProvisionNotice] = useState<{
+    name: string;
+    portalUrl?: string | null;
+    tempPassword?: string | null;
+    error?: string | null;
+  } | null>(null);
   if (!records) return <RecordsFeedback loading error={error} />;
   const listings = records.products.filter(
     (p) => p.moderation === 'pending' && p.needs_platform_review,
@@ -71,6 +85,9 @@ export function ApprovalQueue() {
   );
   const pendingPartnerEvents = records.eventsFeed.events.filter(
     (event) => event.status === 'pending_review',
+  );
+  const pendingPartnerOpportunities = records.opportunitiesList.filter(
+    (opp) => opp.status === 'pending_review',
   );
   const pendingCourseProposals = records.authoring.rows.filter(
     (course) => course.status === 'proposed',
@@ -125,6 +142,58 @@ export function ApprovalQueue() {
                         n,
                       ),
                     ),
+                  ],
+                }))}
+              />
+            ),
+          },
+          {
+            id: 'opportunities',
+            label: 'Partner opportunities',
+            count: pendingPartnerOpportunities.length,
+            content: (
+              <WorkspaceTable
+                label="partner opportunities"
+                columns={[
+                  'Opportunity',
+                  'Partner / Organiser',
+                  'Sector & Category',
+                  'Deadline',
+                  'Action',
+                ]}
+                empty="No partner opportunities are awaiting review."
+                rows={pendingPartnerOpportunities.map((opp) => ({
+                  id: String(opp.id),
+                  search: [
+                    opp.title,
+                    opp.organizer_name ?? '',
+                    opp.organiser,
+                    opp.sector,
+                    opp.category,
+                  ].join(' '),
+                  cells: [
+                    <>
+                      <strong>{opp.title}</strong>
+                      {opp.summary && <div className="workspace-detail-copy">{opp.summary}</div>}
+                    </>,
+                    opp.organizer_name || opp.organiser,
+                    `${opp.sector} · ${opp.category}`,
+                    opp.deadline ? opp.deadline.replace('T', ' ') : 'Rolling',
+                    <div className="workspace-row-actions">
+                      <Link
+                        className="button button-outline button-small"
+                        to={`/dashboard/opportunities/${encodeURIComponent(opp.slug)}`}
+                      >
+                        Preview
+                      </Link>
+                      {review(opp.title, (d, n) =>
+                        engagementRepository.reviewOpportunity(
+                          opp.id,
+                          d === 'approved' ? 'published' : 'rejected',
+                          n,
+                        ),
+                      )}
+                    </div>,
                   ],
                 }))}
               />
@@ -257,112 +326,200 @@ export function ApprovalQueue() {
             label: 'Institution onboarding',
             count: onboarding.length,
             content: (
-              <WorkspaceTable
-                label="institution onboarding applications"
-                columns={[
-                  'Institution',
-                  'Type',
-                  'Coordinator',
-                  'Domains & MOU',
-                  'Status',
-                  'Action',
-                ]}
-                empty="No institution onboarding applications pending."
-                rows={records.onboarding.map((app) => ({
-                  id: String(app.id),
-                  search: [
-                    app.institution_name,
-                    app.kind,
-                    app.contact_name,
-                    app.contact_email,
-                    app.status,
-                  ].join(' '),
-                  cells: [
-                    <>
-                      <strong>{app.institution_name}</strong>
-                      {app.website && (
-                        <div>
-                          <a href={app.website} target="_blank" rel="noreferrer">
-                            Website
-                          </a>
-                        </div>
-                      )}
-                    </>,
-                    app.kind,
-                    <>
-                      <div>{app.contact_name}</div>
-                      <div>{app.contact_email}</div>
-                      <div>{app.contact_phone}</div>
-                    </>,
-                    <>
-                      <div>
-                        {app.allowed_domains.length
-                          ? `Domains: ${app.allowed_domains.join(', ')}`
-                          : 'No verified domains'}
-                      </div>
-                      {app.agreement_reference && <div>Ref: {app.agreement_reference}</div>}
-                      {app.has_document && (
-                        <a
-                          href={laravelWorkspace.institutionApplicationDocumentUrl(app.id)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <Download size={14} aria-hidden="true" />{' '}
-                          {app.agreement_name || 'Download agreement PDF'}
+              <>
+                {provisionNotice && (
+                  <div className="account-status" role="status" style={{ marginBottom: '1rem' }}>
+                    <strong>{provisionNotice.name}</strong> approved.
+                    {provisionNotice.portalUrl && (
+                      <>
+                        {' '}
+                        School portal:{' '}
+                        <a href={provisionNotice.portalUrl} target="_blank" rel="noreferrer">
+                          {provisionNotice.portalUrl} <ExternalLink size={13} aria-hidden="true" />
                         </a>
-                      )}
-                      {app.notes && <p>{app.notes}</p>}
-                    </>,
-                    <>
-                      <StatusIndicator status={app.status} />
-                      {app.decision_note && <p>{app.decision_note}</p>}
-                    </>,
-                    app.status === 'pending' ? (
-                      <WorkspaceAction
-                        action="Review application"
-                        title={app.institution_name}
-                        submit="Save decision"
-                        save={async (data) => {
-                          await laravelWorkspace.reviewInstitutionApplication(
-                            app.id,
-                            fieldValue(data, 'decision') as 'approved' | 'rejected',
-                            fieldValue(data, 'note'),
-                            data.get('activate') === 'on',
-                          );
-                          reload();
-                        }}
-                      >
-                        <label>
-                          Decision
-                          <select name="decision" defaultValue="approved">
-                            <option value="approved">Approve &amp; provision institution</option>
-                            <option value="rejected">Reject application</option>
-                          </select>
-                        </label>
-                        <label className="inline-checkbox">
-                          <input type="checkbox" name="activate" defaultChecked /> Activate
-                          institution immediately on approval
-                        </label>
-                        <label>
-                          Note (required to reject)
-                          <textarea name="note" maxLength={1500} />
-                        </label>
-                      </WorkspaceAction>
-                    ) : app.institution_slug ? (
-                      <Link
-                        to={
-                          '/dashboard/workspace?tab=institutions&record=' +
-                          encodeURIComponent(app.institution_slug)
-                        }
-                      >
-                        Open institution
-                      </Link>
-                    ) : (
-                      '—'
-                    ),
-                  ],
-                }))}
-              />
+                      </>
+                    )}
+                    {provisionNotice.tempPassword && (
+                      <>
+                        {' '}
+                        · Principal temp password: <code>{provisionNotice.tempPassword}</code>
+                      </>
+                    )}
+                    {provisionNotice.error && <> · IOMAD sync warning: {provisionNotice.error}</>}
+                  </div>
+                )}
+                <WorkspaceTable
+                  label="institution onboarding applications"
+                  columns={[
+                    'Institution',
+                    'Type',
+                    'Principal / Coordinator',
+                    'Subdomain / Domains & MOU',
+                    'Status',
+                    'Action',
+                  ]}
+                  empty="No institution onboarding applications pending."
+                  rows={records.onboarding.map((app) => {
+                    const k12 = isK12School(app.kind);
+                    const typeLabel =
+                      app.kind === 'primary-school'
+                        ? 'Primary school'
+                        : app.kind === 'high-school'
+                          ? 'High school'
+                          : app.kind === 'university'
+                            ? 'University'
+                            : 'Innovation hub';
+                    const baseDomain = records.iomadConfig?.base_domain || 'schools.feiso.me';
+                    return {
+                      id: String(app.id),
+                      search: [
+                        app.institution_name,
+                        app.kind,
+                        typeLabel,
+                        app.contact_name,
+                        app.contact_email,
+                        app.preferred_subdomain ?? '',
+                        app.status,
+                      ].join(' '),
+                      cells: [
+                        <>
+                          <strong>{app.institution_name}</strong>
+                          {app.website && (
+                            <div>
+                              <a href={app.website} target="_blank" rel="noreferrer">
+                                Website
+                              </a>
+                            </div>
+                          )}
+                        </>,
+                        typeLabel,
+                        <>
+                          <div>{app.contact_name}</div>
+                          <div>{app.contact_email}</div>
+                          <div>{app.contact_phone}</div>
+                        </>,
+                        <>
+                          {k12 ? (
+                            <div>
+                              Subdomain:{' '}
+                              <code>
+                                {app.preferred_subdomain || 'auto'}.{baseDomain}
+                              </code>
+                            </div>
+                          ) : (
+                            <div>
+                              {app.allowed_domains.length
+                                ? `Domains: ${app.allowed_domains.join(', ')}`
+                                : 'No verified domains'}
+                            </div>
+                          )}
+                          {app.agreement_reference && <div>Ref: {app.agreement_reference}</div>}
+                          {app.has_document && (
+                            <a
+                              href={laravelWorkspace.institutionApplicationDocumentUrl(app.id)}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <Download size={14} aria-hidden="true" />{' '}
+                              {app.agreement_name || 'Download MOU PDF'}
+                            </a>
+                          )}
+                          {app.notes && <p>{app.notes}</p>}
+                        </>,
+                        <>
+                          <StatusIndicator status={app.status} />
+                          {app.decision_note && <p>{app.decision_note}</p>}
+                        </>,
+                        app.status === 'pending' ? (
+                          <WorkspaceAction
+                            action="Review application"
+                            title={app.institution_name}
+                            submit="Save decision"
+                            save={async (data) => {
+                              const decision = fieldValue(data, 'decision') as
+                                'approved' | 'rejected';
+                              const res = await laravelWorkspace.reviewInstitutionApplication(
+                                app.id,
+                                decision,
+                                fieldValue(data, 'note'),
+                                data.get('activate') === 'on',
+                                k12
+                                  ? {
+                                      provision_iomad: data.get('provision_iomad') === 'on',
+                                      subdomain: fieldValue(data, 'subdomain') || undefined,
+                                    }
+                                  : undefined,
+                              );
+                              if (decision === 'approved' && k12) {
+                                setProvisionNotice({
+                                  name: app.institution_name,
+                                  portalUrl: res.data.iomad_portal_url,
+                                  tempPassword: res.data.temporary_password,
+                                  error: res.data.iomad_error,
+                                });
+                              }
+                              reload();
+                            }}
+                          >
+                            <label>
+                              Decision
+                              <select name="decision" defaultValue="approved">
+                                <option value="approved">
+                                  Approve &amp; onboard {k12 ? 'school' : 'institution'}
+                                </option>
+                                <option value="rejected">Reject application</option>
+                              </select>
+                            </label>
+                            {k12 && (
+                              <>
+                                <label>
+                                  School subdomain (for *.{baseDomain})
+                                  <input
+                                    name="subdomain"
+                                    maxLength={50}
+                                    defaultValue={app.preferred_subdomain ?? ''}
+                                    placeholder="e.g. alliance"
+                                  />
+                                </label>
+                                <label className="inline-checkbox">
+                                  <input
+                                    type="checkbox"
+                                    name="provision_iomad"
+                                    defaultChecked={Boolean(records.iomadConfig?.configured)}
+                                  />{' '}
+                                  Provision school &amp; Principal on IOMAD immediately
+                                  {!records.iomadConfig?.configured
+                                    ? ' (configure IOMAD_URL first, or provision later from Institution directory)'
+                                    : ''}
+                                </label>
+                              </>
+                            )}
+                            <label className="inline-checkbox">
+                              <input type="checkbox" name="activate" defaultChecked /> Activate
+                              immediately on approval
+                            </label>
+                            <label>
+                              Note (required to reject)
+                              <textarea name="note" maxLength={1500} />
+                            </label>
+                          </WorkspaceAction>
+                        ) : app.institution_slug ? (
+                          <Link
+                            to={
+                              '/dashboard/workspace?tab=institutions&record=' +
+                              encodeURIComponent(app.institution_slug)
+                            }
+                          >
+                            {k12 ? 'Manage school & MOU' : 'Open institution'}
+                          </Link>
+                        ) : (
+                          '—'
+                        ),
+                      ],
+                    };
+                  })}
+                />
+              </>
             ),
           },
           {

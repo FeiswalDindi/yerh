@@ -65,6 +65,9 @@ export interface HomepageContent {
   publicationsBadge?: string;
   publicationsInitialCount?: number;
   featuredPublications?: string[];
+  opportunitiesTitle?: string;
+  opportunitiesSubtitle?: string;
+  opportunitiesInitialCount?: number;
   socialVideo: { url: string; title: string };
   featuredStories: string[];
   featuredBusinesses: string[];

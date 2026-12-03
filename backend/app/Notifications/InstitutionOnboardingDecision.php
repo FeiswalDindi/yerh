@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Domain\Schools\SchoolKind;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -12,6 +13,8 @@ final class InstitutionOnboardingDecision extends Notification
         private readonly string $decision,
         private readonly ?string $note = null,
         private readonly ?string $institutionSlug = null,
+        private readonly ?string $kind = null,
+        private readonly ?string $portalUrl = null,
     ) {}
 
     public function via(object $notifiable): array
@@ -22,6 +25,24 @@ final class InstitutionOnboardingDecision extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         if ($this->decision === 'approved') {
+            if (SchoolKind::isSchool($this->kind)) {
+                $mail = (new MailMessage)
+                    ->subject("School onboarding approved: {$this->institutionName}")
+                    ->greeting('Hello,')
+                    ->line("Your school onboarding application for {$this->institutionName} has been approved.");
+
+                if ($this->portalUrl) {
+                    $mail->line("Reserved school portal address: {$this->portalUrl}");
+                }
+
+                if ($this->note) {
+                    $mail->line("Reviewer note: {$this->note}");
+                }
+
+                return $mail
+                    ->line('Our team will finalize your signed MOU and email your Principal/Headteacher sign-in credentials as soon as your IOMAD school portal is activated.');
+            }
+
             $path = $this->institutionSlug
                 ? '/account?institution='.rawurlencode($this->institutionSlug)
                 : '/account';

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLaravelSession } from '../../app/useLaravelSession';
 import { AGE_RANGE_OPTIONS, GENDER_OPTIONS } from '../../domain/demographics';
 import {
+  isK12School,
   localLaravelIdentity,
   type InstitutionChoice,
 } from '../../services/laravel-identity-repository';
@@ -107,7 +108,7 @@ export function LaravelAccountForm({
       .choices(controller.signal)
       .then((rows) => {
         if (!controller.signal.aborted) {
-          setChoices(rows.filter((row) => row.kind !== 'high-school'));
+          setChoices(rows.filter((row) => !isK12School(row.kind)));
         }
       })
       .catch(() => {

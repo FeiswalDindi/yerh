@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,7 +17,9 @@ import {
 import { Link } from 'react-router-dom';
 import { useLaravelSession } from '../../../app/useLaravelSession';
 import { cohortStatusLabel, cohortTermLabel, formatCohortRange } from '../../../domain/cohorts';
+import { engagementRepository } from '../../../services/laravel-engagement-repository';
 import {
+  isK12School,
   localLaravelIdentity,
   type InstitutionChoice,
 } from '../../../services/laravel-identity-repository';
@@ -28,6 +30,7 @@ import {
 import { usePageTitle } from '../../../shared/usePageTitle';
 import { WorkspaceDialog } from '../workspace/WorkspaceControls';
 import { ApplyForIncubationAction } from './AffiliationWorkspace';
+import { OpportunityCardView } from './OpportunityCardView';
 import { errorText, useWorkspaceRecords } from './WorkspaceActions';
 import './incubation-pathway.css';
 
@@ -56,7 +59,7 @@ function CohortWaitlistDialog({
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState('');
 
-  const matchingInstitutions = institutions.filter((item) => item.kind !== 'high-school');
+  const matchingInstitutions = institutions.filter((item) => !isK12School(item.kind));
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -208,7 +211,13 @@ export function IncubationPathwayPage() {
   const founder = profile?.role === 'entrepreneur';
   const { records: institutions } = useWorkspaceRecords(localLaravelIdentity.choices);
   const { records: liveCohorts } = useWorkspaceRecords(laravelProgramme.publicCohorts);
-  const partnerList = (institutions ?? []).filter((item) => item.kind !== 'high-school');
+  const loadIncubationOpportunities = useCallback(
+    (signal: AbortSignal) => engagementRepository.opportunitiesByPlacement('incubation', signal),
+    [],
+  );
+  const { records: incubationOpportunities } = useWorkspaceRecords(loadIncubationOpportunities);
+  const openIncubationOpportunities = (incubationOpportunities ?? []).filter((item) => item.open);
+  const partnerList = (institutions ?? []).filter((item) => !isK12School(item.kind));
   const activeCohorts: PublicCohort[] = liveCohorts ?? [];
 
   return (
@@ -504,6 +513,31 @@ export function IncubationPathwayPage() {
           </div>
         )}
       </section>
+
+      {openIncubationOpportunities.length > 0 && (
+        <section className="container section" aria-labelledby="incubation-opportunities-heading">
+          <header className="incubation-section-head">
+            <p className="eyebrow">Funding &amp; Market Access</p>
+            <h2 id="incubation-opportunities-heading">
+              Grants, Funding &amp; Incubation Opportunities
+            </h2>
+            <p>
+              Explore open grants, fellowships, and market-access calls selected for incubation
+              cohort applicants and founders.
+            </p>
+          </header>
+          <div className="benefit-grid opportunity-cards-grid">
+            {openIncubationOpportunities.slice(0, 6).map((opp) => (
+              <OpportunityCardView key={opp.id} item={opp} />
+            ))}
+          </div>
+          <div style={{ marginTop: '1.25rem' }}>
+            <Link to="/opportunities" className="button button-outline">
+              Explore all opportunities <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+      )}
 
       <section className="container section" aria-label="Certificates summary">
         <div className="incubation-panel incubation-panel--row">

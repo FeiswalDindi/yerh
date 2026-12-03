@@ -441,12 +441,14 @@ test('Homepage sidebar order normalizer and site.json Resources navigation match
     'statistics',
     'links',
     'news',
+    'opportunities',
     'advertisement',
     'partners',
     'socials',
   ]);
   assert.deepEqual(normalizeHomeSidebarOrder(undefined), [
     'news',
+    'opportunities',
     'links',
     'advertisement',
     'partners',

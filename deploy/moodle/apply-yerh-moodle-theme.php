@@ -40,8 +40,8 @@ $inlineLogoSrc = is_file($emblemWebp)
 
 $baseUrl = htmlspecialchars(rtrim((string) $CFG->wwwroot, '/'), ENT_QUOTES, 'UTF-8');
 $faviconIco = $baseUrl . '/local/yerhsso/pix/favicon.ico';
-$faviconSvg = $baseUrl . '/local/yerhsso/pix/favicon.svg';
-$faviconRoundPng = $baseUrl . '/local/yerhsso/pix/yerh-favicon-round.png';
+$favicon32Png = $baseUrl . '/local/yerhsso/pix/favicon-32x32.png';
+$appleTouchPng = $baseUrl . '/local/yerhsso/pix/apple-touch-icon.png';
 $logoPng = $baseUrl . '/local/yerhsso/pix/yerh-logo.png';
 $brandMetaHead = <<<HTML
 
@@ -57,10 +57,9 @@ $brandMetaHead = <<<HTML
 })();
 </script>
 <link rel="icon" data-yerh-icon="1" href="{$faviconIco}" sizes="any" />
-<link rel="icon" data-yerh-icon="1" href="{$faviconSvg}" type="image/svg+xml" />
-<link rel="icon" data-yerh-icon="1" href="{$faviconRoundPng}" type="image/png" />
 <link rel="shortcut icon" data-yerh-icon="1" href="{$faviconIco}" />
-<link rel="apple-touch-icon" data-yerh-icon="1" href="{$faviconRoundPng}" />
+<link rel="icon" data-yerh-icon="1" href="{$favicon32Png}" sizes="32x32" type="image/png" />
+<link rel="apple-touch-icon" data-yerh-icon="1" href="{$appleTouchPng}" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="YERH Learning" />
 <meta property="og:title" content="YERH Learning — Courses & Incubation Pathways" />
@@ -2204,8 +2203,13 @@ if (is_file($navbarLogoFile)) {
     }
 }
 
-$faviconFile = is_file($roundFaviconSource) ? $roundFaviconSource : $logoSource;
-$faviconName = is_file($roundFaviconSource) ? 'yerh-favicon-round.png' : 'yerh-logo.png';
+$faviconIcoSource = $pixDir . '/favicon.ico';
+$faviconFile = is_file($faviconIcoSource)
+    ? $faviconIcoSource
+    : (is_file($roundFaviconSource) ? $roundFaviconSource : $logoSource);
+$faviconName = is_file($faviconIcoSource)
+    ? 'favicon.ico'
+    : (is_file($roundFaviconSource) ? 'yerh-favicon-round.png' : 'yerh-logo.png');
 if (is_file($faviconFile)) {
     $fs->delete_area_files($syscontext->id, 'core_admin', 'favicon', 0);
     $fs->create_file_from_pathname([

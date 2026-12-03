@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Incubation\InstitutionReview;
+use App\Domain\Schools\SchoolKind;
+use App\Integrations\Moodle\IomadClient;
 use App\Integrations\Moodle\MoodleClient;
 use App\Models\User;
 use App\Services\UserDirectorySpreadsheet;
@@ -16,7 +18,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class DashboardController extends Controller
 {
-    public function summary(Request $request, MoodleClient $moodle): JsonResponse
+    public function summary(Request $request, MoodleClient $moodle, IomadClient $iomad): JsonResponse
     {
         $actor = $request->user();
         $metrics = match ($actor->role) {
@@ -93,7 +95,7 @@ final class DashboardController extends Controller
             ->get(['institution.id', 'institution.slug', 'institution.kind']);
         $portals = [];
         foreach ($staff as $institution) {
-            $portals[$institution->slug] = $institution->kind === 'high-school' ? [
+            $portals[$institution->slug] = SchoolKind::isSchool($institution->kind) ? [
                 'students' => DB::table('school_students')->where('institution_id', $institution->id)->count(),
                 'cohorts' => DB::table('school_cohorts')->where('institution_id', $institution->id)->count(),
             ] : [
@@ -110,6 +112,8 @@ final class DashboardController extends Controller
             'metrics' => (object) $metrics,
             'portals' => (object) $portals,
             'moodle_configured' => $moodle->isConfigured(),
+            'iomad_configured' => $iomad->isConfigured(),
+            'iomad_base_domain' => $iomad->baseDomain(),
         ]])->header('Cache-Control', 'no-store');
     }
 
@@ -117,6 +121,7 @@ final class DashboardController extends Controller
     {
         $pendingCoursePayments = DB::table('learning_enrolments')->where('payment_status', 'pending')->count();
         $pendingPartnerEvents = DB::table('engagement_events')->where('status', 'pending_review')->count();
+        $pendingPartnerOpportunities = DB::table('engagement_opportunities')->where('status', 'pending_review')->count();
         $pendingCourseProposals = DB::table('learning_courses')->where('status', 'proposed')->count();
         $pendingCareerApplications = DB::table('career_applications')->where('status', 'pending')->count();
         $metrics = [
@@ -132,12 +137,14 @@ final class DashboardController extends Controller
             'payments' => DB::table('programme_payments')->where('status', 'pending')->count() + $pendingCoursePayments,
             'institutions' => DB::table('institutions')->count(),
             'partnerEvents' => $pendingPartnerEvents,
+            'partnerOpportunities' => $pendingPartnerOpportunities,
             'courseProposals' => $pendingCourseProposals,
         ];
         $metrics['approvals'] = $metrics['roles'] + $metrics['listings'] + $metrics['onboarding']
             + $pendingCareerApplications
             + $pendingCoursePayments
             + $pendingPartnerEvents
+            + $pendingPartnerOpportunities
             + $pendingCourseProposals
             + DB::table('venture_products')->where('evidence_status', 'pending')->count()
             + DB::table('ventures')->join('institutions', 'institutions.id', '=', 'ventures.institution_id')

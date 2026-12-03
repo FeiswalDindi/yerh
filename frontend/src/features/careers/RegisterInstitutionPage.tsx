@@ -96,10 +96,10 @@ export function RegisterInstitutionPage() {
         <div className="careers-institution-types" aria-label="Supported institution types">
           <article className="profile-panel careers-type-card">
             <School size={24} aria-hidden="true" />
-            <h2>High Schools</h2>
+            <h2>Primary &amp; High Schools</h2>
             <p>
-              Structured class venture teams, cohort marks &amp; milestones, Moodle Teaching &amp;
-              Grading Guide, and verified learner certificates.
+              Dedicated IOMAD school subdomain for digital holiday homework, teacher marking,
+              department management, and simple Admission No. + Parent Phone student login.
             </p>
           </article>
           <article className="profile-panel careers-type-card">

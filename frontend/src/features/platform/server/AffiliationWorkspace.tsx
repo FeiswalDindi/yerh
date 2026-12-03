@@ -11,6 +11,7 @@ import { KenyaLocationField } from '../../../shared/KenyaLocationField';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { laravelWorkspace } from '../../../services/laravel-workspace-repository';
 import {
+  isK12School,
   localLaravelIdentity,
   type InstitutionChoice,
 } from '../../../services/laravel-identity-repository';
@@ -47,7 +48,7 @@ export function AffiliationWorkspace({
   const institutions = useWorkspaceRecords(localLaravelIdentity.choices, !admin);
   const loadInvites = useCallback((signal: AbortSignal) => localInstitution.mine(signal), []);
   const pendingInvites = useWorkspaceRecords(loadInvites, !admin);
-  const choices = (institutions.records ?? []).filter((row) => row.kind !== 'high-school');
+  const choices = (institutions.records ?? []).filter((row) => !isK12School(row.kind));
   const pending = records?.some((entry) => entry.status === 'pending');
 
   const emailDomain = profileEmail?.includes('@')
@@ -711,7 +712,7 @@ function IncubationModalBody({
     );
   }
 
-  const choices = (institutions.records ?? []).filter((row) => row.kind !== 'high-school');
+  const choices = (institutions.records ?? []).filter((row) => !isK12School(row.kind));
   const pendingApp = applications.records?.find((entry) => entry.status === 'pending');
   if (pendingApp) {
     return (

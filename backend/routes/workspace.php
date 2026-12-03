@@ -12,6 +12,7 @@ use App\Http\Controllers\InstitutionDirectoryController;
 use App\Http\Controllers\InstitutionIdentityController;
 use App\Http\Controllers\InstitutionOnboardingController;
 use App\Http\Controllers\InvestorController;
+use App\Http\Controllers\SchoolOnboardingController;
 use App\Http\Controllers\VentureController;
 use App\Http\Controllers\VentureProductController;
 use App\Http\Middleware\VerifiedWorkspaceAccount;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/api/v1/institutions', [InstitutionDirectoryController::class, 'choices'])->middleware('throttle:public-read');
 Route::post('/api/v1/institutions/apply', [InstitutionOnboardingController::class, 'apply'])->middleware('throttle:10,1');
+Route::get('/api/v1/schools/invitations/{token}', [SchoolOnboardingController::class, 'previewInvitation'])->middleware('throttle:public-read');
+Route::post('/api/v1/schools/invitations/{token}/accept', [SchoolOnboardingController::class, 'acceptInvitation'])->middleware('throttle:10,1');
 Route::post('/api/v1/careers/apply', [CareerApplicationController::class, 'apply'])->middleware('throttle:10,1');
 Route::post('/api/v1/contact', [ContactMessageController::class, 'store'])->middleware('throttle:10,1');
 
@@ -38,6 +41,10 @@ Route::prefix('api/v1/workspace')
         Route::get('/institution-applications', [InstitutionOnboardingController::class, 'index']);
         Route::get('/institution-applications/{id}/document', [InstitutionOnboardingController::class, 'document'])->whereNumber('id');
         Route::post('/institution-applications/{id}/review', [InstitutionOnboardingController::class, 'review'])->whereNumber('id');
+        Route::get('/iomad/config', [SchoolOnboardingController::class, 'iomadConfig']);
+        Route::get('/school-invitations', [SchoolOnboardingController::class, 'invitations']);
+        Route::post('/school-invitations', [SchoolOnboardingController::class, 'sendInvitation']);
+        Route::post('/school-invitations/{id}/revoke', [SchoolOnboardingController::class, 'revokeInvitation'])->whereNumber('id');
         Route::get('/career-applications', [CareerApplicationController::class, 'index']);
         Route::post('/career-applications/{id}/review', [CareerApplicationController::class, 'review'])->whereNumber('id');
         Route::get('/investor/deal-flow', [InvestorController::class, 'dealFlow']);
@@ -72,6 +79,7 @@ Route::prefix('api/v1/workspace')
         Route::post('/institutions', [InstitutionDirectoryController::class, 'create']);
         Route::post('/institutions/{slug}/activate', [InstitutionDirectoryController::class, 'activate']);
         Route::post('/institutions/{slug}/deactivate', [InstitutionDirectoryController::class, 'deactivate']);
+        Route::post('/institutions/{slug}/iomad-provision', [SchoolOnboardingController::class, 'provisionIomad']);
         Route::patch('/institutions/{slug}', [InstitutionDirectoryController::class, 'update']);
         Route::get('/institutions/{slug}/staff', [InstitutionDirectoryController::class, 'staff']);
         Route::get('/institutions/{slug}/staff-candidates', [InstitutionDirectoryController::class, 'staffCandidates']);

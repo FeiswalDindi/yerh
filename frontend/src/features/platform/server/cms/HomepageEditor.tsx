@@ -73,6 +73,11 @@ const sidebarWidgetMeta: Record<
     description: 'Latest published blog headlines and updates.',
     sectionKey: 'blogs',
   },
+  opportunities: {
+    label: 'Open Opportunities Spotlight',
+    description: 'Compact cards for opportunities placed in Homepage Sidebar Spotlight.',
+    sectionKey: 'opportunitiesSidebar',
+  },
   links: {
     label: 'Important Links',
     description: 'Quick navigation buttons managed below.',
@@ -881,11 +886,11 @@ export function HomepageEditor({
               <p className="cms-helper-text">
                 Main:{' '}
                 {
-                  (['hero', 'stories', 'businesses', 'events', 'updates'] as const).filter(
-                    (k) => site.homeSections[k] !== false,
-                  ).length
+                  (
+                    ['hero', 'stories', 'opportunities', 'businesses', 'events', 'updates'] as const
+                  ).filter((k) => site.homeSections[k] !== false).length
                 }
-                /5 visible · Sidebar:{' '}
+                /6 visible · Sidebar:{' '}
                 {sidebarOrder.map((k) => sidebarWidgetMeta[k].label).join(' → ')}
               </p>
             )}
@@ -917,6 +922,7 @@ export function HomepageEditor({
                   [
                     ['hero', 'Hero Slider'],
                     ['stories', 'Success Stories'],
+                    ['opportunities', 'Featured Opportunities'],
                     ['businesses', 'Featured Businesses'],
                     ['events', 'Upcoming Events'],
                     ['updates', 'Latest Blogs & Updates'],

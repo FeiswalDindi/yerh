@@ -7,10 +7,11 @@ export interface SiteNavigation {
 export type HeroOverlayStyle = 'navy' | 'dark' | 'gradient' | 'soft';
 
 export type HomeSidebarWidgetKey =
-  'news' | 'links' | 'advertisement' | 'partners' | 'statistics' | 'socials';
+  'news' | 'opportunities' | 'links' | 'advertisement' | 'partners' | 'statistics' | 'socials';
 
 export const DEFAULT_HOME_SIDEBAR_ORDER: readonly HomeSidebarWidgetKey[] = [
   'news',
+  'opportunities',
   'links',
   'advertisement',
   'partners',

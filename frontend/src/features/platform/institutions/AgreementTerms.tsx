@@ -1,55 +1,5 @@
-import { passMark, schoolCertificateClassifications } from '../../../domain/incubation';
+import { isK12School } from '../../../services/laravel-identity-repository';
 import { WorkspaceDialog } from '../workspace/WorkspaceControls';
-function SchoolAssessmentTerms() {
-  return (
-    <section className="agreement-assessment-terms" aria-label="Assessment and certification">
-      <h3>Assessment and certification</h3>
-      <p>
-        The pass benchmark is {passMark}%. Any recorded assessment score, including 0%, completes
-        the stage and makes the student eligible for its certificate. The next stage opens as soon
-        as the score is recorded.
-      </p>
-      <div className="workspace-data-scroll">
-        <table
-          className="workspace-data-table"
-          aria-label="High-school certificate classifications"
-        >
-          <thead>
-            <tr>
-              <th scope="col">High-school score</th>
-              <th scope="col">Certificate classification</th>
-            </tr>
-          </thead>
-          <tbody>
-            {schoolCertificateClassifications.map(({ minimum, label }, index) => {
-              const upper = schoolCertificateClassifications[index - 1]?.minimum;
-              const range =
-                upper === undefined
-                  ? `${minimum}% and above`
-                  : minimum === 0
-                    ? `Below ${upper}%`
-                    : `${minimum}% to under ${upper}%`;
-              return (
-                <tr key={label}>
-                  <th scope="row">{range}</th>
-                  <td>{label}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p>
-        Each stage certificate uses the score for that stage. The final venture certificate requires
-        a score for all three stages and uses the average of those scores.
-      </p>
-      <p>
-        School administrators request certificates in <strong>Results &amp; Certificates</strong>.
-        YERH reviews the requests and issues approved school certificates free of charge.
-      </p>
-    </section>
-  );
-}
 
 export function AgreementTerms({
   school,
@@ -60,6 +10,7 @@ export function AgreementTerms({
   terms?: string;
   historical?: boolean;
 }) {
+  const k12 = isK12School(school.kind);
   return (
     <WorkspaceDialog
       action="View"
@@ -72,49 +23,51 @@ export function AgreementTerms({
           ) : (
             <>
               <p>
-                <strong>Sample agreement</strong> · YERH and {school.name}
+                <strong>Sample MOU</strong> · YERH and {school.name}
               </p>
               <dl className="workspace-profile">
                 <div>
                   <dt>Programme</dt>
                   <dd>
-                    {school.kind === 'high-school'
-                      ? 'One school term of venture incubation with class activities, team projects, and stage assessments.'
+                    {k12
+                      ? 'Dedicated multi-tenant IOMAD school subdomain for digital holiday homework, online assignments, quizzes, and teacher marking.'
                       : 'Members undertake venture incubation at their own pace, with stage assessments and access to programme resources.'}
                   </dd>
                 </div>
                 <div>
                   <dt>Institution commitments</dt>
                   <dd>
-                    {school.kind === 'high-school'
-                      ? 'Appoint a programme lead, supervise teams, and record attendance and marks.'
+                    {k12
+                      ? 'Appoint a Principal/Headteacher portal manager, maintain accurate class/teacher/student rosters with parental consent, and oversee marking.'
                       : 'Appoint a programme lead, maintain the member register, and monitor participation and pathway progress.'}
                   </dd>
                 </div>
                 <div>
                   <dt>YERH commitments</dt>
                   <dd>
-                    Provide the pathway materials, review programme assessment evidence, and issue
-                    certificates for eligible learners.
+                    {k12
+                      ? 'Provision and host the school’s isolated IOMAD subdomain, keep learner data segregated from other schools, and provide administrator onboarding support.'
+                      : 'Provide the pathway materials, review programme assessment evidence, and issue certificates for eligible learners.'}
                   </dd>
                 </div>
                 <div>
-                  <dt>Learner records</dt>
+                  <dt>Learner records &amp; child data protection</dt>
                   <dd>
-                    Use student information for programme delivery and reporting. Share public
-                    success stories only with the institution’s permission.
+                    {k12
+                      ? 'Student admission numbers, parent phone credentials, and homework submissions remain strictly isolated inside the school’s IOMAD tenant in compliance with the Kenya Data Protection Act.'
+                      : 'Use student information for programme delivery and reporting. Share public success stories only with the institution’s permission.'}
                   </dd>
                 </div>
                 <div>
-                  <dt>End-of-term review</dt>
+                  <dt>Term &amp; renewal</dt>
                   <dd>
-                    Both teams review participation and results before agreeing on the next cohort.
+                    Both teams review portal usage and agreement terms annually or before each new
+                    academic year.
                   </dd>
                 </div>
               </dl>
             </>
           )}
-          {!historical && school.kind === 'high-school' && <SchoolAssessmentTerms />}
         </>
       )}
     </WorkspaceDialog>

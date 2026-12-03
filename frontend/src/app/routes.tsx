@@ -157,6 +157,11 @@ const InstitutionOnboardingPage = lazy(() =>
     default: m.InstitutionOnboardingPage,
   })),
 );
+const SchoolInvitationPage = lazy(() =>
+  import('../features/institutions/SchoolInvitationPage').then((m) => ({
+    default: m.SchoolInvitationPage,
+  })),
+);
 const CareersPage = lazy(() =>
   import('../features/careers/CareersPage').then((m) => ({ default: m.CareersPage })),
 );
@@ -489,6 +494,7 @@ function siteRoutes(): RouteObject[] {
         },
         { path: 'join', element: <JoinPage /> },
         { path: 'institutions/apply', element: <InstitutionOnboardingPage /> },
+        { path: 'schools/invite/:token', element: <SchoolInvitationPage /> },
         { path: 'careers', element: <CareersPage /> },
         { path: 'careers/institutions', element: <RegisterInstitutionPage /> },
         { path: 'careers/mentorships', element: <MentorshipsPage /> },

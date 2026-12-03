@@ -1,5 +1,4 @@
 import { WhatsAppIcon } from '../shared/WhatsAppIcon';
-import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Youtube, Rss, ArrowRight } from 'lucide-react';
 import { laravelModeEnabled } from '../config/laravel';
@@ -8,7 +7,10 @@ import { SmartImage } from '../shared/SmartImage';
 
 export function Footer({ onTerms }: { onTerms?: () => void }) {
   const { site, media } = useCatalog();
-  const wordmarkFilter = useId();
+  const footerWordmark =
+    media.wordmark === '/media/yerh-wordmark.webp'
+      ? '/media/yerh-wordmark-light.webp'
+      : media.wordmark;
   const socialLinks = Object.fromEntries(site.socials.map((s) => [s.label.toLowerCase(), s.href]));
   const footerCta = {
     eyebrow: site.footerCta?.eyebrow?.trim() || 'YOUR NEXT CHAPTER STARTS HERE',
@@ -21,22 +23,6 @@ export function Footer({ onTerms }: { onTerms?: () => void }) {
     'All rights reserved. No parts of this site may be copied without our written permission.';
   return (
     <footer className="site-footer">
-      <svg width={0} height={0} aria-hidden="true" style={{ position: 'absolute' }}>
-        <defs>
-          <filter id={wordmarkFilter} colorInterpolationFilters="sRGB">
-            <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0" result="white" />
-            {/* Gold has more red than blue. Keep those pixels from the original artwork. */}
-            <feColorMatrix
-              in="SourceGraphic"
-              values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  4 0 -4 0 0"
-              result="goldMask"
-            />
-            <feComposite in="SourceGraphic" in2="goldMask" operator="in" result="gold" />
-            <feComposite in="white" in2="goldMask" operator="out" result="whiteDetails" />
-            <feComposite in="gold" in2="whiteDetails" operator="arithmetic" k2={1} k3={1} />
-          </filter>
-        </defs>
-      </svg>
       <div className="container">
         {/* Top Callout Strip */}
         <div className="footer-top">
@@ -68,13 +54,12 @@ export function Footer({ onTerms }: { onTerms?: () => void }) {
           <div className="footer-brand">
             <Link to="/" className="footer-logo-link" aria-label="YERH home">
               <SmartImage
-                src={media.wordmark}
+                src={footerWordmark}
                 alt={site.name}
                 className="footer-logo-img"
                 loading="lazy"
                 width={197}
                 height={40}
-                style={{ filter: `url(#${wordmarkFilter})` }}
               />
             </Link>
             <p className="footer-slogan">{site.slogan}</p>

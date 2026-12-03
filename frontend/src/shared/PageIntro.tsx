@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useCatalog } from '../app/useCatalog';
+import type { HeroOverlayStyle } from '../domain/site';
 import { lookupManagedPage } from '../features/platform/server/cms/cms-page-registry';
 import { Breadcrumb } from './Breadcrumb';
 import { SmartImage } from './SmartImage';
@@ -10,12 +11,18 @@ export function PageIntro({
   description,
   className,
   media,
+  heroImage: heroImageProp,
+  heroImageAlt: heroImageAltProp,
+  heroOverlay: heroOverlayProp,
 }: {
   eyebrow: string;
   title: string;
   description: string;
   className?: string;
   media?: ReactNode;
+  heroImage?: string | null;
+  heroImageAlt?: string;
+  heroOverlay?: HeroOverlayStyle;
 }) {
   const { site } = useCatalog();
   const { pathname } = useLocation();
@@ -30,9 +37,9 @@ export function PageIntro({
       </>
     );
   }
-  const heroImage = override?.heroImage?.trim() || '';
-  const heroImageAlt = override?.heroImageAlt?.trim() || '';
-  const heroOverlay = override?.heroOverlay ?? 'navy';
+  const heroImage = override?.heroImage?.trim() || heroImageProp?.trim() || '';
+  const heroImageAlt = override?.heroImageAlt?.trim() || heroImageAltProp?.trim() || '';
+  const heroOverlay = override?.heroOverlay ?? heroOverlayProp ?? 'navy';
   const classes = [
     'page-intro',
     className,

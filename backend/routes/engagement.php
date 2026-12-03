@@ -29,5 +29,7 @@ Route::prefix('api/v1/engagement')->middleware('throttle:public-read')->group(fu
         Route::get('/manage/opportunities', [OpportunityController::class, 'index'])->defaults('admin', true);
         Route::post('/manage/opportunities', [OpportunityController::class, 'save']);
         Route::patch('/manage/opportunities/{id}', [OpportunityController::class, 'save'])->whereNumber('id');
+        Route::post('/manage/opportunities/{id}/review', [OpportunityController::class, 'review'])->whereNumber('id');
+        Route::delete('/manage/opportunities/{id}', [OpportunityController::class, 'destroy'])->whereNumber('id');
     });
 });

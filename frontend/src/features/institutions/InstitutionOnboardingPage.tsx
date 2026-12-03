@@ -5,17 +5,19 @@ import { triggerCardErrorFeedback } from '../../shared/error-feedback';
 import { PageIntro } from '../../shared/PageIntro';
 import { usePageTitle } from '../../shared/usePageTitle';
 import { laravelModeEnabled } from '../../config/laravel';
+import { isK12School, type InstitutionKind } from '../../services/laravel-identity-repository';
 import { laravelWorkspace } from '../../services/laravel-workspace-repository';
 import { errorText } from '../platform/server/WorkspaceActions';
 
 export function InstitutionOnboardingForm() {
   const [institutionName, setInstitutionName] = useState('');
-  const [kind, setKind] = useState<'university' | 'hub' | 'high-school'>('university');
+  const [kind, setKind] = useState<InstitutionKind>('university');
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [website, setWebsite] = useState('');
   const [allowedDomains, setAllowedDomains] = useState('');
+  const [preferredSubdomain, setPreferredSubdomain] = useState('');
   const [agreementReference, setAgreementReference] = useState('');
   const [agreementFile, setAgreementFile] = useState<File | null>(null);
   const [notes, setNotes] = useState('');
@@ -23,6 +25,7 @@ export function InstitutionOnboardingForm() {
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState<{ id: number; name: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const k12 = isK12School(kind);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,7 +39,10 @@ export function InstitutionOnboardingForm() {
       form.append('contact_email', contactEmail.trim());
       form.append('contact_phone', contactPhone.trim());
       if (website.trim()) form.append('website', website.trim());
-      if (allowedDomains.trim()) form.append('allowed_domains', allowedDomains.trim());
+      if (!k12 && allowedDomains.trim()) form.append('allowed_domains', allowedDomains.trim());
+      if (k12 && preferredSubdomain.trim()) {
+        form.append('preferred_subdomain', preferredSubdomain.trim());
+      }
       if (agreementReference.trim()) form.append('agreement_reference', agreementReference.trim());
       if (agreementFile && agreementFile.size > 0) form.append('agreement', agreementFile);
       if (notes.trim()) form.append('notes', notes.trim());
@@ -112,18 +118,19 @@ export function InstitutionOnboardingForm() {
           <select
             name="kind"
             value={kind}
-            onChange={(e) => setKind(e.target.value as 'university' | 'hub' | 'high-school')}
+            onChange={(e) => setKind(e.target.value as InstitutionKind)}
           >
             <option value="university">University</option>
             <option value="hub">Innovation Hub</option>
-            <option value="high-school">High School</option>
+            <option value="primary-school">Primary School (Holiday Homework Portal)</option>
+            <option value="high-school">High School (Holiday Homework Portal)</option>
           </select>
         </label>
       </div>
 
       <div className="form-row">
         <label>
-          Focal coordinator name
+          {k12 ? 'Principal / Headteacher name' : 'Focal coordinator name'}
           <input
             name="contact_name"
             required
@@ -134,7 +141,7 @@ export function InstitutionOnboardingForm() {
           />
         </label>
         <label>
-          Official coordinator email
+          {k12 ? 'Official Principal / school email' : 'Official coordinator email'}
           <input
             name="contact_email"
             type="email"
@@ -142,14 +149,14 @@ export function InstitutionOnboardingForm() {
             maxLength={254}
             value={contactEmail}
             onChange={(e) => setContactEmail(e.target.value)}
-            placeholder="coordinator@university.ac.ke"
+            placeholder={k12 ? 'principal@yourschool.sc.ke' : 'coordinator@university.ac.ke'}
           />
         </label>
       </div>
 
       <div className="form-row">
         <label>
-          Contact phone
+          {k12 ? 'Principal / school phone' : 'Contact phone'}
           <input
             name="contact_phone"
             required
@@ -173,15 +180,28 @@ export function InstitutionOnboardingForm() {
         </label>
       </div>
 
-      <label>
-        Verified student email domains (optional, comma-separated)
-        <input
-          name="allowed_domains"
-          value={allowedDomains}
-          onChange={(e) => setAllowedDomains(e.target.value)}
-          placeholder="e.g. students.example.ac.ke, example.ac.ke"
-        />
-      </label>
+      {k12 ? (
+        <label>
+          Preferred school portal subdomain (optional)
+          <input
+            name="preferred_subdomain"
+            maxLength={50}
+            value={preferredSubdomain}
+            onChange={(e) => setPreferredSubdomain(e.target.value)}
+            placeholder="e.g. alliance (becomes alliance.schools.feiso.me)"
+          />
+        </label>
+      ) : (
+        <label>
+          Verified student email domains (optional, comma-separated)
+          <input
+            name="allowed_domains"
+            value={allowedDomains}
+            onChange={(e) => setAllowedDomains(e.target.value)}
+            placeholder="e.g. students.example.ac.ke, example.ac.ke"
+          />
+        </label>
+      )}
 
       <div className="form-row">
         <label>
@@ -255,7 +275,7 @@ export function InstitutionOnboardingPage() {
               <Building2 size={22} />
               <span>
                 <small>INSTITUTION TYPES</small>
-                Universities, High Schools, and Innovation Hubs
+                Primary &amp; High Schools, Universities, and Innovation Hubs
               </span>
             </div>
             <div>

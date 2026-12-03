@@ -63,9 +63,14 @@ final class CmsMediaController extends Controller
         $isPartner = $user->role === 'partner';
         abort_unless($isPartner || in_array($user->role, ['admin', 'content_manager'], true), 403);
 
+        $requestedFolder = Str::lower(trim((string) $request->input('folder', '')));
+        $partnerOpportunityUpload = $isPartner && $requestedFolder === 'opportunities';
+
         $data = $request->validate([
             'file' => $isPartner
-                ? ['required', 'file', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120']
+                ? ($partnerOpportunityUpload
+                    ? ['required', 'file', 'mimes:jpeg,jpg,png,webp,gif,pdf,doc,docx,ppt,pptx,xls,xlsx', 'max:10240']
+                    : ['required', 'file', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'])
                 : [
                     'required',
                     'file',
@@ -103,7 +108,7 @@ final class CmsMediaController extends Controller
         $width = $dimensions['width'] ?? null;
         $height = $dimensions['height'] ?? null;
         $folder = $isPartner
-            ? 'events'
+            ? ($partnerOpportunityUpload ? 'opportunities' : 'events')
             : (Str::lower(trim((string) ($data['folder'] ?? 'general'))) ?: 'general');
         $altText = isset($data['alt_text']) ? trim($data['alt_text']) : '';
         $inSiteLibrary = $isPartner ? false : $request->boolean('in_site_library', false);

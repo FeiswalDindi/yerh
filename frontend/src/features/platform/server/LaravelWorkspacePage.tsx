@@ -8,13 +8,12 @@ import { WorkspaceOverview, ActivityReport, AccountDirectory } from './Workspace
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useLaravelSession } from '../../../app/useLaravelSession';
-import { localLaravelIdentity } from '../../../services/laravel-identity-repository';
+import { isK12School, localLaravelIdentity } from '../../../services/laravel-identity-repository';
 import { displayRoleLabel } from '../../../domain/roles';
 import { Header } from '../../../layout/Header';
 import { AccountLink } from '../../accounts/AccountLink';
 import { InstitutionDirectory, InstitutionPortal } from './InstitutionWorkspace';
 import { InstitutionReviews } from './InstitutionOperations';
-import { SchoolCertificateQueue } from './SchoolResults';
 import {
   CourseAdministration,
   CourseEnrolmentRegistry,
@@ -24,7 +23,7 @@ import { CertificateFulfillmentQueue } from './CertificateFulfillmentQueue';
 import { EventAdministration } from './EventAdministration';
 import { EditorialWorkspace } from './EditorialWorkspace';
 import { CommunicationsWorkspace } from './CommunicationsWorkspace';
-import { OpportunityWorkspace } from './OpportunityWorkspace';
+import { LaravelOpportunitiesPage, OpportunityWorkspace } from './OpportunityWorkspace';
 import { WorkspaceTabs } from '../workspace/WorkspaceControls';
 import { VentureWorkspace } from './VentureWorkspace';
 import { IncubationProgramme, ProgrammeMentors } from './IncubationProgramme';
@@ -162,6 +161,7 @@ function SessionDashboard() {
     (institution) => institution.slug === params.get('institution'),
   );
   const dashboardEventMatch = pathname.match(/^\/dashboard\/events\/([^/]+)$/);
+  const dashboardOpportunityMatch = pathname.match(/^\/dashboard\/opportunities\/([^/]+)$/);
   const tab = params.get('tab') ?? '';
   const requested =
     pathname === '/dashboard/profile'
@@ -246,6 +246,7 @@ function SessionDashboard() {
             ['Assigned pathways', workspace('incubation')],
             ['Product evidence', workspace('products')],
             ['Course proposals', workspace('courses')],
+            ['Opportunities', '/dashboard/opportunities'],
             ['Earnings & royalties', workspace('earnings')],
             ['Community', workspace('community')],
           ]),
@@ -255,6 +256,7 @@ function SessionDashboard() {
       ? [
           section('Partner workspace', [
             ['My events', '/dashboard/events'],
+            ['Opportunities', '/dashboard/opportunities'],
             ['Course proposals', workspace('courses')],
             ['Earnings & royalties', workspace('earnings')],
             ['Community', workspace('community')],
@@ -267,6 +269,7 @@ function SessionDashboard() {
           section('Investor workspace', [
             ['Deal flow', workspace('deal-flow')],
             ['Marketplace', '/marketplace'],
+            ['Opportunities', '/dashboard/opportunities'],
             ['Events', '/dashboard/events'],
             ['Community', workspace('community')],
           ]),
@@ -287,22 +290,18 @@ function SessionDashboard() {
       : []),
     ...profile.staff.map(({ slug, name, kind, access }) => {
       const base = workspace('school') + '&institution=' + encodeURIComponent(slug);
-      const links =
-        kind === 'high-school'
-          ? [
-              ['Incubation Pathway', base + '&view=cohorts&section=teams'],
-              ['Results & Certificates', base + '&view=cohorts&section=results'],
-            ]
-          : [
-              ...(kind === 'hub' || access === 'manage'
-                ? [['Invitations', base + '&view=invitations']]
-                : []),
-              ['Affiliation Requests', base + '&view=requests'],
-              ['Venture & Listing Reviews', base + '&view=reviews'],
-              ...(access === 'manage' ? [['Emails', base + '&view=emails']] : []),
-              ['Member Progress', base + '&view=progress'],
-              ['Payments & Certificates', base + '&view=finance'],
-            ];
+      const links = isK12School(kind)
+        ? []
+        : [
+            ...(kind === 'hub' || access === 'manage'
+              ? [['Invitations', base + '&view=invitations']]
+              : []),
+            ['Affiliation Requests', base + '&view=requests'],
+            ['Venture & Listing Reviews', base + '&view=reviews'],
+            ...(access === 'manage' ? [['Emails', base + '&view=emails']] : []),
+            ['Member Progress', base + '&view=progress'],
+            ['Payments & Certificates', base + '&view=finance'],
+          ];
       return section(name, [['Portal', base], ...links]);
     }),
     section('Account', [
@@ -347,7 +346,9 @@ function SessionDashboard() {
         ? 'Courses'
         : dashboardEventMatch
           ? 'Event details'
-          : undefined) ??
+          : dashboardOpportunityMatch
+            ? 'Opportunity details'
+            : undefined) ??
     navGroups
       .flatMap((group) => group.links)
       .find((link) => link.to === currentPath || link.to === workspace(view))?.label ??
@@ -458,8 +459,20 @@ function SessionDashboard() {
         )
       ) : view === 'learning' && founder ? (
         <LearningWorkspace />
-      ) : view === 'opportunities' && (canEditContent || founder) ? (
-        <OpportunityWorkspace admin={canEditContent} canReviewSubmissions={admin} />
+      ) : dashboardOpportunityMatch?.[1] &&
+        (canEditContent || partner || founder || mentor || investor) ? (
+        <LaravelOpportunitiesPage
+          dashboard
+          slugOverride={decodeURIComponent(dashboardOpportunityMatch[1])}
+        />
+      ) : view === 'opportunities' &&
+        (canEditContent || partner || founder || mentor || investor) ? (
+        <OpportunityWorkspace
+          admin={canEditContent}
+          partner={partner}
+          canReviewSubmissions={admin}
+          defaultOrganiser={partner ? profile.name : ''}
+        />
       ) : view === 'courses' && (admin || mentor || partner) ? (
         <CourseAdministration admin={admin} partner={partner} />
       ) : view === 'community' && hasCommunityAccess ? (
@@ -501,11 +514,6 @@ function SessionDashboard() {
                   label: 'Print & dispatch',
                   content: <CertificateFulfillmentQueue />,
                 },
-                {
-                  id: 'schools',
-                  label: 'School requests',
-                  content: <SchoolCertificateQueue />,
-                },
               ]}
             />
           ) : (
@@ -515,7 +523,7 @@ function SessionDashboard() {
       ) : view === 'school' && admin && institutions === null ? (
         <RecordsFeedback loading error={institutionError} />
       ) : view === 'school' && portal ? (
-        portal.kind !== 'high-school' && portalView === 'reviews' ? (
+        !isK12School(portal.kind) && portalView === 'reviews' ? (
           <InstitutionReviews
             key={portal.slug}
             slug={portal.slug}
@@ -524,7 +532,7 @@ function SessionDashboard() {
               profile.staff.some((entry) => entry.slug === portal.slug && entry.access === 'manage')
             }
           />
-        ) : portal.kind !== 'high-school' && portalView === 'emails' ? (
+        ) : !isK12School(portal.kind) && portalView === 'emails' ? (
           <CommunicationsWorkspace
             key={portal.slug}
             institutionSlug={portal.slug}

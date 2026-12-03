@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { NewsWidget } from './widgets/NewsWidget';
+import { OpportunitiesWidget } from './widgets/OpportunitiesWidget';
 import { LinksWidget } from './widgets/LinksWidget';
 import { AdvertisementWidget } from './widgets/AdvertisementWidget';
 import { PartnersWidget } from './widgets/PartnersWidget';
@@ -14,6 +15,10 @@ export function HomeSidebar() {
 
   const widgets: Record<HomeSidebarWidgetKey, ReactNode> = {
     news: site.homeSections.blogs !== false ? <NewsWidget key="news" /> : null,
+    opportunities:
+      site.homeSections.opportunitiesSidebar !== false ? (
+        <OpportunitiesWidget key="opportunities" />
+      ) : null,
     links: site.homeSections.links !== false ? <LinksWidget key="links" /> : null,
     advertisement:
       site.homeSections.advertisement !== false ? (

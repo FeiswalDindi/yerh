@@ -1,4 +1,5 @@
 import { apiUrl, laravelRequest } from './laravel-api';
+import type { ContentDownload } from '../domain/content';
 
 export type Presenter = {
   name: string;
@@ -41,35 +42,57 @@ export type EventAttendee = {
 };
 export type EventFeed = { events: EventRecord[]; categories: EventCategory[] };
 
+export type OpportunityPlacement = 'opportunities' | 'homepage' | 'homepage_sidebar' | 'incubation';
+
+export type OpportunityApplicationMode = 'external' | 'internal';
+
+export type OpportunityEligibilityAudience = 'public' | 'all_verified' | 'approved_ventures';
+
 export type OpportunityRecord = {
   id: number;
   slug: string;
   title: string;
   category: string;
+  award_value?: string | null;
   sector: string;
   organiser: string;
+  organizer_id?: number | null;
+  organizer_name?: string | null;
   mode?: 'online' | 'in_person' | 'hybrid' | null;
   location?: string | null;
+  summary?: string | null;
   description: string;
+  body_html?: string | null;
   benefits?: string | null;
+  benefits_html?: string | null;
   eligibility?: string | null;
+  eligibility_html?: string | null;
   opens_at: string | null;
   deadline: string | null;
+  application_mode: OpportunityApplicationMode;
+  eligibility_audience?: OpportunityEligibilityAudience;
+  has_external_url?: boolean;
+  can_access_external_url?: boolean;
   external_url: string | null;
   image?: string | null;
+  documents?: ContentDownload[];
+  placements: OpportunityPlacement[];
   featured: boolean;
-  status: 'draft' | 'published' | 'closed';
+  status: 'draft' | 'pending_review' | 'published' | 'rejected' | 'closed';
+  review_notes?: string | null;
   open: boolean;
+  is_preview?: boolean;
   card_clicks?: number;
   apply_clicks?: number;
   submissions_count?: number;
   existing_application?: {
     id: number;
     status: string;
-    venture_id: number;
+    venture_id: number | null;
     venture: string;
     created_at: string;
   } | null;
+  related?: OpportunityRecord[];
 };
 
 export type OpportunityAnalyticsSummary = {
@@ -89,7 +112,7 @@ export type OpportunityAnalyticsRow = {
   organiser: string;
   category: string;
   sector: string;
-  status: 'draft' | 'published' | 'closed';
+  status: 'draft' | 'pending_review' | 'published' | 'rejected' | 'closed';
   featured: boolean;
   deadline: string | null;
   card_clicks: number;
@@ -128,6 +151,7 @@ export type ApplicationRecord = {
   slug: string;
   opportunity: string;
   applicant: string;
+  applicant_role?: string;
   venture: string;
   motivation: string;
   has_attachment?: boolean;
@@ -139,8 +163,8 @@ export type ApplicationRecord = {
 async function read<T>(path: string, signal?: AbortSignal) {
   return (await laravelRequest<{ data: T }>('/engagement' + path, { signal })).data;
 }
-function write(path: string, data?: object, method = 'POST', keepalive = false) {
-  return laravelRequest('/engagement' + path, { method, data, keepalive });
+function write<T = unknown>(path: string, data?: object, method = 'POST', keepalive = false) {
+  return laravelRequest<{ data: T }>('/engagement' + path, { method, data, keepalive });
 }
 const item = (resource: string, id?: number) =>
   '/manage/' + resource + (id === undefined ? '' : '/' + id);
@@ -175,6 +199,8 @@ export const engagementRepository = {
       cancel ? 'DELETE' : 'POST',
     ),
   opportunities: (signal?: AbortSignal) => read<OpportunityRecord[]>('/opportunities', signal),
+  opportunitiesByPlacement: (placement: OpportunityPlacement, signal?: AbortSignal) =>
+    read<OpportunityRecord[]>('/opportunities?placement=' + encodeURIComponent(placement), signal),
   manageOpportunities: (signal?: AbortSignal) =>
     read<OpportunityRecord[]>('/manage/opportunities', signal),
   opportunity: (slug: string, signal?: AbortSignal) =>
@@ -192,7 +218,7 @@ export const engagementRepository = {
       signal,
     ),
   opportunityAnalyticsExportUrl: (
-    scope: 'opportunities' | 'sectors' = 'opportunities',
+    scope: 'opportunities' | 'sectors',
     params?: OpportunityAnalyticsQuery,
   ) => {
     const qs = new URLSearchParams();
@@ -203,12 +229,24 @@ export const engagementRepository = {
     if (params?.category) qs.set('category', params.category);
     return apiUrl(`/engagement/manage/opportunities/analytics/export?${qs.toString()}`);
   },
-  saveOpportunity: (data: object, id?: number) =>
-    write(item('opportunities', id), data, id ? 'PATCH' : 'POST'),
-  apply: (slug: string, data: object | FormData) =>
-    write('/opportunities/' + encodeURIComponent(slug) + '/applications', data),
+  saveOpportunity: async (data: object, id?: number) =>
+    (await write<{ id: number }>(item('opportunities', id), data, id ? 'PATCH' : 'POST')).data,
+  reviewOpportunity: (
+    id: number,
+    decision: 'published' | 'rejected',
+    note?: string,
+    extra?: { placements?: OpportunityPlacement[]; featured?: boolean },
+  ) =>
+    write(item('opportunities', id) + '/review', {
+      decision,
+      note,
+      ...extra,
+    }),
+  deleteOpportunity: (id: number) => write(item('opportunities', id), undefined, 'DELETE'),
   applications: (signal?: AbortSignal) => read<ApplicationRecord[]>('/applications', signal),
   applicationAttachmentUrl: (id: number) => apiUrl(`/engagement/applications/${id}/attachment`),
-  decide: (id: number, decision: string, note?: string) =>
-    write('/applications/' + id + '/decision', { decision, note }),
+  apply: (slug: string, payload: FormData | { venture_id?: number | null; motivation: string }) =>
+    write('/opportunities/' + encodeURIComponent(slug) + '/applications', payload),
+  decide: (id: number, decision: string, note: string) =>
+    write('/applications/' + id + '/decision', { decision, note: note || undefined }),
 };

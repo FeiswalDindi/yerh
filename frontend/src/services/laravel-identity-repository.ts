@@ -1,10 +1,16 @@
 import type { Role } from '../domain/roles';
 import { LaravelRequestError, apiUrl, laravelRequest } from './laravel-api';
 
+export type InstitutionKind = 'primary-school' | 'high-school' | 'university' | 'hub';
+
+export function isK12School(kind?: string | null): boolean {
+  return kind === 'primary-school' || kind === 'high-school';
+}
+
 export type InstitutionChoice = {
   slug: string;
   name: string;
-  kind: 'high-school' | 'university' | 'hub';
+  kind: InstitutionKind;
   allowed_domains?: string[];
 };
 

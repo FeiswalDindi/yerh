@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Contracts\Learning\CourseCatalog;
+use App\Integrations\Moodle\IomadClient;
 use App\Integrations\Moodle\MoodleClient;
 use App\Integrations\Moodle\MoodleCourseCatalog;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -33,6 +34,17 @@ class AppServiceProvider extends ServiceProvider
             studentRoleId: (int) config('services.moodle.student_role_id', 5),
             mentorRoleId: (int) config('services.moodle.mentor_role_id', 4),
             ssoSecret: (string) config('services.moodle.sso_secret', ''),
+        ));
+
+        $this->app->bind(IomadClient::class, fn () => new IomadClient(
+            siteUrl: (string) config('services.iomad.url'),
+            token: (string) config('services.iomad.token'),
+            baseDomain: (string) config('services.iomad.base_domain', 'schools.feiso.me'),
+            scheme: (string) config('services.iomad.scheme', 'https'),
+            port: (string) config('services.iomad.port', ''),
+            userAuth: (string) config('services.iomad.user_auth', 'manual'),
+            defaultCountry: (string) config('services.iomad.default_country', 'KE'),
+            defaultCity: (string) config('services.iomad.default_city', 'Nairobi'),
         ));
     }
 

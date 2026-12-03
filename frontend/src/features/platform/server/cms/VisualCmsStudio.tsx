@@ -883,7 +883,11 @@ export function VisualCmsStudio() {
                           <p>
                             Stories:{' '}
                             {previewCatalog.site.homeSections.stories !== false ? 'On' : 'Off'} ·
-                            Businesses:{' '}
+                            Opportunities:{' '}
+                            {previewCatalog.site.homeSections.opportunities !== false
+                              ? 'On'
+                              : 'Off'}{' '}
+                            · Businesses:{' '}
                             {previewCatalog.site.homeSections.businesses !== false ? 'On' : 'Off'} ·
                             Events:{' '}
                             {previewCatalog.site.homeSections.events !== false ? 'On' : 'Off'} ·

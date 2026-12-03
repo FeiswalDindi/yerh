@@ -57,4 +57,17 @@ if [ -d /var/www/moodle/public ] && { [ "${2:-}" = "--sync-moodle" ] || git -C /
   echo "MOODLE_SYNC_COMPLETE"
 fi
 
+if [ -d /var/www/iomad/public ] && { [ "${2:-}" = "--sync-iomad" ] || [ "${2:-}" = "--sync-all" ] || git -C /var/www/yerh diff --name-only "$PREV_HEAD" HEAD -- deploy/iomad/ deploy/moodle/local/yerhsso/pix/ | grep -q .; }; then
+  mkdir -p /var/www/iomad/public/local/yerhschools/pix
+  cp -a /var/www/yerh/deploy/iomad/local/yerhschools/. /var/www/iomad/public/local/yerhschools/
+  if [ -d /var/www/yerh/deploy/moodle/local/yerhsso/pix ]; then
+    cp -a /var/www/yerh/deploy/moodle/local/yerhsso/pix/. /var/www/iomad/public/local/yerhschools/pix/
+  fi
+  chown -R www-data:www-data /var/www/iomad/public/local/yerhschools
+  sudo -u www-data php /var/www/iomad/admin/cli/upgrade.php --non-interactive
+  sudo -u www-data php /var/www/yerh/deploy/iomad/apply-iomad-school-theme.php /var/www/iomad
+  sudo -u www-data php /var/www/iomad/admin/cli/purge_caches.php
+  echo "IOMAD_SYNC_COMPLETE"
+fi
+
 echo "DEPLOY_COMPLETE branch=$BRANCH"

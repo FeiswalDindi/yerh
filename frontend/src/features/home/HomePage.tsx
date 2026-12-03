@@ -5,6 +5,7 @@ import { StoriesSection } from './StoriesSection';
 import { BusinessesSection } from './BusinessesSection';
 import { UpdatesSection } from './UpdatesSection';
 import { useCatalog } from '../../app/useCatalog';
+import { OpportunitiesSection } from './OpportunitiesSection';
 import { UpcomingEventsSection } from './UpcomingEventsSection';
 import { LinksWidget } from './widgets/LinksWidget';
 /** Remove a section here without changing its siblings or their state. */
@@ -22,6 +23,7 @@ export function HomePage() {
             </div>
           )}
           {site.homeSections.stories !== false && <StoriesSection />}
+          {site.homeSections.opportunities !== false && <OpportunitiesSection />}
           {site.homeSections.businesses !== false && <BusinessesSection />}
           {site.homeSections.events !== false && <UpcomingEventsSection />}
           {site.homeSections.updates !== false && <UpdatesSection />}

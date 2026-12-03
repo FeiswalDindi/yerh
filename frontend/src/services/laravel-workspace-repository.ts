@@ -1,16 +1,18 @@
 import type { CohortStatus, CohortTermCode } from '../domain/cohorts';
-import type { InstitutionChoice } from './laravel-identity-repository';
+import type { InstitutionChoice, InstitutionKind } from './laravel-identity-repository';
 import { apiUrl, laravelRequest } from './laravel-api';
 
 export interface InstitutionOnboardingApplication {
   id: number;
   institution_name: string;
-  kind: 'high-school' | 'university' | 'hub';
+  kind: InstitutionKind;
   contact_name: string;
   contact_email: string;
   contact_phone: string;
   website: string | null;
   allowed_domains: string[];
+  preferred_subdomain?: string | null;
+  school_invitation_id?: number | null;
   agreement_reference: string | null;
   has_document: boolean;
   agreement_name: string | null;
@@ -20,6 +22,71 @@ export interface InstitutionOnboardingApplication {
   institution_id: number | null;
   institution_slug: string | null;
   created_at: string;
+}
+
+export interface SchoolInvitationRecord {
+  id: number;
+  school_name: string;
+  kind: 'primary-school' | 'high-school';
+  email: string;
+  contact_name: string | null;
+  contact_phone: string | null;
+  preferred_subdomain: string | null;
+  proposed_portal_url: string | null;
+  note: string | null;
+  status: 'pending' | 'accepted' | 'expired' | 'revoked';
+  expires_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
+  application_id: number | null;
+  application_status: string | null;
+  institution_id: number | null;
+  institution_slug: string | null;
+  iomad_hostname: string | null;
+  invited_by_name: string | null;
+  created_at: string;
+}
+
+export interface SchoolInvitationPreview {
+  school_name: string;
+  kind: 'primary-school' | 'high-school';
+  email: string;
+  contact_name: string | null;
+  contact_phone: string | null;
+  preferred_subdomain: string | null;
+  note: string | null;
+  iomad_base_domain: string;
+  valid: boolean;
+  expired: boolean;
+  accepted: boolean;
+  revoked: boolean;
+}
+
+export interface IomadConfig {
+  configured: boolean;
+  site_url: string;
+  base_domain: string;
+  scheme: string;
+  port: string;
+}
+
+export interface IomadProvisionResult {
+  provisioned: boolean;
+  status?: string;
+  iomad_company_id?: number;
+  iomad_shortname?: string;
+  iomad_subdomain: string;
+  iomad_hostname: string;
+  portal_url: string;
+  iomad_status: string;
+  principal_name: string;
+  principal_email: string;
+  principal_phone: string;
+  principal_iomad_user_id?: number;
+  principal_iomad_username?: string;
+  temporary_password?: string | null;
+  principal_created?: boolean;
+  welcome_email_sent?: boolean;
 }
 
 export interface CareerApplication {
@@ -276,6 +343,19 @@ export interface InstitutionRecord extends InstitutionChoice {
   students_count?: number;
   ventures_count?: number;
   results_count?: number;
+  iomad_company_id?: number | null;
+  iomad_shortname?: string | null;
+  iomad_subdomain?: string | null;
+  iomad_hostname?: string | null;
+  iomad_portal_url?: string | null;
+  iomad_status?: 'not_provisioned' | 'provisioned' | 'suspended' | 'error' | null;
+  iomad_provisioned_at?: string | null;
+  iomad_last_error?: string | null;
+  principal_name?: string | null;
+  principal_email?: string | null;
+  principal_phone?: string | null;
+  principal_iomad_user_id?: number | null;
+  principal_iomad_username?: string | null;
 }
 
 export interface InstitutionPortalData {
@@ -479,6 +559,10 @@ export const laravelWorkspace = {
     agreement_reference?: string;
     contact_email?: string;
     contact_phone?: string;
+    iomad_subdomain?: string;
+    principal_name?: string;
+    principal_email?: string;
+    principal_phone?: string;
   }) => post('institutions', data),
   activate: (slug: string) => post(institutionPath(slug) + '/activate', {}),
   deactivate: (slug: string) => post(institutionPath(slug) + '/deactivate', {}),
@@ -492,8 +576,60 @@ export const laravelWorkspace = {
       contact_email?: string | null;
       contact_phone?: string | null;
       status?: string;
+      iomad_subdomain?: string | null;
+      principal_name?: string | null;
+      principal_email?: string | null;
+      principal_phone?: string | null;
     },
   ) => post(institutionPath(slug), data, 'PATCH'),
+  iomadConfig: (signal?: AbortSignal) => get<IomadConfig>('iomad/config', signal),
+  schoolInvitations: (signal?: AbortSignal) =>
+    get<SchoolInvitationRecord[]>('school-invitations', signal),
+  sendSchoolInvitation: (data: {
+    school_name: string;
+    kind: 'primary-school' | 'high-school';
+    email: string;
+    contact_name?: string;
+    contact_phone?: string;
+    preferred_subdomain?: string;
+    note?: string;
+  }) =>
+    post('school-invitations', data) as Promise<{
+      data: {
+        id: number;
+        invite_url: string;
+        preferred_subdomain: string;
+        proposed_portal_url: string;
+      };
+    }>,
+  revokeSchoolInvitation: (id: number) => post(`school-invitations/${id}/revoke`, {}),
+  previewSchoolInvitation: (token: string, signal?: AbortSignal) =>
+    laravelRequest<{ data: SchoolInvitationPreview }>(
+      `/schools/invitations/${encodeURIComponent(token)}`,
+      { signal },
+    ).then((res) => res.data),
+  acceptSchoolInvitation: (token: string, data: FormData) =>
+    laravelRequest<{
+      data: { application_id: number; status: string; preferred_subdomain: string };
+    }>(`/schools/invitations/${encodeURIComponent(token)}/accept`, {
+      method: 'POST',
+      data,
+    }),
+  provisionSchoolIomad: (
+    slug: string,
+    data: {
+      principal_name: string;
+      principal_email: string;
+      principal_phone: string;
+      subdomain?: string;
+      provision?: boolean;
+      send_welcome_email?: boolean;
+      reset_password?: boolean;
+    },
+  ) =>
+    post(institutionPath(slug) + '/iomad-provision', data) as Promise<{
+      data: IomadProvisionResult;
+    }>,
   staff: (slug: string, signal?: AbortSignal) =>
     get<{ id: number; name: string; access: string; suspended_at: string | null }[]>(
       institutionPath(slug) + '/staff',
@@ -524,12 +660,26 @@ export const laravelWorkspace = {
     decision: 'approved' | 'rejected',
     note: string,
     activate = true,
+    options?: { provision_iomad?: boolean; subdomain?: string },
   ) =>
     post(`institution-applications/${id}/review`, {
       decision,
       note: note || null,
       activate,
-    }),
+      ...(options?.provision_iomad !== undefined
+        ? { provision_iomad: options.provision_iomad }
+        : {}),
+      ...(options?.subdomain ? { subdomain: options.subdomain } : {}),
+    }) as Promise<{
+      data: {
+        status: string;
+        institution_slug: string | null;
+        iomad_provisioned?: boolean;
+        iomad_portal_url?: string | null;
+        iomad_error?: string | null;
+        temporary_password?: string | null;
+      };
+    }>,
   submitContactMessage: (data: { name: string; email: string; topic: string; message: string }) =>
     laravelRequest<{ data: { id: number } }>('/contact', {
       method: 'POST',

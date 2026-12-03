@@ -279,10 +279,25 @@ export function Header({
               <SmartImage
                 src={media.wordmark}
                 alt="Youth Entrepreneurship Resource Hub — YERH Kenya"
+                className={
+                  media.wordmark === '/media/yerh-wordmark.webp'
+                    ? 'brand-wordmark-default'
+                    : undefined
+                }
                 priority
                 width={197}
                 height={40}
               />
+              {media.wordmark === '/media/yerh-wordmark.webp' && (
+                <SmartImage
+                  src="/media/yerh-wordmark-light.webp"
+                  alt=""
+                  aria-hidden="true"
+                  className="brand-wordmark-dark"
+                  width={197}
+                  height={40}
+                />
+              )}
             </Link>
 
             <nav className="desktop-tree" aria-label="Main navigation">

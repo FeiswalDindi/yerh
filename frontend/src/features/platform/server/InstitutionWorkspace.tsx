@@ -2,19 +2,24 @@ import { ExistingUserPicker } from './ExistingUserPicker';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { StatusIndicator } from '../../../shared/StatusIndicator';
 import { useCallback, useState } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { WorkspaceTable, WorkspaceTabs } from '../workspace/WorkspaceControls';
-import { schoolRepository, type SchoolStage } from '../../../services/laravel-school-repository';
+import { type SchoolStage } from '../../../services/laravel-school-repository';
 import { ActivityTable } from './WorkspaceOverview';
-import { SchoolPortal } from './SchoolPortal';
 import { InstitutionAgreements } from './InstitutionAgreements';
 import { InstitutionCohortManager } from './InstitutionCohortManager';
+import { InviteSchoolAction, K12SchoolRecordView, SchoolInvitationsTable } from './K12SchoolAdmin';
 import {
   laravelWorkspace,
   type InstitutionRecord,
 } from '../../../services/laravel-workspace-repository';
 import { localInstitution } from '../../../services/local-institution-repository';
-import type { InstitutionChoice } from '../../../services/laravel-identity-repository';
+import {
+  isK12School,
+  type InstitutionChoice,
+  type InstitutionKind,
+} from '../../../services/laravel-identity-repository';
 import {
   DecisionAction,
   fieldValue,
@@ -23,7 +28,12 @@ import {
   WorkspaceAction,
 } from './WorkspaceActions';
 
-const kindLabels = { 'high-school': 'High school', university: 'University', hub: 'Hub' };
+const kindLabels: Record<InstitutionKind, string> = {
+  'primary-school': 'Primary school',
+  'high-school': 'High school',
+  university: 'University',
+  hub: 'Hub',
+};
 const programmeStageTitles = {
   'getting-started': 'Getting Started',
   advanced: 'Intermediate / Advanced',
@@ -39,9 +49,19 @@ function parseDomainInput(value: string): string[] {
 
 export function InstitutionDirectory({ record }: { record?: string }) {
   const { records, error, reload } = useWorkspaceRecords(laravelWorkspace.institutions);
+  const { records: iomadConfig } = useWorkspaceRecords(laravelWorkspace.iomadConfig);
   const [status, setStatus] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'schools' | 'tertiary'>('all');
+  const [createKind, setCreateKind] = useState<InstitutionKind>('high-school');
+  const [inviteReloadKey, setInviteReloadKey] = useState(0);
+  const [inviteNotice, setInviteNotice] = useState<{
+    schoolName: string;
+    email: string;
+    inviteUrl: string;
+  } | null>(null);
   const current = records?.find((entry) => entry.slug === record);
   const href = '/dashboard/workspace?tab=institutions';
+  const baseDomain = iomadConfig?.base_domain || 'schools.feiso.me';
 
   return (
     <>
@@ -51,109 +71,266 @@ export function InstitutionDirectory({ record }: { record?: string }) {
           Institution not found. <Link to={href}>Back to institution directory</Link>
         </p>
       )}
-      {current && <InstitutionRecordView key={current.slug} entry={current} reload={reload} />}
+      {current &&
+        (isK12School(current.kind) ? (
+          <K12SchoolRecordView
+            key={current.slug}
+            entry={current}
+            iomadConfig={iomadConfig}
+            reload={reload}
+          />
+        ) : (
+          <InstitutionRecordView key={current.slug} entry={current} reload={reload} />
+        ))}
       {records && !record && (
         <>
           <h1 className="sr-only">Institution directory</h1>
-          <WorkspaceTable
-            label="institutions"
-            columns={['Institution', 'Type', 'Administrator', 'Agreements', 'Status', 'Action']}
-            actions={
-              <>
-                <label className="workspace-status-filter">
-                  <span className="sr-only">Filter by status</span>
-                  <select
-                    aria-label="Filter by status"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                  >
-                    <option value="">All statuses</option>
-                    {Array.from(new Set(records.map((entry) => entry.status))).map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Link
-                  className="button button-outline workspace-action"
-                  to="/dashboard/workspace?tab=approvals&view=institutions"
-                >
-                  Onboarding applications
-                </Link>
-                <WorkspaceAction
-                  action="Add institution"
-                  create
-                  submit="Create institution"
-                  save={async (data) => {
-                    const domains = parseDomainInput(fieldValue(data, 'allowed_domains'));
-                    await laravelWorkspace.addInstitution({
-                      name: fieldValue(data, 'name'),
-                      kind: fieldValue(data, 'kind'),
-                      agreement_reference: fieldValue(data, 'agreement_reference') || undefined,
-                      contact_email: fieldValue(data, 'contact_email') || undefined,
-                      contact_phone: fieldValue(data, 'contact_phone') || undefined,
-                      allowed_domains: domains.length ? domains : undefined,
-                    });
-                    reload();
-                  }}
-                >
-                  <label>
-                    Name <input name="name" required minLength={2} maxLength={120} />
-                  </label>
-                  <label>
-                    Type
-                    <select name="kind">
-                      {Object.entries(kindLabels).map(([id, title]) => (
-                        <option key={id} value={id}>
-                          {title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Verified student email domains (optional, comma-separated)
-                    <input
-                      name="allowed_domains"
-                      placeholder="e.g. students.kcau.ac.ke, kcau.ac.ke"
-                    />
-                  </label>
-                  <label>
-                    Agreement reference (optional)
-                    <input name="agreement_reference" maxLength={180} />
-                  </label>
-                  <label>
-                    Contact email (optional)
-                    <input name="contact_email" type="email" maxLength={254} />
-                  </label>
-                  <label>
-                    Contact phone (optional)
-                    <input name="contact_phone" maxLength={40} />
-                  </label>
-                </WorkspaceAction>
-              </>
-            }
-            rows={records
-              .filter((entry) => !status || entry.status === status)
-              .map((entry) => ({
-                id: entry.slug,
-                search: [
-                  entry.name,
-                  kindLabels[entry.kind],
-                  entry.status,
-                  entry.administrator,
-                ].join(' '),
-                cells: [
-                  entry.name,
-                  kindLabels[entry.kind],
-                  entry.administrator ?? 'Unassigned',
-                  entry.agreements,
-                  <InstitutionStatus status={entry.status} />,
-                  <Link to={href + '&record=' + encodeURIComponent(entry.slug)}>
-                    Manage institution
-                  </Link>,
-                ],
-              }))}
+          {inviteNotice && (
+            <div className="account-status" role="status" style={{ marginBottom: '1rem' }}>
+              Invitation sent to <strong>{inviteNotice.email}</strong> for{' '}
+              <strong>{inviteNotice.schoolName}</strong>. Link:{' '}
+              <code style={{ wordBreak: 'break-all' }}>{inviteNotice.inviteUrl}</code>
+            </div>
+          )}
+          <WorkspaceTabs
+            label="Institutions and school invitations"
+            views={[
+              {
+                id: 'directory',
+                label: 'Directory',
+                count: records.length,
+                content: (
+                  <WorkspaceTable
+                    label="institutions"
+                    columns={[
+                      'Institution',
+                      'Type',
+                      'Principal / Coordinator',
+                      'Portal / MOU',
+                      'Status',
+                      'Action',
+                    ]}
+                    actions={
+                      <>
+                        <label className="workspace-status-filter">
+                          <span className="sr-only">Filter by type</span>
+                          <select
+                            aria-label="Filter by type"
+                            value={typeFilter}
+                            onChange={(e) =>
+                              setTypeFilter(e.target.value as 'all' | 'schools' | 'tertiary')
+                            }
+                          >
+                            <option value="all">All types</option>
+                            <option value="schools">Primary &amp; High schools (IOMAD)</option>
+                            <option value="tertiary">Universities &amp; Hubs</option>
+                          </select>
+                        </label>
+                        <label className="workspace-status-filter">
+                          <span className="sr-only">Filter by status</span>
+                          <select
+                            aria-label="Filter by status"
+                            value={status}
+                            onChange={(e) => setStatus(e.target.value)}
+                          >
+                            <option value="">All statuses</option>
+                            {Array.from(new Set(records.map((entry) => entry.status))).map(
+                              (value) => (
+                                <option key={value} value={value}>
+                                  {value}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                        <Link
+                          className="button button-outline workspace-action"
+                          to="/dashboard/workspace?tab=approvals&view=institutions"
+                        >
+                          Onboarding applications
+                        </Link>
+                        <InviteSchoolAction
+                          baseDomain={baseDomain}
+                          onSent={(created) => {
+                            setInviteNotice(created);
+                            setInviteReloadKey((k) => k + 1);
+                          }}
+                        />
+                        <WorkspaceAction
+                          action="Add institution"
+                          create
+                          submit="Create institution"
+                          save={async (data) => {
+                            const kind = fieldValue(data, 'kind') as InstitutionKind;
+                            const k12 = isK12School(kind);
+                            const domains = k12
+                              ? []
+                              : parseDomainInput(fieldValue(data, 'allowed_domains'));
+                            await laravelWorkspace.addInstitution({
+                              name: fieldValue(data, 'name'),
+                              kind,
+                              agreement_reference:
+                                fieldValue(data, 'agreement_reference') || undefined,
+                              contact_email: fieldValue(data, 'contact_email') || undefined,
+                              contact_phone: fieldValue(data, 'contact_phone') || undefined,
+                              allowed_domains: domains.length ? domains : undefined,
+                              ...(k12
+                                ? {
+                                    iomad_subdomain:
+                                      fieldValue(data, 'iomad_subdomain') || undefined,
+                                    principal_name: fieldValue(data, 'principal_name') || undefined,
+                                    principal_email:
+                                      fieldValue(data, 'principal_email') || undefined,
+                                    principal_phone:
+                                      fieldValue(data, 'principal_phone') || undefined,
+                                  }
+                                : {}),
+                            });
+                            reload();
+                          }}
+                        >
+                          <label>
+                            Name <input name="name" required minLength={2} maxLength={120} />
+                          </label>
+                          <label>
+                            Type
+                            <select
+                              name="kind"
+                              value={createKind}
+                              onChange={(e) => setCreateKind(e.target.value as InstitutionKind)}
+                            >
+                              {Object.entries(kindLabels).map(([id, title]) => (
+                                <option key={id} value={id}>
+                                  {title}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          {isK12School(createKind) ? (
+                            <>
+                              <label>
+                                School subdomain (optional — defaults from school name)
+                                <input
+                                  name="iomad_subdomain"
+                                  maxLength={50}
+                                  placeholder={`e.g. alliance (→ alliance.${baseDomain})`}
+                                />
+                              </label>
+                              <label>
+                                Principal / Headteacher name (optional)
+                                <input name="principal_name" maxLength={120} />
+                              </label>
+                              <label>
+                                Principal email (optional)
+                                <input name="principal_email" type="email" maxLength={254} />
+                              </label>
+                              <label>
+                                Principal phone (optional)
+                                <input
+                                  name="principal_phone"
+                                  maxLength={40}
+                                  placeholder="0712345678"
+                                />
+                              </label>
+                            </>
+                          ) : (
+                            <label>
+                              Verified student email domains (optional, comma-separated)
+                              <input
+                                name="allowed_domains"
+                                placeholder="e.g. students.kcau.ac.ke, kcau.ac.ke"
+                              />
+                            </label>
+                          )}
+                          <label>
+                            MOU / Agreement reference (optional)
+                            <input name="agreement_reference" maxLength={180} />
+                          </label>
+                          {!isK12School(createKind) && (
+                            <>
+                              <label>
+                                Contact email (optional)
+                                <input name="contact_email" type="email" maxLength={254} />
+                              </label>
+                              <label>
+                                Contact phone (optional)
+                                <input name="contact_phone" maxLength={40} />
+                              </label>
+                            </>
+                          )}
+                        </WorkspaceAction>
+                      </>
+                    }
+                    rows={records
+                      .filter((entry) => !status || entry.status === status)
+                      .filter((entry) => {
+                        if (typeFilter === 'schools') return isK12School(entry.kind);
+                        if (typeFilter === 'tertiary') return !isK12School(entry.kind);
+                        return true;
+                      })
+                      .map((entry) => {
+                        const k12 = isK12School(entry.kind);
+                        return {
+                          id: entry.slug,
+                          search: [
+                            entry.name,
+                            kindLabels[entry.kind],
+                            entry.status,
+                            entry.administrator,
+                            entry.principal_name,
+                            entry.iomad_hostname,
+                          ]
+                            .filter(Boolean)
+                            .join(' '),
+                          cells: [
+                            entry.name,
+                            kindLabels[entry.kind],
+                            k12
+                              ? entry.principal_name || 'Not added yet'
+                              : (entry.administrator ?? 'Unassigned'),
+                            k12 ? (
+                              <>
+                                {entry.iomad_portal_url && entry.iomad_company_id ? (
+                                  <div>
+                                    <a
+                                      href={entry.iomad_portal_url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      {entry.iomad_hostname || entry.iomad_subdomain}{' '}
+                                      <ExternalLink size={12} aria-hidden="true" />
+                                    </a>
+                                  </div>
+                                ) : (
+                                  <div className="workspace-detail-copy">
+                                    {entry.iomad_hostname || 'Not provisioned'}
+                                  </div>
+                                )}
+                                <div className="workspace-detail-copy">
+                                  MOU PDFs: {entry.agreements}
+                                </div>
+                              </>
+                            ) : (
+                              `${entry.agreements} agreement${entry.agreements === 1 ? '' : 's'}`
+                            ),
+                            <InstitutionStatus status={entry.status} />,
+                            <Link to={href + '&record=' + encodeURIComponent(entry.slug)}>
+                              {k12 ? 'Manage school' : 'Manage institution'}
+                            </Link>,
+                          ],
+                        };
+                      })}
+                  />
+                ),
+              },
+              {
+                id: 'school-invites',
+                label: 'School invitations',
+                content: (
+                  <SchoolInvitationsTable baseDomain={baseDomain} reloadKey={inviteReloadKey} />
+                ),
+              },
+            ]}
           />
         </>
       )}
@@ -246,86 +423,6 @@ function InstitutionStaff({ slug, changed }: { slug: string; changed: () => void
   );
 }
 
-function SchoolRecords({ slug, teams, portal }: { slug: string; teams?: boolean; portal: string }) {
-  const load = useCallback(
-    (signal: AbortSignal) => schoolRepository.directory(slug, signal),
-    [slug],
-  );
-  const students = useWorkspaceRecords(load, !teams);
-  const ventures = useWorkspaceRecords(laravelWorkspace.institutionVentures, !!teams);
-  if (teams)
-    return (
-      <>
-        <RecordsFeedback error={ventures.error} loading={!ventures.records} />
-        {ventures.records && (
-          <WorkspaceTable
-            label="team ventures"
-            columns={['Venture', 'Cohort', 'Sector', 'Action']}
-            rows={ventures.records
-              .filter((v) => v.slug === slug)
-              .map((v) => ({
-                id: String(v.id),
-                search: [v.name, v.sector, v.cohort].join(' '),
-                cells: [
-                  v.name,
-                  v.cohort,
-                  v.sector,
-                  <Link to={portal + '&cohort=' + v.cohort_id + '&section=teams'}>View</Link>,
-                ],
-              }))}
-          />
-        )}
-      </>
-    );
-  return (
-    <>
-      <RecordsFeedback error={students.error} loading={!students.records} />
-      {students.records && (
-        <WorkspaceTable
-          label="students"
-          columns={['Student', 'Admission number', 'Grade or form', 'Gender', 'Age']}
-          exportName={slug + '-students.csv'}
-          rows={students.records.students.map((s) => ({
-            id: String(s.id),
-            search: [s.name, s.reference, s.grade].join(' '),
-            cells: [s.name, s.reference, s.grade, s.gender, s.age],
-          }))}
-        />
-      )}
-    </>
-  );
-}
-function SchoolCohortResults({ slug, portal }: { slug: string; portal: string }) {
-  const load = useCallback(
-    (signal: AbortSignal) => schoolRepository.directory(slug, signal),
-    [slug],
-  );
-  const { records, error } = useWorkspaceRecords(load);
-  return (
-    <>
-      <RecordsFeedback error={error} loading={!records} />
-      {records && (
-        <WorkspaceTable
-          label="cohort results"
-          columns={['Cohort', 'Starts', 'Ends', 'Actions']}
-          rows={records.cohorts.map((c) => ({
-            id: String(c.id),
-            search: [c.name, c.starts_on, c.ends_on].join(' '),
-            cells: [
-              c.name,
-              c.starts_on,
-              c.ends_on,
-              <div className="workspace-row-actions">
-                <Link to={portal + '&cohort=' + c.id + '&section=results'}>Results</Link>
-                <Link to={portal + '&cohort=' + c.id + '&section=certificates'}>Certificates</Link>
-              </div>,
-            ],
-          }))}
-        />
-      )}
-    </>
-  );
-}
 function InstitutionRecordView({
   entry,
   reload,
@@ -334,7 +431,6 @@ function InstitutionRecordView({
   reload: () => void;
 }) {
   const reference = entry.agreement_reference;
-  const portal = '/dashboard/workspace?tab=school&institution=' + encodeURIComponent(entry.slug);
   const load = useCallback(
     (signal: AbortSignal) => laravelWorkspace.institution(entry.slug, signal),
     [entry.slug],
@@ -347,12 +443,6 @@ function InstitutionRecordView({
   const [recordCohortFilter, setRecordCohortFilter] = useState('');
   const noData = <p>Available once this institution is active.</p>;
   const feedback = <RecordsFeedback error={error} loading={records === null} />;
-  const scopeNote =
-    entry.kind === 'high-school' && entry.status === 'active' ? (
-      <p>
-        <Link to={portal}>Open the school portal</Link> for group programmes and results.
-      </p>
-    ) : null;
   const rows = (entries: string[][]) =>
     entries.map(([field = '', value = '']) => ({
       id: field,
@@ -486,41 +576,31 @@ function InstitutionRecordView({
               <InstitutionAgreements school={entry} slug={entry.slug} reference={reference} admin />
             ),
           },
-          ...(entry.kind !== 'high-school'
-            ? [
-                {
-                  id: 'cohorts',
-                  label: 'Cohorts',
-                  count: records?.cohorts?.length,
-                  content:
-                    entry.status !== 'active' ? (
-                      noData
-                    ) : (
-                      <InstitutionCohortManager
-                        slug={entry.slug}
-                        onChanged={() => {
-                          reloadPortal();
-                          reload();
-                        }}
-                      />
-                    ),
-                },
-              ]
-            : []),
+          {
+            id: 'cohorts',
+            label: 'Cohorts',
+            count: records?.cohorts?.length,
+            content:
+              entry.status !== 'active' ? (
+                noData
+              ) : (
+                <InstitutionCohortManager
+                  slug={entry.slug}
+                  onChanged={() => {
+                    reloadPortal();
+                    reload();
+                  }}
+                />
+              ),
+          },
           {
             id: 'students',
             label: 'Students',
-            count:
-              entry.kind !== 'high-school' && records
-                ? records.members.length
-                : entry.students_count,
+            count: records ? records.members.length : entry.students_count,
             content: (
               <>
-                {scopeNote}
                 {entry.status !== 'active' ? (
                   noData
-                ) : entry.kind === 'high-school' ? (
-                  <SchoolRecords slug={entry.slug} portal={portal} />
                 ) : records ? (
                   <WorkspaceTable
                     label="students"
@@ -540,17 +620,11 @@ function InstitutionRecordView({
           {
             id: 'ventures-products',
             label: 'Ventures & products',
-            count:
-              entry.kind !== 'high-school' && records
-                ? records.ventures.length
-                : entry.ventures_count,
+            count: records ? records.ventures.length : entry.ventures_count,
             content: (
               <>
-                {scopeNote}
                 {entry.status !== 'active' ? (
                   noData
-                ) : entry.kind === 'high-school' ? (
-                  <SchoolRecords slug={entry.slug} portal={portal} teams />
                 ) : records ? (
                   <WorkspaceTable
                     label="ventures"
@@ -605,17 +679,11 @@ function InstitutionRecordView({
           {
             id: 'results-certificates',
             label: 'Results & Certificates',
-            count:
-              entry.kind !== 'high-school' && records
-                ? records.credentials.length
-                : entry.results_count,
+            count: records ? records.credentials.length : entry.results_count,
             content: (
               <>
-                {scopeNote}
                 {entry.status !== 'active' ? (
                   noData
-                ) : entry.kind === 'high-school' ? (
-                  <SchoolCohortResults slug={entry.slug} portal={portal} />
                 ) : records ? (
                   <WorkspaceTable
                     label="issued credentials"
@@ -672,10 +740,26 @@ export function InstitutionPortal({
     <>
       <h2>{name}</h2>
       <RecordsFeedback error={error} loading={records === null} />
-      {records && kind === 'high-school' && (
-        <SchoolPortal name={name} slug={slug} agreement={records.agreement} admin={admin} />
+      {records && isK12School(kind) && (
+        <div className="profile-panel" style={{ marginBottom: '1rem' }}>
+          <p>
+            <strong>{name}</strong> operates on its dedicated IOMAD school portal for holiday
+            homework, teachers, department managers, and student Admission No. + Parent Phone
+            logins.
+          </p>
+          {admin && (
+            <p>
+              <Link
+                className="button"
+                to={'/dashboard/workspace?tab=institutions&record=' + encodeURIComponent(slug)}
+              >
+                Manage school, MOU &amp; IOMAD setup
+              </Link>
+            </p>
+          )}
+        </div>
       )}
-      {records && kind !== 'high-school' && params.get('view') === 'finance' && (
+      {records && !isK12School(kind) && params.get('view') === 'finance' && (
         <WorkspaceTable
           label="venture payments and certificates"
           columns={['Member', 'Venture', 'Certificate fees', 'Certificates issued']}
@@ -699,7 +783,7 @@ export function InstitutionPortal({
           })}
         />
       )}
-      {records && kind !== 'high-school' && params.get('view') !== 'finance' && (
+      {records && !isK12School(kind) && params.get('view') !== 'finance' && (
         <WorkspaceTabs
           label="Institution portal"
           views={[
