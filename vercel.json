@@ -10,6 +10,17 @@
     { "source": "/sitemap.xml", "destination": "https://api.feiso.me/sitemap.xml" },
     { "source": "/robots.txt", "destination": "https://api.feiso.me/robots.txt" },
     { "source": "/up", "destination": "https://api.feiso.me/up" },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|pinterest|skypeuripreview|applebot|googlebot|bingbot|meta-externalagent|embedly|vkshare|redditbot|quora|outbrain|bitlybot|rogerbot|w3c_validator).*"
+        }
+      ],
+      "destination": "https://api.feiso.me/:path*"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

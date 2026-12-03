@@ -2,11 +2,117 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 class FrontendRoutesTest extends TestCase
 {
+    use RefreshDatabase;
+
+    public function test_social_link_previews_use_opportunity_cover_photo_and_team_member_profile_pic(): void
+    {
+        $originalPublicPath = public_path();
+        $fixture = storage_path('framework/testing/frontend-og-'.bin2hex(random_bytes(8)));
+        File::ensureDirectoryExists($fixture.'/ui');
+        File::put(
+            $fixture.'/ui/index.html',
+            '<!doctype html><html><head><title>YERH</title><meta name="description" content="base"><meta property="og:image" content="https://feiso.me/media/yerh-logo.png" /><meta name="twitter:image" content="https://feiso.me/media/yerh-logo.png" /></head><body><div id="root"></div></body></html>',
+        );
+        $this->app->usePublicPath($fixture);
+
+        try {
+            $oppMediaUuid = '11111111-2222-3333-4444-555555555555';
+            $teamMediaUuid = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+            $now = now();
+
+            DB::table('cms_media')->insert([
+                [
+                    'uuid' => $oppMediaUuid,
+                    'disk' => 'local',
+                    'path' => 'cms/opp.jpg',
+                    'original_name' => 'opp.jpg',
+                    'mime_type' => 'image/jpeg',
+                    'size_bytes' => 12345,
+                    'width' => 1200,
+                    'height' => 630,
+                    'alt_text' => 'KCJF Cover',
+                    'folder' => 'opportunities',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ],
+                [
+                    'uuid' => $teamMediaUuid,
+                    'disk' => 'local',
+                    'path' => 'cms/feiswal.jpg',
+                    'original_name' => 'feiswal.jpg',
+                    'mime_type' => 'image/jpeg',
+                    'size_bytes' => 12345,
+                    'width' => 800,
+                    'height' => 800,
+                    'alt_text' => 'Feiswal Dindi Onyango',
+                    'folder' => 'team',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ],
+            ]);
+
+            DB::table('engagement_opportunities')->insert([
+                'slug' => 'kcjf-grant',
+                'title' => 'Kenya Catalytic Jobs Fund',
+                'category' => 'Grant',
+                'sector' => 'Enterprise',
+                'organiser' => 'KCJF Kenya',
+                'summary' => 'Catalytic funding for job-creating youth ventures.',
+                'description' => 'Catalytic funding for job-creating youth ventures across Kenya.',
+                'image' => '/api/v1/cms/media/'.$oppMediaUuid,
+                'status' => 'published',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            DB::table('cms_documents')->insert([
+                'section' => 'team',
+                'published_payload' => json_encode([
+                    'members' => [[
+                        'id' => 'feiswal-dindi-onyango',
+                        'name' => 'Feiswal Dindi Onyango',
+                        'role' => 'Chief Executive Officer (CEO)',
+                        'positioning' => 'Founder-CEO & Software Engineer',
+                        'bio' => 'Leading Your Education Resource Hub.',
+                        'image' => '/api/v1/cms/media/'.$teamMediaUuid,
+                        'linkedinUrl' => 'https://www.linkedin.com/in/feiswal-dindi-onyango/',
+                        'hidden' => false,
+                        'vacant' => false,
+                    ]],
+                ], JSON_THROW_ON_ERROR),
+                'published_version' => 1,
+                'published_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $oppHtml = $this->get('/opportunities/kcjf-grant')->assertOk()->getContent();
+            $this->assertStringContainsString('/api/v1/cms/media/'.$oppMediaUuid, $oppHtml);
+            $this->assertStringNotContainsString('https://feiso.me/media/yerh-logo.png', $oppHtml);
+            $this->assertSame(1, substr_count($oppHtml, 'property="og:image"'));
+            $this->assertStringContainsString('property="og:image:width" content="1200"', $oppHtml);
+
+            foreach (['/about/team/feiswal-dindi-onyango', '/team/feiswal-dindi-onyango'] as $teamPath) {
+                $teamHtml = $this->get($teamPath)->assertOk()->getContent();
+                $this->assertStringContainsString('/api/v1/cms/media/'.$teamMediaUuid, $teamHtml);
+                $this->assertStringNotContainsString('https://feiso.me/media/yerh-logo.png', $teamHtml);
+                $this->assertSame(1, substr_count($teamHtml, 'property="og:image"'));
+                $this->assertStringContainsString('property="og:type" content="profile"', $teamHtml);
+                $this->assertStringContainsString('Feiswal Dindi Onyango', $teamHtml);
+            }
+        } finally {
+            $this->app->usePublicPath($originalPublicPath);
+            File::deleteDirectory($fixture);
+        }
+    }
+
     public function test_spa_routes_use_the_built_entry_and_api_routes_stay_separate(): void
     {
         $originalPublicPath = public_path();

@@ -10,6 +10,16 @@ import { SiteLoader } from '../shared/SiteLoader';
 const CATALOG_CACHE_KEY = 'yerh.catalog.cache.v1';
 const VISIBILITY_REFRESH_COOLDOWN_MS = 180_000;
 
+function clearStaleCatalogCache(): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(CATALOG_CACHE_KEY);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 function readCachedCatalog(): Catalog | null {
   try {
     if (typeof sessionStorage === 'undefined') return null;
@@ -76,11 +86,18 @@ export function ContentProvider({
   children: ReactNode;
   repository?: ContentRepository;
 }) {
-  const usesCacheableRepo =
-    repository === localContentRepository || repository === laravelContentRepository;
-  const [catalog, setCatalog] = useState<Catalog | null>(() =>
-    usesCacheableRepo ? readCachedCatalog() : null,
-  );
+  // Only pre-hydrate from sessionStorage for static demo fixtures.
+  // In live Laravel mode, always wait for the live CMS payload on full reload so
+  // sections hidden in Visual CMS Studio never flash briefly before disappearing.
+  const isLiveCmsRepo = repository === laravelContentRepository;
+  const usesCacheableRepo = repository === localContentRepository;
+  const [catalog, setCatalog] = useState<Catalog | null>(() => {
+    if (isLiveCmsRepo) {
+      clearStaleCatalogCache();
+      return null;
+    }
+    return usesCacheableRepo ? readCachedCatalog() : null;
+  });
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const lastFetchedRef = useRef<number>(0);

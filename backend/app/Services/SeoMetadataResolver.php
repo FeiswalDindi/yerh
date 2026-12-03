@@ -12,7 +12,7 @@ final class SeoMetadataResolver
 {
     private const SITE_NAME = 'Your Education Resource Hub (YERH)';
 
-    private const DEFAULT_IMAGE = '/ui/media/be-part-of-the-team-3382b8d1.webp';
+    private const DEFAULT_IMAGE = '/media/yerh-logo.png';
 
     /**
      * Resolve per-route SEO metadata, canonical URL, Open Graph tags, JSON-LD, and crawlable summary.
@@ -85,6 +85,13 @@ final class SeoMetadataResolver
             }
         }
 
+        if (preg_match('#^/(?:about/)?team/([^/]+)$#i', $path, $m)) {
+            $resolved = $this->resolveTeamMember($baseUrl, urldecode($m[1]));
+            if ($resolved !== null) {
+                return $resolved;
+            }
+        }
+
         if (preg_match('#^/groups/([^/]+)$#', $path, $m)) {
             $resolved = $this->resolveGroup($baseUrl, urldecode($m[1]));
             if ($resolved !== null) {
@@ -133,14 +140,18 @@ final class SeoMetadataResolver
         $robots = e($meta['robots']);
         $ogType = e($meta['og_type']);
         $image = e($meta['image']);
+        $imageAlt = e((string) ($meta['image_alt'] ?? $meta['title']));
+        $imageType = isset($meta['image_type']) && $meta['image_type'] !== '' ? e((string) $meta['image_type']) : '';
+        $imageWidth = isset($meta['image_width']) && (int) $meta['image_width'] > 0 ? (int) $meta['image_width'] : 0;
+        $imageHeight = isset($meta['image_height']) && (int) $meta['image_height'] > 0 ? (int) $meta['image_height'] : 0;
         $siteName = e(self::SITE_NAME);
 
-        // Replace existing <title> and <meta name="description"> to prevent duplicate tags
+        // Replace existing <title> and strip static SEO/Open Graph/Twitter tags so social crawlers never read stale defaults first
         if (preg_match('/<title>.*?<\/title>/is', $html)) {
             $html = preg_replace('/<title>.*?<\/title>/is', "<title>{$title}</title>", $html, 1) ?? $html;
         }
-        $html = preg_replace('/<meta\s+name=["\']description["\'][^>]*>\s*/is', '', $html) ?? $html;
-        $html = preg_replace('/<meta\s+name=["\']robots["\'][^>]*>\s*/is', '', $html) ?? $html;
+        $html = preg_replace('/<meta\s+name=["\'](?:description|keywords|robots|twitter:[^"\']+)["\'][^>]*>\s*/is', '', $html) ?? $html;
+        $html = preg_replace('/<meta\s+property=["\']og:[^"\']+["\'][^>]*>\s*/is', '', $html) ?? $html;
         $html = preg_replace('/<link\s+rel=["\']canonical["\'][^>]*>\s*/is', '', $html) ?? $html;
 
         $tags = [
@@ -154,11 +165,23 @@ final class SeoMetadataResolver
             "<meta property=\"og:description\" content=\"{$description}\" />",
             "<meta property=\"og:url\" content=\"{$canonical}\" />",
             "<meta property=\"og:image\" content=\"{$image}\" />",
-            '<meta name="twitter:card" content="summary_large_image" />',
-            "<meta name=\"twitter:title\" content=\"{$title}\" />",
-            "<meta name=\"twitter:description\" content=\"{$description}\" />",
-            "<meta name=\"twitter:image\" content=\"{$image}\" />",
         ];
+        if (str_starts_with((string) $meta['image'], 'https://')) {
+            $tags[] = "<meta property=\"og:image:secure_url\" content=\"{$image}\" />";
+        }
+        if ($imageType !== '') {
+            $tags[] = "<meta property=\"og:image:type\" content=\"{$imageType}\" />";
+        }
+        if ($imageWidth > 0 && $imageHeight > 0) {
+            $tags[] = "<meta property=\"og:image:width\" content=\"{$imageWidth}\" />";
+            $tags[] = "<meta property=\"og:image:height\" content=\"{$imageHeight}\" />";
+        }
+        $tags[] = "<meta property=\"og:image:alt\" content=\"{$imageAlt}\" />";
+        $tags[] = '<meta name="twitter:card" content="summary_large_image" />';
+        $tags[] = "<meta name=\"twitter:title\" content=\"{$title}\" />";
+        $tags[] = "<meta name=\"twitter:description\" content=\"{$description}\" />";
+        $tags[] = "<meta name=\"twitter:image\" content=\"{$image}\" />";
+        $tags[] = "<meta name=\"twitter:image:alt\" content=\"{$imageAlt}\" />";
 
         foreach ($meta['json_ld'] as $schema) {
             $json = json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -483,15 +506,18 @@ final class SeoMetadataResolver
             }
             $sector = $opp->sector ?? $opp->category ?? 'Entrepreneurship';
             $title = "{$opp->title} — {$opp->category} Opportunity | YERH";
-            $description = Str::limit(trim((string) $opp->description), 160);
+            $rawSummary = trim(strip_tags((string) ($opp->summary ?: $opp->description)));
+            $description = Str::limit(preg_replace('/\s+/', ' ', $rawSummary) ?: $opp->title, 160);
             $path = '/opportunities/'.rawurlencode($opp->slug);
+            $coverImage = trim((string) ($opp->image ?? ''));
 
             return $this->finalize($baseUrl, $path, [
                 'title' => $title,
                 'heading' => $opp->title,
                 'description' => $description,
                 'keywords' => "{$opp->title}, {$opp->organiser}, {$sector}, {$opp->category}, YERH opportunities",
-                'image' => $opp->image ?? self::DEFAULT_IMAGE,
+                'image' => $coverImage !== '' ? $coverImage : self::DEFAULT_IMAGE,
+                'image_alt' => trim("{$opp->title} — {$opp->organiser}", ' —'),
                 'json_ld' => [
                     $this->webPageJsonLd($baseUrl, $path, $title, $description),
                     $this->breadcrumbsForPath($baseUrl, $path, $opp->title),
@@ -647,6 +673,101 @@ final class SeoMetadataResolver
         }
     }
 
+    private function resolveTeamMember(string $baseUrl, string $memberId): ?array
+    {
+        try {
+            $members = $this->loadPublishedTeamMembers();
+            $needle = strtolower(trim($memberId));
+            $member = null;
+            foreach ($members as $entry) {
+                if (! is_array($entry) || ! empty($entry['hidden'])) {
+                    continue;
+                }
+                if (strtolower((string) ($entry['id'] ?? '')) === $needle) {
+                    $member = $entry;
+                    break;
+                }
+            }
+            if ($member === null) {
+                return null;
+            }
+
+            $vacant = ! empty($member['vacant']);
+            $name = trim((string) ($member['name'] ?? ''));
+            $role = trim((string) ($member['role'] ?? ''));
+            $displayName = $vacant ? ($role !== '' ? $role : $name) : ($name !== '' ? $name : $role);
+            $displayRole = $vacant ? 'Open Executive Role' : $role;
+            $title = $displayRole !== '' && strcasecmp($displayName, $displayRole) !== 0
+                ? "{$displayName} — {$displayRole} | YERH Team"
+                : "{$displayName} | YERH Team";
+            $rawDesc = trim((string) ($member['positioning'] ?: ($member['bio'] ?? '')));
+            $description = Str::limit(preg_replace('/\s+/', ' ', strip_tags($rawDesc)) ?: $title, 160);
+            $path = '/about/team/'.rawurlencode((string) $member['id']);
+            $profileImage = ! $vacant ? trim((string) ($member['image'] ?? '')) : '';
+            $image = $profileImage !== '' ? $profileImage : self::DEFAULT_IMAGE;
+
+            $personSchema = [
+                '@context' => 'https://schema.org',
+                '@type' => 'Person',
+                'name' => $displayName,
+                'jobTitle' => $displayRole,
+                'description' => $description,
+                'url' => $baseUrl.$path,
+                'image' => $this->absoluteUrl($baseUrl, $image),
+                'worksFor' => [
+                    '@type' => 'Organization',
+                    'name' => self::SITE_NAME,
+                    'url' => $baseUrl.'/',
+                ],
+            ];
+            if (! empty($member['linkedinUrl']) && is_string($member['linkedinUrl'])) {
+                $personSchema['sameAs'] = [$member['linkedinUrl']];
+            }
+
+            return $this->finalize($baseUrl, $path, [
+                'title' => $title,
+                'heading' => $displayName,
+                'description' => $description,
+                'keywords' => "{$displayName}, {$displayRole}, YERH team, Your Education Resource Hub",
+                'og_type' => 'profile',
+                'image' => $image,
+                'image_alt' => $displayRole !== '' ? "{$displayName} — {$displayRole}" : $displayName,
+                'json_ld' => [
+                    $personSchema,
+                    $this->breadcrumbsForPath($baseUrl, $path, $displayName),
+                ],
+            ]);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function loadPublishedTeamMembers(): array
+    {
+        if (Schema::hasTable('cms_documents')) {
+            $doc = DB::table('cms_documents')->where('section', 'team')->first(['published_payload']);
+            if ($doc && ! empty($doc->published_payload)) {
+                $decoded = json_decode((string) $doc->published_payload, true);
+                if (is_array($decoded['members'] ?? null)) {
+                    return $decoded['members'];
+                }
+            }
+        }
+
+        $fallback = database_path('seeders/data/team.json');
+        if (is_file($fallback)) {
+            $decoded = json_decode((string) file_get_contents($fallback), true);
+            if (is_array($decoded['members'] ?? null)) {
+                return $decoded['members'];
+            }
+        }
+
+        return [];
+    }
+
     private function resolveGroup(string $baseUrl, string $slug): ?array
     {
         try {
@@ -716,7 +837,7 @@ final class SeoMetadataResolver
                 'name' => self::SITE_NAME,
                 'alternateName' => ['YERH', 'YERH Kenya', 'YERH LMS'],
                 'url' => $baseUrl.'/',
-                'logo' => $baseUrl.'/ui/media/yerh-wordmark.webp',
+                'logo' => $baseUrl.'/media/yerh-wordmark.webp',
                 'address' => [
                     '@type' => 'PostalAddress',
                     'addressLocality' => 'Nairobi',
@@ -895,7 +1016,9 @@ final class SeoMetadataResolver
     private function finalize(string $baseUrl, string $path, array $data): array
     {
         $canonical = $baseUrl.($path === '/' ? '/' : $path);
-        $image = $this->absoluteUrl($baseUrl, (string) ($data['image'] ?? self::DEFAULT_IMAGE));
+        $rawImage = (string) ($data['image'] ?? self::DEFAULT_IMAGE);
+        $image = $this->absoluteUrl($baseUrl, $rawImage);
+        $mediaMeta = $this->resolveCmsMediaMeta($rawImage);
 
         return [
             'title' => (string) ($data['title'] ?? self::SITE_NAME),
@@ -905,6 +1028,10 @@ final class SeoMetadataResolver
             'robots' => (string) ($data['robots'] ?? 'index, follow'),
             'og_type' => (string) ($data['og_type'] ?? 'website'),
             'image' => $image,
+            'image_alt' => (string) ($data['image_alt'] ?? $data['title'] ?? self::SITE_NAME),
+            'image_type' => $mediaMeta['mime_type'],
+            'image_width' => $mediaMeta['width'],
+            'image_height' => $mediaMeta['height'],
             'heading' => (string) ($data['heading'] ?? $data['title'] ?? self::SITE_NAME),
             'json_ld' => is_array($data['json_ld'] ?? null) ? $data['json_ld'] : [],
             'noscript_links' => [
@@ -923,13 +1050,48 @@ final class SeoMetadataResolver
         ];
     }
 
+    /**
+     * @return array{mime_type: string, width: int, height: int}
+     */
+    private function resolveCmsMediaMeta(string $asset): array
+    {
+        if (preg_match('#/api/v1/cms/media/([0-9a-f-]{36})#i', $asset, $m)) {
+            try {
+                if (Schema::hasTable('cms_media')) {
+                    $row = DB::table('cms_media')
+                        ->where('uuid', strtolower($m[1]))
+                        ->first(['mime_type', 'width', 'height']);
+                    if ($row) {
+                        return [
+                            'mime_type' => (string) ($row->mime_type ?? ''),
+                            'width' => (int) ($row->width ?? 0),
+                            'height' => (int) ($row->height ?? 0),
+                        ];
+                    }
+                }
+            } catch (Throwable) {
+                // Ignore metadata lookup errors.
+            }
+        }
+
+        $lower = strtolower(parse_url($asset, PHP_URL_PATH) ?: $asset);
+        $mime = match (true) {
+            str_ends_with($lower, '.png') => 'image/png',
+            str_ends_with($lower, '.jpg'), str_ends_with($lower, '.jpeg') => 'image/jpeg',
+            str_ends_with($lower, '.webp') => 'image/webp',
+            default => '',
+        };
+
+        return ['mime_type' => $mime, 'width' => 0, 'height' => 0];
+    }
+
     private function absoluteUrl(string $baseUrl, string $asset): string
     {
         if (preg_match('#^https?://#i', $asset)) {
             return $asset;
         }
-        if (str_starts_with($asset, '/media/')) {
-            return $baseUrl.'/ui'.$asset;
+        if (str_starts_with($asset, '/ui/media/')) {
+            return $baseUrl.substr($asset, 3);
         }
 
         return $baseUrl.'/'.ltrim($asset, '/');
