@@ -287,6 +287,82 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     }
     .links a { color: #192c57; font-weight: 600; text-decoration: none; }
     .links a:hover { text-decoration: underline; }
+    .yerh-login-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: grid;
+      place-items: center;
+      background: rgba(246, 247, 251, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 180ms ease, visibility 180ms ease;
+    }
+    .yerh-login-loader.is-active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .yerh-login-loader__stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+    .yerh-login-loader__wait {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #192c57;
+    }
+    .yerh-login-loader__emblem {
+      position: relative;
+      display: grid;
+      width: 108px;
+      aspect-ratio: 1;
+      place-items: center;
+      isolation: isolate;
+    }
+    .yerh-login-loader__emblem::before,
+    .yerh-login-loader__emblem::after {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      border-radius: 50%;
+      content: "";
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+    }
+    .yerh-login-loader__emblem::before {
+      background: conic-gradient(transparent 2deg, #215fc9 23deg, #8cc6ff 32deg, transparent 52deg 108deg, #cbae2d 125deg, #ffe296 135deg, transparent 157deg);
+      animation: yerh-login-orbit 2.1s linear infinite;
+    }
+    .yerh-login-loader__emblem::after {
+      inset: 6px;
+      background: conic-gradient(from 215deg, transparent 5deg, #e32938 34deg, #ff918a 42deg, transparent 59deg);
+      animation: yerh-login-orbit 1.45s linear reverse infinite;
+    }
+    .yerh-login-loader__emblem img {
+      display: block;
+      width: 72%;
+      height: auto;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 8px 26px rgba(25, 44, 87, 0.22);
+      animation: yerh-login-bounce 1.55s cubic-bezier(0.45, 0, 0.28, 1) infinite;
+    }
+    @keyframes yerh-login-orbit { to { transform: rotate(360deg); } }
+    @keyframes yerh-login-bounce {
+      0%, 100% { transform: translateY(5px) scale(0.9); }
+      50% { transform: translateY(-8px) scale(1.09); }
+      72% { transform: translateY(1px) scale(0.97); }
+      86% { transform: translateY(-2px) scale(1); }
+    }
     @media (max-width: 760px) {
       .shell { grid-template-columns: 1fr; }
       .hero { min-height: 190px; padding: 22px 20px; }
@@ -388,22 +464,47 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
       <?php endif; ?>
     </section>
   </main>
+  <div id="yerh-login-loader" class="yerh-login-loader" role="status" aria-live="polite" aria-hidden="true">
+    <div class="yerh-login-loader__stack">
+      <p class="yerh-login-loader__wait">Please Wait…</p>
+      <span class="yerh-login-loader__emblem" aria-hidden="true">
+        <?php if ($hasLogo): ?>
+          <img src="<?php echo s($pixUrl . '/yerh-logo-224.webp'); ?>" width="80" height="80" alt="">
+        <?php endif; ?>
+      </span>
+    </div>
+  </div>
   <script>
     (function () {
       var input = document.getElementById('yerh-password');
       var btn = document.getElementById('yerh-pw-toggle');
       var iconShow = document.getElementById('yerh-eye-show');
       var iconHide = document.getElementById('yerh-eye-hide');
-      if (!input || !btn) return;
-      btn.addEventListener('click', function () {
-        var showing = input.type === 'text';
-        input.type = showing ? 'password' : 'text';
-        btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
-        btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
-        if (iconShow) iconShow.style.display = showing ? 'block' : 'none';
-        if (iconHide) iconHide.style.display = showing ? 'none' : 'block';
-        input.focus();
-      });
+      if (input && btn) {
+        btn.addEventListener('click', function () {
+          var showing = input.type === 'text';
+          input.type = showing ? 'password' : 'text';
+          btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+          btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+          if (iconShow) iconShow.style.display = showing ? 'block' : 'none';
+          if (iconHide) iconHide.style.display = showing ? 'none' : 'block';
+          input.focus();
+        });
+      }
+      var form = document.querySelector('form');
+      var loader = document.getElementById('yerh-login-loader');
+      if (form && loader) {
+        form.addEventListener('submit', function () {
+          loader.classList.add('is-active');
+          loader.setAttribute('aria-hidden', 'false');
+        });
+        window.addEventListener('pageshow', function (ev) {
+          if (ev.persisted) {
+            loader.classList.remove('is-active');
+            loader.setAttribute('aria-hidden', 'true');
+          }
+        });
+      }
     })();
   </script>
 </body>
