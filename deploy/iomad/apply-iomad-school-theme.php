@@ -41,18 +41,110 @@ $scss = <<<'SCSS'
 .navbar.fixed-top {
   background-color: #192c57 !important;
   border-bottom: 3px solid #cbae2d !important;
+  color: #ffffff !important;
 }
 .navbar.fixed-top .nav-link,
 .navbar.fixed-top .navbar-brand,
+.navbar.fixed-top .navbar-text,
 .navbar.fixed-top .icon,
 .navbar.fixed-top .dropdown-toggle,
-.navbar.fixed-top .usertext {
+.navbar.fixed-top .usertext,
+.navbar.fixed-top #usernavigation,
+.navbar.fixed-top #usernavigation > *,
+.navbar.fixed-top #usernavigation a:not(.dropdown-item),
+.navbar.fixed-top #usernavigation span:not(.badge):not(.userinitials),
+.navbar.fixed-top #usernavigation label,
+.navbar.fixed-top .editmode-switch-form,
+.navbar.fixed-top .editmode-switch-form label,
+.navbar.fixed-top .popover-region-toggle,
+.navbar.fixed-top .login {
   color: #ffffff !important;
 }
+.navbar.fixed-top .navbar-toggler {
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}
+.navbar.fixed-top .navbar-toggler-icon {
+  filter: brightness(0) invert(1);
+}
+.navbar.fixed-top .divider {
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+.navbar.fixed-top .userinitials {
+  background-color: #ffffff !important;
+  color: #192c57 !important;
+  font-weight: 700;
+}
 .navbar.fixed-top .nav-link.active,
-.navbar.fixed-top .nav-link:hover {
+.navbar.fixed-top .nav-link:hover,
+.navbar.fixed-top #usernavigation a:not(.dropdown-item):hover {
   color: #f3d76d !important;
   border-bottom-color: #cbae2d !important;
+}
+.navbar.fixed-top .companymenu {
+  display: flex;
+  align-items: center;
+  margin-right: 0.5rem;
+}
+.navbar.fixed-top .companymenu .companybutton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 6px;
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(203, 174, 45, 0.5);
+  border-radius: 999px;
+  color: #ffffff !important;
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.navbar.fixed-top .companymenu .companybutton img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  object-fit: contain;
+}
+.navbar.fixed-top .editmode-switch-form .form-check-input:checked {
+  background-color: #cbae2d !important;
+  border-color: #cbae2d !important;
+}
+/* Keep white-surface dropdowns, popovers, and search inputs inside navbar crisp dark-on-white */
+.navbar.fixed-top #usernavigation .dropdown-menu,
+.navbar.fixed-top #usernavigation .popover-region-container,
+.navbar.fixed-top .dropdown-menu,
+.navbar.fixed-top .popover-region-container {
+  color: #1d2125 !important;
+  background-color: #ffffff !important;
+}
+.navbar.fixed-top #usernavigation .dropdown-menu .dropdown-item,
+.navbar.fixed-top #usernavigation .dropdown-menu a,
+.navbar.fixed-top #usernavigation .dropdown-menu span,
+.navbar.fixed-top #usernavigation .dropdown-menu label,
+.navbar.fixed-top #usernavigation .dropdown-menu .icon,
+.navbar.fixed-top #usernavigation .popover-region-container a,
+.navbar.fixed-top #usernavigation .popover-region-container span,
+.navbar.fixed-top #usernavigation .popover-region-container label,
+.navbar.fixed-top #usernavigation .popover-region-container .icon,
+.navbar.fixed-top #usernavigation .popover-region-container h3,
+.navbar.fixed-top .dropdown-menu .dropdown-item,
+.navbar.fixed-top .dropdown-menu a,
+.navbar.fixed-top .dropdown-menu span,
+.navbar.fixed-top .dropdown-menu .icon {
+  color: #1d2125 !important;
+}
+.navbar.fixed-top #usernavigation .dropdown-menu .dropdown-item:hover,
+.navbar.fixed-top #usernavigation .dropdown-menu .dropdown-item:focus,
+.navbar.fixed-top .dropdown-menu .dropdown-item:hover,
+.navbar.fixed-top .dropdown-menu .dropdown-item:focus {
+  background-color: #f1f5f9 !important;
+  color: #192c57 !important;
+}
+.navbar.fixed-top .simplesearchform .form-control {
+  background-color: #ffffff !important;
+  color: #1d2125 !important;
 }
 .btn-primary {
   background-color: #192c57;
