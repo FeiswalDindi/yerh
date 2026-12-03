@@ -1271,9 +1271,37 @@ button:disabled {
 }
 .home-opportunities-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 1.15rem;
   margin-top: 1.25rem;
+}
+.home-opportunities-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-opportunities-grid--single .opportunity-card-link {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.35fr);
+  align-items: stretch;
+}
+.home-opportunities-grid--single .opportunity-card-media {
+  height: 100%;
+  min-height: 220px;
+}
+@media (max-width: 720px) {
+  .home-opportunities-grid--single .opportunity-card-link {
+    grid-template-columns: 1fr;
+  }
+}
+.home-section-empty {
+  padding: 1.5rem 1.35rem;
+  background: var(--yerh-card-surface, #ffffff);
+  border: 1px solid var(--yerh-border, #dce3ef);
+  border-left: 4px solid var(--yerh-gold, #cbae2d);
+  color: var(--yerh-muted, #475569);
+  font-size: 0.95rem;
+}
+.home-section-empty p {
+  margin: 0;
 }
 .sidebar-opportunities-head {
   display: flex;

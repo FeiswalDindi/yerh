@@ -47,9 +47,9 @@ final class EditorialContentController extends Controller
         }, $data['items']);
 
         return response()->json(['data' => $data])
-            ->header('Cache-Control', 'public, max-age=10, s-maxage=45, stale-while-revalidate=300')
-            ->header('CDN-Cache-Control', 'public, max-age=45, stale-while-revalidate=300')
-            ->header('Vercel-CDN-Cache-Control', 'public, max-age=45, stale-while-revalidate=300');
+            ->header('Cache-Control', 'public, max-age=5, s-maxage=15, stale-while-revalidate=30')
+            ->header('CDN-Cache-Control', 'public, max-age=15, stale-while-revalidate=30')
+            ->header('Vercel-CDN-Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
     }
 
     public function index(Request $request): JsonResponse

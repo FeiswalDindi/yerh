@@ -18,7 +18,10 @@ export function OpportunitiesWidget() {
       .opportunitiesByPlacement('homepage_sidebar', controller.signal)
       .then((list) => {
         if (!controller.signal.aborted) {
-          setItems(list.filter((item) => item.open).slice(0, 3));
+          const published = [...list]
+            .filter((item) => item.status === 'published')
+            .sort((a, b) => (a.open === b.open ? b.id - a.id : a.open ? -1 : 1));
+          setItems(published.slice(0, 3));
         }
       })
       .catch(() => {

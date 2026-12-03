@@ -9,7 +9,7 @@ export function Footer({ onTerms }: { onTerms?: () => void }) {
   const { site, media } = useCatalog();
   const footerWordmark =
     media.wordmark === '/media/yerh-wordmark.webp'
-      ? '/media/yerh-wordmark-light.webp'
+      ? '/media/yerh-wordmark-light.webp?v=20261203b'
       : media.wordmark;
   const socialLinks = Object.fromEntries(site.socials.map((s) => [s.label.toLowerCase(), s.href]));
   const footerCta = {

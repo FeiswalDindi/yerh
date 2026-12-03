@@ -99,9 +99,36 @@ export interface CmsPublicPayload {
   liveStats: CmsLiveStats | null;
 }
 
+const CMS_BUST_KEY = 'yerh.cms.bust';
+
+function markCmsPublished(): void {
+  try {
+    sessionStorage.setItem(CMS_BUST_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+function cmsBustQuery(): string {
+  try {
+    const raw = sessionStorage.getItem(CMS_BUST_KEY);
+    if (!raw) return '';
+    const ts = Number(raw);
+    if (Number.isFinite(ts) && Date.now() - ts < 120_000) {
+      return `?_v=${ts}`;
+    }
+    sessionStorage.removeItem(CMS_BUST_KEY);
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+  return '';
+}
+
 export const cmsRepository = {
   async publicPayload(signal?: AbortSignal): Promise<CmsPublicPayload> {
-    return (await laravelRequest<{ data: CmsPublicPayload }>('/cms/public', { signal })).data;
+    return (
+      await laravelRequest<{ data: CmsPublicPayload }>(`/cms/public${cmsBustQuery()}`, { signal })
+    ).data;
   },
 
   async workspace(signal?: AbortSignal): Promise<CmsWorkspaceData> {
@@ -118,12 +145,14 @@ export const cmsRepository = {
   },
 
   async publish(section: CmsSectionKey, payload?: unknown, summary?: string) {
-    return (
+    const result = (
       await laravelRequest<{ data: { section: CmsSectionKey; version: number } }>(
         `/workspace/cms/${section}/publish`,
         { method: 'POST', data: { payload, summary } },
       )
     ).data;
+    markCmsPublished();
+    return result;
   },
 
   async discardDraft(section: CmsSectionKey) {
@@ -135,12 +164,14 @@ export const cmsRepository = {
   },
 
   async restoreRevision(id: number) {
-    return (
+    const result = (
       await laravelRequest<{ data: { section: CmsSectionKey; version: number } }>(
         `/workspace/cms/revisions/${id}/restore`,
         { method: 'POST' },
       )
     ).data;
+    markCmsPublished();
+    return result;
   },
 
   async media(signal?: AbortSignal): Promise<CmsMediaAsset[]> {

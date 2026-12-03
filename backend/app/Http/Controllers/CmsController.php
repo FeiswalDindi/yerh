@@ -14,7 +14,7 @@ final class CmsController extends Controller
 
     private const CACHE_KEY = 'yerh.cms.public.v2';
 
-    public function publicPayload(): JsonResponse
+    public function publicPayload(Request $request): JsonResponse
     {
         $payload = Cache::remember(self::CACHE_KEY, now()->addMinutes(10), function () {
             $docs = DB::table('cms_documents')
@@ -33,10 +33,18 @@ final class CmsController extends Controller
             ];
         });
 
-        return response()->json(['data' => $payload])
-            ->header('Cache-Control', 'public, max-age=10, s-maxage=45, stale-while-revalidate=300')
-            ->header('CDN-Cache-Control', 'public, max-age=45, stale-while-revalidate=300')
-            ->header('Vercel-CDN-Cache-Control', 'public, max-age=45, stale-while-revalidate=300');
+        $response = response()->json(['data' => $payload]);
+        if ($request->filled('_v')) {
+            return $response
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate')
+                ->header('CDN-Cache-Control', 'no-store')
+                ->header('Vercel-CDN-Cache-Control', 'no-store');
+        }
+
+        return $response
+            ->header('Cache-Control', 'public, max-age=5, s-maxage=15, stale-while-revalidate=30')
+            ->header('CDN-Cache-Control', 'public, max-age=15, stale-while-revalidate=30')
+            ->header('Vercel-CDN-Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
     }
 
     public function index(Request $request): JsonResponse

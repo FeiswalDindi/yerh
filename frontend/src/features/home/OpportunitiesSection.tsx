@@ -9,6 +9,16 @@ import {
 } from '../../services/laravel-engagement-repository';
 import { OpportunityCardView } from '../platform/server/OpportunityCardView';
 
+function rankHomepageOpportunities(list: OpportunityRecord[]): OpportunityRecord[] {
+  return [...list]
+    .filter((item) => item.status === 'published')
+    .sort((a, b) => {
+      if (a.open !== b.open) return a.open ? -1 : 1;
+      if (a.featured !== b.featured) return a.featured ? -1 : 1;
+      return b.id - a.id;
+    });
+}
+
 export function OpportunitiesSection() {
   const { homepage } = useCatalog();
   const [items, setItems] = useState<OpportunityRecord[] | null>(null);
@@ -18,9 +28,15 @@ export function OpportunitiesSection() {
     const controller = new AbortController();
     void engagementRepository
       .opportunitiesByPlacement('homepage', controller.signal)
-      .then((list) => {
+      .then(async (list) => {
+        const ranked = rankHomepageOpportunities(list);
+        if (ranked.length > 0) {
+          if (!controller.signal.aborted) setItems(ranked);
+          return;
+        }
+        const fallback = await engagementRepository.opportunities(controller.signal);
         if (!controller.signal.aborted) {
-          setItems(list.filter((item) => item.open));
+          setItems(rankHomepageOpportunities(fallback));
         }
       })
       .catch(() => {
@@ -31,7 +47,7 @@ export function OpportunitiesSection() {
     return () => controller.abort();
   }, []);
 
-  if (!laravelModeEnabled || !items || items.length === 0) {
+  if (!laravelModeEnabled || items === null) {
     return null;
   }
 
@@ -56,11 +72,26 @@ export function OpportunitiesSection() {
         </p>
       )}
 
-      <div className="benefit-grid home-opportunities-grid">
-        {displayed.map((item) => (
-          <OpportunityCardView key={item.id} item={item} />
-        ))}
-      </div>
+      {displayed.length > 0 ? (
+        <div
+          className={
+            displayed.length === 1
+              ? 'benefit-grid home-opportunities-grid home-opportunities-grid--single'
+              : 'benefit-grid home-opportunities-grid'
+          }
+        >
+          {displayed.map((item) => (
+            <OpportunityCardView key={item.id} item={item} />
+          ))}
+        </div>
+      ) : (
+        <div className="home-section-empty">
+          <p>
+            New grants, fellowships, and funding calls will appear here as soon as they are
+            published.
+          </p>
+        </div>
+      )}
 
       <div className="updates-actions-row">
         <Link to="/opportunities" className="button button-navy-outline">
