@@ -30,7 +30,7 @@ function whatsappHref(raw: string, productName: string): string | null {
   const digits = raw.replace(/\D/g, '');
   if (!digits) return null;
   const intl = digits.startsWith('0') && digits.length === 10 ? '254' + digits.slice(1) : digits;
-  const text = `Hello, I am interested in "${productName}" listed on the Youth Entrepreneurship Resource Hub marketplace.`;
+  const text = `Hello, I am interested in "${productName}" listed on the Your Education Resource Hub marketplace.`;
   return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
 }
 

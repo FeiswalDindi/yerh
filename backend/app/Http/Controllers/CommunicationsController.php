@@ -312,7 +312,7 @@ final class CommunicationsController extends Controller
                 'email' => $recipient['email'],
                 'role' => $this->roleLabel($recipient['role']),
                 'institution' => $recipient['institution_name'] ?: ($institution?->name ?: 'Independent'),
-                'platform_name' => 'Youth Entrepreneurship Resource Hub',
+                'platform_name' => 'Your Education Resource Hub',
             ];
 
             $subject = $this->interpolate($data['subject'], $vars);
@@ -414,7 +414,7 @@ final class CommunicationsController extends Controller
             'topic' => $enquiry->topic,
             'role' => 'Member',
             'institution' => 'YERH Community',
-            'platform_name' => 'Youth Entrepreneurship Resource Hub',
+            'platform_name' => 'Your Education Resource Hub',
         ];
 
         $subject = $this->interpolate($data['subject'], $vars);

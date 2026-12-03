@@ -69,7 +69,7 @@ final class CommunicationEmail extends Notification
             $mail->action($this->actionLabel, $target);
         }
 
-        return $mail->salutation("Regards,\nYouth Entrepreneurship Resource Hub");
+        return $mail->salutation("Regards,\nYour Education Resource Hub");
     }
 
     public function toArray(object $notifiable): array

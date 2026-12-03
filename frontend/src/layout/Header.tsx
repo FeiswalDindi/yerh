@@ -275,14 +275,14 @@ export function Header({
               </button>
             )}
 
-            <Link className="reference-brand" to="/" aria-label="Young Entrepreneurship Hub home">
+            <Link className="reference-brand" to="/" aria-label="Your Education Resource Hub home">
               <SmartImage
                 src={
                   media.wordmark === '/media/yerh-wordmark.webp'
-                    ? '/media/yerh-wordmark.webp?v=20261203b'
+                    ? '/media/yerh-wordmark.webp?v=20261203c'
                     : media.wordmark
                 }
-                alt="Young Entrepreneurship Hub"
+                alt="Your Education Resource Hub"
                 className={
                   media.wordmark === '/media/yerh-wordmark.webp'
                     ? 'brand-wordmark-default'
@@ -294,7 +294,7 @@ export function Header({
               />
               {media.wordmark === '/media/yerh-wordmark.webp' && (
                 <SmartImage
-                  src="/media/yerh-wordmark-light.webp?v=20261203b"
+                  src="/media/yerh-wordmark-light.webp?v=20261203c"
                   alt=""
                   aria-hidden="true"
                   className="brand-wordmark-dark"

@@ -48,7 +48,7 @@ export function PolicyPage() {
       <PageIntro
         eyebrow="Privacy"
         title="Your privacy, clearly explained."
-        description="How the Youth Entrepreneurship Resource Hub (YERH) collects, uses, protects, and governs your personal information."
+        description="How the Your Education Resource Hub (YERH) collects, uses, protects, and governs your personal information."
       />
       <section className="container section policy-copy">
         <h2>1. Information we collect</h2>

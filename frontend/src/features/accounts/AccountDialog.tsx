@@ -327,7 +327,7 @@ function AccountForm({
       <header className="account-heading">
         <h2 id="account-title">{title}</h2>
         <p id="account-description">
-          {register ? 'Youth Entrepreneurship Resource Hub.' : 'Access your workspace.'}
+          {register ? 'Your Education Resource Hub.' : 'Access your workspace.'}
         </p>
         {onChangeInstitution && (
           <button type="button" className="account-link" onClick={onChangeInstitution}>

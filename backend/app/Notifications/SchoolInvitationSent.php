@@ -30,7 +30,7 @@ final class SchoolInvitationSent extends Notification
         $mail = (new MailMessage)
             ->subject("Invitation to onboard {$this->schoolName} on YERH Schools")
             ->greeting($greeting)
-            ->line("You have been invited by the Youth Entrepreneurship Resource Hub (YERH) team to onboard {$this->schoolName} ({$levelLabel}) onto our holiday homework and digital learning platform.")
+            ->line("You have been invited by the Your Education Resource Hub (YERH) team to onboard {$this->schoolName} ({$levelLabel}) onto our holiday homework and digital learning platform.")
             ->line('Once onboarded, your school receives its own dedicated portal subdomain where your Principal/Headteacher, Heads of Department, teachers, and students sign in directly — with students logging in using their admission number and parent phone number.');
 
         if ($this->preferredSubdomain) {

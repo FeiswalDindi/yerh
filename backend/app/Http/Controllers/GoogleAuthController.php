@@ -258,7 +258,7 @@ final class GoogleAuthController extends Controller
             if ($isNew && ! $hadRequestedInstitution) {
                 WorkspaceNotifier::notifyUser(
                     $user->id,
-                    'Welcome to the Youth Entrepreneurship Resource Hub! Your Google account is connected and ready.',
+                    'Welcome to the Your Education Resource Hub! Your Google account is connected and ready.',
                     '/account',
                     'Welcome to YERH',
                     'Open YERH Account',

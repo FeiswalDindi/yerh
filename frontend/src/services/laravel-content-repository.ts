@@ -55,7 +55,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const EMPTY_CATALOG: Catalog = {
   site: {
-    name: 'Youth Entrepreneurship Resource Hub',
+    name: 'Your Education Resource Hub',
     slogan: 'Empower young people to become entrepreneurs',
     contact: {
       email: 'yerhdev@gmail.com',

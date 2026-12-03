@@ -295,7 +295,7 @@ export function LaravelAccountForm({
               ? `We sent password reset instructions to ${resetSentEmail}.`
               : 'Enter your email address and we will send you a password reset link.'
             : register
-              ? 'Youth Entrepreneurship Resource Hub account.'
+              ? 'Your Education Resource Hub account.'
               : 'Access your YERH workspace.'}
         </p>
         {!register &&

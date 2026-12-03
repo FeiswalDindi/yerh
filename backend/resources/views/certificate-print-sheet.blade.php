@@ -143,7 +143,7 @@
   </div>
 
   <section class="sheet certificate">
-    <p class="eyebrow">Youth Entrepreneurship Resource Hub · Kenya</p>
+    <p class="eyebrow">Your Education Resource Hub · Kenya</p>
     <h1 class="cert-title">Certificate of Completion</h1>
     <p style="margin:0;font-size:15px;color:#475569;">This certificate is proudly presented to</p>
     <h2 class="cert-recipient">{{ $record->recipient_name }}</h2>

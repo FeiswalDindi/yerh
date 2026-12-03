@@ -341,7 +341,7 @@ final class IdentityController extends Controller
         if ($newlyVerified && ! $hadRequestedInstitution) {
             WorkspaceNotifier::notifyUser(
                 $user->id,
-                'Welcome to the Youth Entrepreneurship Resource Hub! Your email is verified and your account is ready.',
+                'Welcome to the Your Education Resource Hub! Your email is verified and your account is ready.',
                 '/account',
                 'Welcome to YERH — Email Verified',
                 'Open YERH Account',

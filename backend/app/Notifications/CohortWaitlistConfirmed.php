@@ -27,7 +27,7 @@ final class CohortWaitlistConfirmed extends Notification
         $mail = (new MailMessage)
             ->subject("You're on the Early Access List — {$this->cohortTitle}")
             ->greeting("Hello {$greetingName},")
-            ->line("Thank you for registering your interest in **{$this->cohortTitle}** on the Youth Entrepreneurship Resource Hub (YERH).")
+            ->line("Thank you for registering your interest in **{$this->cohortTitle}** on the Your Education Resource Hub (YERH).")
             ->line('Cohort enrolment is coming soon! Institutional incubation cohorts open in structured windows managed directly by participating University and Innovation Hub administrators.');
 
         if ($this->institutionName) {

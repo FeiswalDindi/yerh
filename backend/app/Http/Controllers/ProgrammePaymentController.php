@@ -49,7 +49,7 @@ final class ProgrammePaymentController extends Controller
             'provider' => 'M-Pesa Paybill',
             'paybill_number' => '522522',
             'account_number' => 'YERH',
-            'recipient_name' => 'Youth Entrepreneurship Resource Hub',
+            'recipient_name' => 'Your Education Resource Hub',
             'instructions' => 'Send the exact fee via M-Pesa Paybill using the Paybill and Account number above, then enter your confirmation code and upload your payment screenshot or PDF receipt.',
             'refund_notice' => 'If an administrator has not reviewed and approved your payment within 24 hours of submission, you are eligible for a full refund plus 10% compensation.',
         ], config('yerh.payment_instructions', []));

@@ -46,7 +46,7 @@ final class ContactMessageController extends Controller
             $email,
             $name,
             "We received your enquiry: {$topic}",
-            "Thank you for contacting Youth Entrepreneurship Resource Hub regarding \"{$topic}\".\n\nOur team has received your message and will reply to this email address shortly.",
+            "Thank you for contacting Your Education Resource Hub regarding \"{$topic}\".\n\nOur team has received your message and will reply to this email address shortly.",
             'Visit YERH',
             '/',
         );

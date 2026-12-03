@@ -265,14 +265,14 @@ export function ContentDetail({ dashboard = false }: { dashboard?: boolean }) {
               </a>
             )}
             {!item.blocks.length && !item.videos.length && !item.downloads.length && (
-              <p>Published in the Youth Entrepreneurship Resource Hub collection.</p>
+              <p>Published in the Your Education Resource Hub collection.</p>
             )}
             <div className="source-note">
               {!laravelModeEnabled && item.source.path === 'mock-member'
                 ? 'Fictional member contribution from the development fixtures.'
                 : !laravelModeEnabled && item.source.path === 'local-demo'
                   ? 'Created in the local development demo. This contribution exists only in this browser.'
-                  : 'Published in the Youth Entrepreneurship Resource Hub collection.'}
+                  : 'Published in the Your Education Resource Hub collection.'}
             </div>
             {!dashboard && (
               <ArticleComments

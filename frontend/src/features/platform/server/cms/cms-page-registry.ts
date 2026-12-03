@@ -494,7 +494,7 @@ export const SYSTEM_PAGE_REGISTRY: SystemPageEntry[] = [
       eyebrow: 'TRANSPARENCY & PRIVACY',
       title: 'Cookie Policy',
       description:
-        'Learn how the Youth Entrepreneurship Resource Hub uses cookies and local storage to power your experience.',
+        'Learn how the Your Education Resource Hub uses cookies and local storage to power your experience.',
       sections: [],
     },
   },

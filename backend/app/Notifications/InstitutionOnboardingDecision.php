@@ -56,7 +56,7 @@ final class InstitutionOnboardingDecision extends Notification
             }
 
             return $mail
-                ->action('Open the Youth Entrepreneurship Resource Hub', url($path))
+                ->action('Open the Your Education Resource Hub', url($path))
                 ->line('Students and focal coordinators from your institution can now sign in and affiliate on the platform.');
         }
 

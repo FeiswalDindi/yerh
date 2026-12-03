@@ -10,7 +10,7 @@ use Throwable;
 
 final class SeoMetadataResolver
 {
-    private const SITE_NAME = 'Youth Entrepreneurship Resource Hub (YERH)';
+    private const SITE_NAME = 'Your Education Resource Hub (YERH)';
 
     private const DEFAULT_IMAGE = '/ui/media/be-part-of-the-team-3382b8d1.webp';
 
@@ -40,8 +40,8 @@ final class SeoMetadataResolver
         if ($this->isPrivatePath($lower)) {
             return $this->finalize($baseUrl, $path, [
                 'title' => 'Account & Workspace | YERH',
-                'description' => 'Sign in to your Youth Entrepreneurship Resource Hub (YERH) workspace.',
-                'keywords' => 'YERH account, YERH workspace, Youth Entrepreneurship Resource Hub',
+                'description' => 'Sign in to your Your Education Resource Hub (YERH) workspace.',
+                'keywords' => 'YERH account, YERH workspace, Your Education Resource Hub',
                 'robots' => 'noindex, nofollow',
                 'og_type' => 'website',
                 'heading' => 'YERH Workspace',
@@ -230,16 +230,16 @@ final class SeoMetadataResolver
     {
         $routes = [
             '/' => [
-                'title' => 'YERH — Youth Entrepreneurship Resource Hub Kenya',
-                'heading' => 'Youth Entrepreneurship Resource Hub (YERH)',
+                'title' => 'YERH — Your Education Resource Hub Kenya',
+                'heading' => 'Your Education Resource Hub (YERH)',
                 'description' => 'Ideas, LMS courses, funding opportunities, mentorship, and real stories for Kenya’s next generation of entrepreneurs.',
-                'keywords' => 'YERH, Youth Entrepreneurship Resource Hub, YERH Kenya, youth entrepreneurship, YERH LMS, Kenyan startups',
+                'keywords' => 'YERH, Your Education Resource Hub, YERH Kenya, youth entrepreneurship, YERH LMS, Kenyan startups',
             ],
             '/learn' => [
                 'title' => 'YERH LMS — Online Entrepreneurship Courses & Learning Hub | YERH',
                 'heading' => 'YERH LMS — Online Courses & Learning Pathways',
                 'description' => 'Access the YERH LMS (Learning Management System) for structured Moodle entrepreneurship courses, venture incubation pathways, and verified certificates in Kenya.',
-                'keywords' => 'YERH LMS, Youth Entrepreneurship Resource Hub LMS, YERH Moodle, YERH courses, Kenya entrepreneurship courses, online business training',
+                'keywords' => 'YERH LMS, Your Education Resource Hub LMS, YERH Moodle, YERH courses, Kenya entrepreneurship courses, online business training',
                 'preserve_description' => true,
             ],
             '/opportunities' => [
@@ -257,7 +257,7 @@ final class SeoMetadataResolver
             '/marketplace' => [
                 'title' => 'YERH Shop — Youth-Led Products & Ventures in Kenya | YERH',
                 'heading' => 'YERH Shop & Youth Venture Directory',
-                'description' => 'Discover vetted youth-led businesses and Made-in-Kenya products incubated through the Youth Entrepreneurship Resource Hub.',
+                'description' => 'Discover vetted youth-led businesses and Made-in-Kenya products incubated through the Your Education Resource Hub.',
                 'keywords' => 'YERH Shop, YERH marketplace, Kenyan youth businesses, student startups Kenya',
             ],
             '/resources' => [
@@ -359,13 +359,13 @@ final class SeoMetadataResolver
             '/institutions/apply' => [
                 'title' => 'Register Institution — Partner Onboarding | YERH',
                 'heading' => 'Onboard Your Institution',
-                'description' => 'Apply to register your university, high school, or innovation hub on the Youth Entrepreneurship Resource Hub.',
+                'description' => 'Apply to register your university, high school, or innovation hub on the Your Education Resource Hub.',
                 'keywords' => 'institution onboarding YERH, partner school registration',
             ],
             '/about' => [
                 'title' => 'About Us & Our Team | YERH',
-                'heading' => 'About Youth Entrepreneurship Resource Hub',
-                'description' => 'Learn about the Youth Entrepreneurship Resource Hub (YERH), our mission, partner institutions, and leadership team.',
+                'heading' => 'About Your Education Resource Hub',
+                'description' => 'Learn about the Your Education Resource Hub (YERH), our mission, partner institutions, and leadership team.',
                 'keywords' => 'about YERH, KCA University YERH, University of Nottingham entrepreneurship',
             ],
             '/faq' => [
@@ -377,13 +377,13 @@ final class SeoMetadataResolver
             '/contact' => [
                 'title' => 'Contact Us | YERH',
                 'heading' => 'Contact YERH',
-                'description' => 'Get in touch with the Youth Entrepreneurship Resource Hub team in Nairobi, Kenya.',
+                'description' => 'Get in touch with the Your Education Resource Hub team in Nairobi, Kenya.',
                 'keywords' => 'contact YERH, YERH Kenya support',
             ],
             '/privacy' => [
                 'title' => 'Privacy Policy | YERH',
                 'heading' => 'Privacy Policy',
-                'description' => 'How the Youth Entrepreneurship Resource Hub collects, protects, and uses personal information.',
+                'description' => 'How the Your Education Resource Hub collects, protects, and uses personal information.',
                 'keywords' => 'YERH privacy policy',
             ],
             '/terms' => [
@@ -407,10 +407,10 @@ final class SeoMetadataResolver
         $leaf = ucwords(str_replace(['-', '_'], ' ', basename($lower)));
 
         return [
-            'title' => ($leaf !== '' ? $leaf.' | ' : '').'YERH — Youth Entrepreneurship Resource Hub',
-            'heading' => $leaf !== '' ? $leaf : 'Youth Entrepreneurship Resource Hub',
+            'title' => ($leaf !== '' ? $leaf.' | ' : '').'YERH — Your Education Resource Hub',
+            'heading' => $leaf !== '' ? $leaf : 'Your Education Resource Hub',
             'description' => 'Explore entrepreneurship courses, opportunities, stories, and community resources on YERH.',
-            'keywords' => 'YERH, Youth Entrepreneurship Resource Hub, Kenya entrepreneurship',
+            'keywords' => 'YERH, Your Education Resource Hub, Kenya entrepreneurship',
         ];
     }
 
@@ -449,7 +449,7 @@ final class SeoMetadataResolver
                         'educationalLevel' => $course->level,
                         'provider' => [
                             '@type' => 'EducationalOrganization',
-                            'name' => 'YERH LMS — Youth Entrepreneurship Resource Hub',
+                            'name' => 'YERH LMS — Your Education Resource Hub',
                             'url' => $baseUrl.'/learn',
                         ],
                         'offers' => [
@@ -777,7 +777,7 @@ final class SeoMetadataResolver
                             'url' => $baseUrl.'/learn/'.rawurlencode($row->slug),
                             'provider' => [
                                 '@type' => 'EducationalOrganization',
-                                'name' => 'YERH LMS — Youth Entrepreneurship Resource Hub',
+                                'name' => 'YERH LMS — Your Education Resource Hub',
                                 'url' => $baseUrl.'/learn',
                             ],
                         ],
@@ -801,7 +801,7 @@ final class SeoMetadataResolver
             [
                 '@context' => 'https://schema.org',
                 '@type' => 'EducationalOrganization',
-                'name' => 'YERH LMS — Youth Entrepreneurship Resource Hub',
+                'name' => 'YERH LMS — Your Education Resource Hub',
                 'alternateName' => 'YERH LMS',
                 'url' => $baseUrl.'/learn',
                 'sameAs' => [$baseUrl.'/'],
@@ -899,8 +899,8 @@ final class SeoMetadataResolver
 
         return [
             'title' => (string) ($data['title'] ?? self::SITE_NAME),
-            'description' => (string) ($data['description'] ?? 'Youth Entrepreneurship Resource Hub Kenya.'),
-            'keywords' => (string) ($data['keywords'] ?? 'YERH, Youth Entrepreneurship Resource Hub, YERH LMS'),
+            'description' => (string) ($data['description'] ?? 'Your Education Resource Hub Kenya.'),
+            'keywords' => (string) ($data['keywords'] ?? 'YERH, Your Education Resource Hub, YERH LMS'),
             'canonical' => $canonical,
             'robots' => (string) ($data['robots'] ?? 'index, follow'),
             'og_type' => (string) ($data['og_type'] ?? 'website'),

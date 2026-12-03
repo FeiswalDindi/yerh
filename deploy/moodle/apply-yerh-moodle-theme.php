@@ -2150,7 +2150,7 @@ $yerhChromeFooter = <<<HTML
     for (var i = 0; i < brandLinks.length; i++) {
       brandLinks[i].setAttribute('href', HUB_URL + '/');
       brandLinks[i].setAttribute('title', 'Back to YERH Hub');
-      brandLinks[i].setAttribute('aria-label', 'Back to Youth Entrepreneurship Resource Hub');
+      brandLinks[i].setAttribute('aria-label', 'Back to Your Education Resource Hub');
     }
   }
 

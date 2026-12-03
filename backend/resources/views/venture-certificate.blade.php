@@ -13,7 +13,7 @@
 </style>
 <main>
     <article>
-        <p>YOUTH ENTREPRENEURSHIP RESOURCE HUB</p>
+        <p>YOUR EDUCATION RESOURCE HUB</p>
         <h1>{{ $title }}</h1>
         <p>Presented to</p>
         <h2>{{ $record->recipient }}</h2>

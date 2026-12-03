@@ -110,7 +110,7 @@ function interpolatePreview(
         : sample?.role || 'Youth Entrepreneur',
     institution: sample?.institution_name || 'Independent',
     topic: sample?.topic || 'Programme Enquiry',
-    platform_name: 'Youth Entrepreneurship Resource Hub',
+    platform_name: 'Your Education Resource Hub',
   };
   return text.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, key: string) => {
     const k = key.toLowerCase();

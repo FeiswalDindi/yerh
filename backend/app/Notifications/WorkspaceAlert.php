@@ -38,7 +38,7 @@ final class WorkspaceAlert extends Notification
             ->greeting("Hello {$name},")
             ->line($this->message)
             ->action($this->actionLabel ?: 'Open YERH', $target)
-            ->salutation("Regards,\nYouth Entrepreneurship Resource Hub");
+            ->salutation("Regards,\nYour Education Resource Hub");
     }
 
     public function toArray(object $notifiable): array

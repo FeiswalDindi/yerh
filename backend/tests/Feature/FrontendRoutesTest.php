@@ -21,7 +21,7 @@ class FrontendRoutesTest extends TestCase
         try {
             $home = $this->get('/')->assertOk()->assertHeader('Content-Type', 'text/html; charset=UTF-8');
             $home->assertHeader('X-Robots-Tag', 'index, follow');
-            $home->assertSee('Youth Entrepreneurship Resource Hub', false);
+            $home->assertSee('Your Education Resource Hub', false);
             $home->assertSee('rel="canonical"', false);
             $home->assertSee('application/ld+json', false);
 

@@ -1,5 +1,5 @@
 export const site = {
-  name: 'Youth Entrepreneurship Resource Hub',
+  name: 'Your Education Resource Hub',
   shortName: 'YERH',
   contact: {
     email: 'yerhdev@gmail.com',

@@ -908,7 +908,7 @@ export function DemographicsGeoWorkspace() {
 
       ctx.fillStyle = '#f5db75';
       ctx.font = '700 15px system-ui, -apple-system, sans-serif';
-      ctx.fillText('YOUTH ENTREPRENEURSHIP RESOURCE HUB · KENYA GEO-DEMOGRAPHICS', 44, 38);
+      ctx.fillText('YOUR EDUCATION RESOURCE HUB · KENYA GEO-DEMOGRAPHICS', 44, 38);
 
       const metricLabel = METRIC_OPTIONS.find((m) => m.id === metric)?.label ?? metric;
       const reportTitle = selectedCounty

@@ -112,9 +112,9 @@ function CourseCatalogue() {
   const dashboard = pathname.startsWith('/dashboard/');
   usePageTitle(dashboard ? 'Courses' : 'YERH LMS — Online Entrepreneurship Courses', {
     description:
-      'Access the YERH LMS (Youth Entrepreneurship Resource Hub Learning Management System) for self-paced Moodle entrepreneurship courses, incubation pathways, and verified certificates.',
+      'Access the YERH LMS (Your Education Resource Hub Learning Management System) for self-paced Moodle entrepreneurship courses, incubation pathways, and verified certificates.',
     keywords:
-      'YERH LMS, Youth Entrepreneurship Resource Hub LMS, YERH Courses, Moodle Kenya, Entrepreneurship Training',
+      'YERH LMS, Your Education Resource Hub LMS, YERH Courses, Moodle Kenya, Entrepreneurship Training',
     canonicalPath: dashboard ? undefined : '/learn',
   });
   const session = useLaravelSession();

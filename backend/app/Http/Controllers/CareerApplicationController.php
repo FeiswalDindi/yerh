@@ -86,7 +86,7 @@ final class CareerApplicationController extends Controller
             $email,
             $name,
             "YERH received your {$trackLabel} request",
-            "Thank you for reaching out to Youth Entrepreneurship Resource Hub regarding {$trackLabel}.\n\nOur administration team has received your request (#{$id}) and will review it shortly.",
+            "Thank you for reaching out to Your Education Resource Hub regarding {$trackLabel}.\n\nOur administration team has received your request (#{$id}) and will review it shortly.",
             'Explore YERH Careers',
             '/careers',
         );

@@ -48,7 +48,7 @@ function certificateFile(
       : '';
   const document = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${escape(title)}</title>
   <style>body{max-width:48rem;margin:8vh auto;padding:3rem;border:4px double #243962;text-align:center;color:#17294a;font:1.15rem Georgia,serif;overflow-wrap:anywhere}h1{margin:2rem 0}small{display:block;margin-top:2rem}</style>
-  <p>Youth Entrepreneurship Resource Hub · Kenya</p><h1>${escape(title)}</h1><h2>${escape(learner)}</h2>
+  <p>Your Education Resource Hub · Kenya</p><h1>${escape(title)}</h1><h2>${escape(learner)}</h2>
   <p>${role} · ${escape(venture)}</p>${outcome}<p>Issued ${escape(new Date(issued).toLocaleDateString('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }))}</p>
   <small>Record ID: ${escape(id)}</small><p>YERH development demo · Browser-local certificate</p></html>`;
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(document);

@@ -81,7 +81,7 @@ return [
         'provider' => env('YERH_PAYMENT_PROVIDER', 'M-Pesa Paybill'),
         'paybill_number' => env('YERH_MPESA_PAYBILL', '522522'),
         'account_number' => env('YERH_MPESA_ACCOUNT', 'YERH'),
-        'recipient_name' => env('YERH_PAYMENT_RECIPIENT', 'Youth Entrepreneurship Resource Hub'),
+        'recipient_name' => env('YERH_PAYMENT_RECIPIENT', 'Your Education Resource Hub'),
         'instructions' => env(
             'YERH_PAYMENT_INSTRUCTIONS',
             'Open M-Pesa, choose Lipa na M-Pesa → Paybill, enter the Paybill and Account number above, then enter the M-Pesa confirmation code and optionally upload a screenshot or PDF receipt below.'
