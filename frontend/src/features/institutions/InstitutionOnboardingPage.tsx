@@ -188,7 +188,7 @@ export function InstitutionOnboardingForm() {
             maxLength={50}
             value={preferredSubdomain}
             onChange={(e) => setPreferredSubdomain(e.target.value)}
-            placeholder="e.g. alliance (becomes alliance.schools.feiso.me)"
+            placeholder="e.g. nss (becomes nss.feiso.me)"
           />
         </label>
       ) : (

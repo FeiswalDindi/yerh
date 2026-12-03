@@ -34,6 +34,9 @@ final class SchoolKind
         'mail',
         'smtp',
         'imap',
+        'pop',
+        'webmail',
+        'cpanel',
         'ftp',
         'cdn',
         'static',
@@ -41,6 +44,26 @@ final class SchoolKind
         'yerh',
         'moodle',
         'iomad',
+        'lms',
+        'app',
+        'auth',
+        'sso',
+        'portal',
+        'dashboard',
+        'status',
+        'blog',
+        'docs',
+        'help',
+        'support',
+        'billing',
+        'pay',
+        'mpesa',
+        'dev',
+        'staging',
+        'test',
+        'ns1',
+        'ns2',
+        'mx',
         'localhost',
     ];
 
@@ -106,7 +129,7 @@ final class SchoolKind
 
     public static function buildHostname(string $subdomain, ?string $baseDomain = null): string
     {
-        $domain = trim((string) ($baseDomain ?: config('services.iomad.base_domain', 'schools.feiso.me')));
+        $domain = trim((string) ($baseDomain ?: config('services.iomad.base_domain', 'feiso.me')));
         $domain = preg_replace('#^https?://#i', '', $domain) ?? $domain;
         $domain = trim(rtrim($domain, '/'), '.');
 

@@ -221,6 +221,39 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
       border-color: #192c57;
       box-shadow: 0 0 0 3px rgba(25, 44, 87, 0.12);
     }
+    .pw-wrap {
+      position: relative;
+      margin-top: 6px;
+    }
+    .pw-wrap input {
+      margin-top: 0;
+      padding-right: 44px;
+    }
+    .pw-toggle {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      transform: translateY(-50%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      cursor: pointer;
+    }
+    .pw-toggle:hover, .pw-toggle:focus-visible {
+      color: #192c57;
+      outline: none;
+    }
+    .pw-toggle svg {
+      width: 19px;
+      height: 19px;
+      display: block;
+    }
     .btn {
       width: 100%;
       margin-top: 6px;
@@ -316,12 +349,34 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
           <label>
             Password
-            <input
-              type="password"
-              name="password"
-              required
-              autocomplete="current-password"
-            >
+            <div class="pw-wrap">
+              <input
+                id="yerh-password"
+                type="password"
+                name="password"
+                required
+                autocomplete="current-password"
+              >
+              <button
+                type="button"
+                class="pw-toggle"
+                id="yerh-pw-toggle"
+                aria-label="Show password"
+                aria-pressed="false"
+                aria-controls="yerh-password"
+              >
+                <svg id="yerh-eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg id="yerh-eye-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+                  <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+                  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+                  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+                  <path d="m2 2 20 20"/>
+                </svg>
+              </button>
+            </div>
           </label>
 
           <button class="btn" type="submit">Sign in</button>
@@ -333,5 +388,23 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
       <?php endif; ?>
     </section>
   </main>
+  <script>
+    (function () {
+      var input = document.getElementById('yerh-password');
+      var btn = document.getElementById('yerh-pw-toggle');
+      var iconShow = document.getElementById('yerh-eye-show');
+      var iconHide = document.getElementById('yerh-eye-hide');
+      if (!input || !btn) return;
+      btn.addEventListener('click', function () {
+        var showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+        btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+        if (iconShow) iconShow.style.display = showing ? 'block' : 'none';
+        if (iconHide) iconHide.style.display = showing ? 'none' : 'block';
+        input.focus();
+      });
+    })();
+  </script>
 </body>
 </html>

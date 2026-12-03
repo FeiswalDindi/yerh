@@ -61,7 +61,7 @@ export function InstitutionDirectory({ record }: { record?: string }) {
   } | null>(null);
   const current = records?.find((entry) => entry.slug === record);
   const href = '/dashboard/workspace?tab=institutions';
-  const baseDomain = iomadConfig?.base_domain || 'schools.feiso.me';
+  const baseDomain = iomadConfig?.base_domain || 'feiso.me';
 
   return (
     <>

@@ -95,7 +95,7 @@ export function SchoolInvitationPage() {
     }
   }
 
-  const baseDomain = invite?.iomad_base_domain || 'schools.feiso.me';
+  const baseDomain = invite?.iomad_base_domain || 'feiso.me';
   const cleanSubdomainPreview = (preferredSubdomain || schoolName)
     .trim()
     .toLowerCase()

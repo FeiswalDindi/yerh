@@ -24,7 +24,7 @@ final class IomadSchoolOnboardingTest extends TestCase
         config([
             'services.iomad.url' => 'https://schools.feiso.me',
             'services.iomad.token' => 'test-iomad-token',
-            'services.iomad.base_domain' => 'schools.feiso.me',
+            'services.iomad.base_domain' => 'feiso.me',
             'services.iomad.scheme' => 'https',
             'services.iomad.port' => '',
         ]);
@@ -116,7 +116,7 @@ final class IomadSchoolOnboardingTest extends TestCase
         $reviewRes->assertJsonPath('data.status', 'approved')
             ->assertJsonPath('data.institution_slug', 'makini-primary-school')
             ->assertJsonPath('data.iomad_provisioned', true)
-            ->assertJsonPath('data.iomad_portal_url', 'https://makini.schools.feiso.me');
+            ->assertJsonPath('data.iomad_portal_url', 'https://makini.feiso.me');
 
         $this->assertNotEmpty($reviewRes->json('data.temporary_password'));
         $this->assertContains('block_iomad_company_admin_create_companies', $capturedFunctions);
@@ -129,7 +129,7 @@ final class IomadSchoolOnboardingTest extends TestCase
         $this->assertNotNull($school);
         $this->assertSame('primary-school', $school->kind);
         $this->assertSame(42, (int) $school->iomad_company_id);
-        $this->assertSame('makini.schools.feiso.me', $school->iomad_hostname);
+        $this->assertSame('makini.feiso.me', $school->iomad_hostname);
         $this->assertSame('provisioned', $school->iomad_status);
         $this->assertSame('Mrs. Grace Njeri', $school->principal_name);
         $this->assertSame('0712345678', $school->principal_phone);
@@ -180,7 +180,7 @@ final class IomadSchoolOnboardingTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('data.slug', 'alliance-high-school')
             ->assertJsonPath('data.iomad_subdomain', 'alliance')
-            ->assertJsonPath('data.iomad_hostname', 'alliance.schools.feiso.me');
+            ->assertJsonPath('data.iomad_hostname', 'alliance.feiso.me');
 
         // 2. Admin uploads signed MOU PDF.
         $mouPdf = UploadedFile::fake()->create('alliance-mou.pdf', 90, 'application/pdf');
@@ -201,7 +201,7 @@ final class IomadSchoolOnboardingTest extends TestCase
 
         $provision->assertJsonPath('data.provisioned', true)
             ->assertJsonPath('data.iomad_company_id', 77)
-            ->assertJsonPath('data.portal_url', 'https://alliance.schools.feiso.me')
+            ->assertJsonPath('data.portal_url', 'https://alliance.feiso.me')
             ->assertJsonPath('data.principal_phone', '0722112233')
             ->assertJsonPath('data.welcome_email_sent', true);
 

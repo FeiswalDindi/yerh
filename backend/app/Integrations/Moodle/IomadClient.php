@@ -14,7 +14,7 @@ final readonly class IomadClient
     public function __construct(
         private string $siteUrl,
         private string $token,
-        private string $baseDomain = 'schools.feiso.me',
+        private string $baseDomain = 'feiso.me',
         private string $scheme = 'https',
         private string $port = '',
         private string $userAuth = 'manual',
@@ -37,7 +37,7 @@ final readonly class IomadClient
         $domain = trim($this->baseDomain);
         $domain = preg_replace('#^https?://#i', '', $domain) ?? $domain;
 
-        return trim(rtrim($domain, '/'), '.') ?: 'schools.feiso.me';
+        return trim(rtrim($domain, '/'), '.') ?: 'feiso.me';
     }
 
     public function hostnameFor(string $subdomain): string

@@ -77,11 +77,16 @@ SQL
     if (strpos($content, "YERH_DYNAMIC_SUBDOMAIN") === false) {
         $domain = "'"${IOMAD_DOMAIN}"'";
         $replacement = <<<'\''PHP'\''
-// YERH_DYNAMIC_SUBDOMAIN: Keep each school on its own branded *.schools.feiso.me subdomain.
+// YERH_DYNAMIC_SUBDOMAIN: Keep each school on its own clean branded subdomain (<school>.feiso.me or *.schools.feiso.me).
 $yerhScheme = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off")
     || (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https") ? "https" : "http";
 $yerhHost = strtolower(explode(":", (string) ($_SERVER["HTTP_X_YERH_SCHOOL_HOST"] ?? $_SERVER["HTTP_HOST"] ?? ""))[0]);
-if ($yerhHost !== "" && ($yerhHost === "___DOMAIN___" || preg_match("/^[a-z0-9-]+\." . preg_quote("___DOMAIN___", "/") . "$/", $yerhHost))) {
+$yerhReserved = ["feiso.me", "www.feiso.me", "api.feiso.me", "learn.feiso.me", "mail.feiso.me"];
+if ($yerhHost !== "" && !in_array($yerhHost, $yerhReserved, true) && (
+    $yerhHost === "___DOMAIN___"
+    || preg_match("/^[a-z0-9-]+\." . preg_quote("___DOMAIN___", "/") . "$/", $yerhHost)
+    || preg_match("/^[a-z0-9-]+\.feiso\.me$/", $yerhHost)
+)) {
     $CFG->wwwroot = $yerhScheme . "://" . $yerhHost;
 } else {
     $CFG->wwwroot = "___DEFAULT_URL___";

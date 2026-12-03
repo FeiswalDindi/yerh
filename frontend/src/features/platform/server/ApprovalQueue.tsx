@@ -369,7 +369,7 @@ export function ApprovalQueue() {
                           : app.kind === 'university'
                             ? 'University'
                             : 'Innovation hub';
-                    const baseDomain = records.iomadConfig?.base_domain || 'schools.feiso.me';
+                    const baseDomain = records.iomadConfig?.base_domain || 'feiso.me';
                     return {
                       id: String(app.id),
                       search: [

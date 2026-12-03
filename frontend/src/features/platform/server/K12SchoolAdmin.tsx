@@ -262,7 +262,7 @@ export function K12SchoolRecordView({
   const [provisionResult, setProvisionResult] = useState<IomadProvisionResult | null>(null);
   const [copiedPwd, setCopiedPwd] = useState(false);
 
-  const baseDomain = iomadConfig?.base_domain || 'schools.feiso.me';
+  const baseDomain = iomadConfig?.base_domain || 'feiso.me';
   const iomadConfigured = Boolean(iomadConfig?.configured);
   const provisioned = Boolean(entry.iomad_company_id);
   const portalUrl = provisionResult?.portal_url || entry.iomad_portal_url || null;

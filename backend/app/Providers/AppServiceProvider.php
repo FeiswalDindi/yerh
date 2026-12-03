@@ -39,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(IomadClient::class, fn () => new IomadClient(
             siteUrl: (string) config('services.iomad.url'),
             token: (string) config('services.iomad.token'),
-            baseDomain: (string) config('services.iomad.base_domain', 'schools.feiso.me'),
+            baseDomain: (string) config('services.iomad.base_domain', 'feiso.me'),
             scheme: (string) config('services.iomad.scheme', 'https'),
             port: (string) config('services.iomad.port', ''),
             userAuth: (string) config('services.iomad.user_auth', 'manual'),

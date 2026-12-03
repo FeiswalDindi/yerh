@@ -26,7 +26,7 @@ return [
     'iomad' => [
         'url' => env('IOMAD_URL'),
         'token' => env('IOMAD_TOKEN'),
-        'base_domain' => env('IOMAD_BASE_DOMAIN', 'schools.feiso.me'),
+        'base_domain' => env('IOMAD_BASE_DOMAIN', 'feiso.me'),
         'scheme' => env('IOMAD_SCHEME', 'https'),
         'port' => env('IOMAD_PORT', ''),
         'user_auth' => env('IOMAD_USER_AUTH', 'manual'),
