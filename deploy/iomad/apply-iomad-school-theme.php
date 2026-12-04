@@ -565,4 +565,41 @@ $loaderFooter = <<<'HTML'
 HTML;
 set_config('additionalhtmlfooter', ltrim($existingFooter . "\n" . $loaderFooter));
 
+// Grant school-scoped course creation & management capabilities to School Principals (companymanager)
+// so Principals see "Create course" and "Manage IOMAD course settings" under their Courses tab
+// without gaining any cross-school (*allcourses) capabilities.
+$companyManagerRole = $DB->get_record('role', ['shortname' => 'companymanager']);
+if ($companyManagerRole) {
+    $sysCtx = context_system::instance();
+    $principalCourseCaps = [
+        'block/iomad_company_admin:createcourse',
+        'block/iomad_company_admin:viewcourses',
+        'block/iomad_company_admin:managecourses',
+        'block/iomad_company_admin:hideshowcourses',
+        'block/iomad_company_admin:deletecourses',
+        'block/iomad_company_admin:company_course_unenrol',
+    ];
+    foreach ($principalCourseCaps as $cap) {
+        if ($DB->record_exists('capabilities', ['name' => $cap])) {
+            assign_capability($cap, CAP_ALLOW, (int) $companyManagerRole->id, (int) $sysCtx->id, true);
+        }
+    }
+    if ($DB->get_manager()->table_exists('local_iomad_company_role_restrictions')) {
+        list($inSql, $inParams) = $DB->get_in_or_equal($principalCourseCaps, SQL_PARAMS_NAMED);
+        $inParams['roleid'] = (int) $companyManagerRole->id;
+        $DB->delete_records_select(
+            'local_iomad_company_role_restrictions',
+            "roleid = :roleid AND capability {$inSql}",
+            $inParams
+        );
+    }
+    $sysCtx->mark_dirty();
+}
+
+// Ensure School Principals (managertype = 1) also hold Educator flag so they automatically receive
+// editing rights (companycourseeditor) inside courses they create for their school.
+if ($DB->get_manager()->table_exists('local_iomad_company_users')) {
+    $DB->execute("UPDATE {local_iomad_company_users} SET educator = 1 WHERE managertype = 1 AND educator = 0");
+}
+
 echo "APPLIED_YERH_IOMAD_SCHOOL_THEME\n";

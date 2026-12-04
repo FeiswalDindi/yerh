@@ -352,7 +352,7 @@ final readonly class IomadClient
                 'companyid' => $companyId,
                 'departmentid' => $departmentId,
                 'managertype' => 1,
-                'educator' => 0,
+                'educator' => 1,
             ]],
         ]);
 
