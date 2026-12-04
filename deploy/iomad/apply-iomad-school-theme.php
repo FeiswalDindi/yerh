@@ -159,6 +159,13 @@ $scss = <<<'SCSS'
   border-radius: 0;
   border-top: 3px solid #192c57;
 }
+/* Hide redundant "IOMAD dashboard" navbar link (Dashboard already shows the IOMAD school console) */
+.primary-navigation [data-key="ioaddashboardnode"],
+.primary-navigation li:has(> a[href*="/blocks/iomad_company_admin/index.php"]),
+#theme_boost-drawers-primary [data-key="ioaddashboardnode"],
+#theme_boost-drawers-primary a[href*="/blocks/iomad_company_admin/index.php"] {
+  display: none !important;
+}
 SCSS;
 
 foreach (['theme_boost', 'theme_iomadboost'] as $themePlugin) {
