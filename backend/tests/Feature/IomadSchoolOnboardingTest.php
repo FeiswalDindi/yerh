@@ -268,4 +268,55 @@ final class IomadSchoolOnboardingTest extends TestCase
         $this->assertFalse(SchoolKind::isValidSubdomain('schools'));
         $this->assertTrue(SchoolKind::isValidSubdomain('alliance-high'));
     }
+
+    public function test_directory_normalizes_legacy_schools_subdomain_and_syncs_subdomain_updates_to_iomad(): void
+    {
+        $this->configureFakeIomad();
+
+        $editCalls = [];
+        Http::fake(function (HttpRequest $request) use (&$editCalls) {
+            $data = $request->data();
+            if (($data['wsfunction'] ?? '') === 'block_iomad_company_admin_edit_companies') {
+                $editCalls[] = $data['companies'][0] ?? [];
+
+                return Http::response(['status' => true], 200);
+            }
+
+            return Http::response([], 200);
+        });
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        DB::table('institutions')->insert([
+            'slug' => 'nyamninia-secondary-school',
+            'name' => 'Nyamninia Secondary School',
+            'kind' => 'high-school',
+            'status' => 'active',
+            'iomad_company_id' => 1,
+            'iomad_shortname' => 'nss',
+            'iomad_subdomain' => 'nss',
+            'iomad_hostname' => 'nss.schools.feiso.me',
+            'iomad_status' => 'provisioned',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Directory should always present the clean active base domain (nss.feiso.me) even for legacy rows.
+        $this->actingAs($admin)->getJson('/api/v1/workspace/institutions')
+            ->assertOk()
+            ->assertJsonPath('data.0.iomad_hostname', 'nss.feiso.me')
+            ->assertJsonPath('data.0.iomad_portal_url', 'https://nss.feiso.me');
+
+        // Editing the school subdomain also syncs the clean hostname to IOMAD.
+        $this->actingAs($admin)->patchJson('/api/v1/workspace/institutions/nyamninia-secondary-school', [
+            'iomad_subdomain' => 'nyamninia',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('institutions', [
+            'slug' => 'nyamninia-secondary-school',
+            'iomad_subdomain' => 'nyamninia',
+            'iomad_hostname' => 'nyamninia.feiso.me',
+        ]);
+        $this->assertCount(1, $editCalls);
+        $this->assertSame('nyamninia.feiso.me', $editCalls[0]['hostname'] ?? null);
+    }
 }

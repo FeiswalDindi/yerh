@@ -98,9 +98,13 @@ final class InstitutionDirectoryController extends Controller
                 if ($isSchool && $row->principal_name) {
                     $row->administrator = $row->principal_name;
                 }
-                $row->iomad_portal_url = $row->iomad_subdomain
-                    ? $iomad->portalUrlFor((string) $row->iomad_subdomain, $row->iomad_hostname ? (string) $row->iomad_hostname : null)
-                    : null;
+                if ($row->iomad_subdomain) {
+                    $canonicalHostname = $iomad->hostnameFor((string) $row->iomad_subdomain);
+                    $row->iomad_hostname = $canonicalHostname;
+                    $row->iomad_portal_url = $iomad->portalUrlFor((string) $row->iomad_subdomain, $canonicalHostname);
+                } else {
+                    $row->iomad_portal_url = null;
+                }
                 unset($row->members_count, $row->school_students_count, $row->school_ventures_count, $row->credentials_count, $row->school_cohorts_count);
 
                 return $row;
@@ -269,7 +273,7 @@ final class InstitutionDirectoryController extends Controller
             'principal_email' => ['sometimes', 'nullable', 'email', 'max:254'],
             'principal_phone' => ['sometimes', 'nullable', 'string', 'max:40'],
         ]);
-        $school = DB::table('institutions')->where('slug', $slug)->first(['id', 'kind', 'iomad_company_id']);
+        $school = DB::table('institutions')->where('slug', $slug)->first(['id', 'name', 'kind', 'status', 'iomad_company_id', 'iomad_shortname', 'iomad_subdomain']);
         abort_unless($school, 404);
 
         $updates = ['updated_at' => now()];
@@ -308,6 +312,7 @@ final class InstitutionDirectoryController extends Controller
                     throw ValidationException::withMessages(['iomad_subdomain' => "The subdomain '{$subdomain}' is already taken."]);
                 }
                 $updates['iomad_subdomain'] = $subdomain;
+                $updates['iomad_shortname'] = SchoolKind::shortnameFromSubdomain($subdomain);
                 $updates['iomad_hostname'] = $iomad->hostnameFor($subdomain);
             }
             if (array_key_exists('principal_name', $data)) {
@@ -328,6 +333,36 @@ final class InstitutionDirectoryController extends Controller
         }
 
         DB::table('institutions')->where('id', $school->id)->update($updates);
+
+        if (
+            SchoolKind::isSchool($school->kind)
+            && ! empty($school->iomad_company_id)
+            && $iomad->isConfigured()
+            && (isset($updates['iomad_subdomain']) || isset($updates['name']))
+        ) {
+            try {
+                $syncSubdomain = (string) ($updates['iomad_subdomain'] ?? $school->iomad_subdomain ?? '');
+                if ($syncSubdomain !== '') {
+                    $syncShortname = (string) ($updates['iomad_shortname'] ?? $school->iomad_shortname ?? SchoolKind::shortnameFromSubdomain($syncSubdomain));
+                    $syncHostname = (string) ($updates['iomad_hostname'] ?? $iomad->hostnameFor($syncSubdomain));
+                    $syncName = (string) ($updates['name'] ?? $school->name);
+                    $syncSuspended = (($updates['status'] ?? $school->status) === 'suspended');
+                    $iomad->createOrUpdateCompany(
+                        name: $syncName,
+                        shortname: $syncShortname,
+                        hostname: $syncHostname,
+                        existingCompanyId: (int) $school->iomad_company_id,
+                        suspended: $syncSuspended,
+                    );
+                }
+            } catch (Throwable $exception) {
+                Log::warning('Failed to sync updated school hostname to IOMAD.', [
+                    'institution_id' => $school->id,
+                    'company_id' => $school->iomad_company_id,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         return response()->json(['data' => ['slug' => $slug]]);
     }

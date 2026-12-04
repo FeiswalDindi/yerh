@@ -58,6 +58,7 @@ final class SchoolOnboardingController extends Controller
                 'inviter.name as invited_by_name',
                 'app.status as application_status',
                 'inst.slug as institution_slug',
+                'inst.iomad_subdomain as iomad_subdomain',
                 'inst.iomad_hostname as iomad_hostname',
             )
             ->orderByDesc('inv.id')
@@ -72,8 +73,12 @@ final class SchoolOnboardingController extends Controller
                     $status = 'expired';
                 }
                 $row->status = $status;
-                $row->proposed_portal_url = $row->preferred_subdomain
-                    ? $iomad->portalUrlFor((string) $row->preferred_subdomain)
+                $activeSubdomain = $row->iomad_subdomain ?: $row->preferred_subdomain;
+                if ($row->iomad_subdomain) {
+                    $row->iomad_hostname = $iomad->hostnameFor((string) $row->iomad_subdomain);
+                }
+                $row->proposed_portal_url = $activeSubdomain
+                    ? $iomad->portalUrlFor((string) $activeSubdomain)
                     : null;
 
                 return $row;
