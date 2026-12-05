@@ -94,7 +94,8 @@ $activeCompanies = [];
 if (! $company) {
     $allActive = $DB->get_records(school_auth_helper::company_table(), ['suspended' => 0], 'name ASC', 'id, name, shortname, hostname');
     foreach ($allActive as $cid => $item) {
-        if (str_starts_with(strtolower((string) $item->shortname), 'tpl-')) {
+        $sn = strtolower((string) $item->shortname);
+        if (str_starts_with($sn, 'tpl_') || str_starts_with($sn, 'tpl-')) {
             continue;
         }
         $activeCompanies[$cid] = $item;

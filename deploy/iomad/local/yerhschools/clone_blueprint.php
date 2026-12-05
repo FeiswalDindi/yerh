@@ -19,7 +19,8 @@ $allCompanies = $DB->get_records('local_iomad_companies', null, 'name ASC', 'id,
 $blueprints = [];
 $schools = [];
 foreach ($allCompanies as $c) {
-    if (str_starts_with(strtolower((string) $c->shortname), 'tpl-')) {
+    $sn = strtolower((string) $c->shortname);
+    if (str_starts_with($sn, 'tpl_') || str_starts_with($sn, 'tpl-')) {
         $blueprints[(int) $c->id] = $c;
     } else {
         $schools[(int) $c->id] = $c;

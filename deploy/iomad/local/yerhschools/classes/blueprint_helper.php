@@ -20,30 +20,30 @@ final class blueprint_helper
     public static function definitions(): array
     {
         return [
-            'tpl-secondary' => [
+            'tpl_secondary' => [
                 'name' => 'YERH Secondary & Senior School Blueprint',
-                'shortname' => 'tpl-secondary',
-                'code' => 'tpl-secondary',
+                'shortname' => 'tpl_secondary',
+                'code' => 'TPL_SEC',
                 'city' => 'Nairobi',
                 'country' => 'KE',
                 'departments' => [
                     [
                         'name' => 'Senior School (CBE Grades 10-12)',
-                        'shortname' => 'senior-school',
+                        'shortname' => 'senior_school',
                         'children' => [
-                            ['name' => 'Grade 10 - STEM Pathway', 'shortname' => 'g10-stem'],
-                            ['name' => 'Grade 10 - Social Sciences Pathway', 'shortname' => 'g10-social'],
-                            ['name' => 'Grade 10 - Arts & Sports Science Pathway', 'shortname' => 'g10-arts'],
-                            ['name' => 'Grade 11', 'shortname' => 'grade-11'],
-                            ['name' => 'Grade 12', 'shortname' => 'grade-12'],
+                            ['name' => 'Grade 10 - STEM Pathway', 'shortname' => 'g10_stem'],
+                            ['name' => 'Grade 10 - Social Sciences Pathway', 'shortname' => 'g10_social'],
+                            ['name' => 'Grade 10 - Arts & Sports Science Pathway', 'shortname' => 'g10_arts'],
+                            ['name' => 'Grade 11', 'shortname' => 'grade_11'],
+                            ['name' => 'Grade 12', 'shortname' => 'grade_12'],
                         ],
                     ],
                     [
                         'name' => 'Secondary (8-4-4 Forms 3-4)',
-                        'shortname' => 'secondary-844',
+                        'shortname' => 'secondary_844',
                         'children' => [
-                            ['name' => 'Form 3', 'shortname' => 'form-3'],
-                            ['name' => 'Form 4', 'shortname' => 'form-4'],
+                            ['name' => 'Form 3', 'shortname' => 'form_3'],
+                            ['name' => 'Form 4', 'shortname' => 'form_4'],
                         ],
                     ],
                     [
@@ -54,7 +54,7 @@ final class blueprint_helper
                             ['name' => 'Languages (English & Kiswahili)', 'shortname' => 'languages'],
                             ['name' => 'Sciences (Biology, Chemistry & Physics)', 'shortname' => 'sciences'],
                             ['name' => 'Humanities & Business Studies', 'shortname' => 'humanities'],
-                            ['name' => 'Applied, Technical & Sports', 'shortname' => 'applied-tech'],
+                            ['name' => 'Applied, Technical & Sports', 'shortname' => 'applied_tech'],
                         ],
                     ],
                 ],
@@ -63,13 +63,13 @@ final class blueprint_helper
                         'suffix' => 'G10-CMATH',
                         'fullname' => 'Grade 10 — Core Mathematics (STEM)',
                         'summary' => 'CBE Senior School compulsory Core Mathematics for STEM learners (algebra, trigonometry, vectors, calculus readiness, and holiday homework packs).',
-                        'dept' => 'g10-stem',
+                        'dept' => 'g10_stem',
                     ],
                     [
                         'suffix' => 'G10-EMATH',
                         'fullname' => 'Grade 10 — Essential Mathematics',
                         'summary' => 'CBE Senior School compulsory Essential Mathematics for Social Sciences and Arts & Sports Science pathways.',
-                        'dept' => 'senior-school',
+                        'dept' => 'senior_school',
                     ],
                     [
                         'suffix' => 'G10-ENG',
@@ -87,61 +87,61 @@ final class blueprint_helper
                         'suffix' => 'G10-CSL',
                         'fullname' => 'Grade 10 — Community Service Learning (CSL)',
                         'summary' => 'CBE Senior School compulsory Community Service Learning projects, reflection journals, and portfolio assessments.',
-                        'dept' => 'senior-school',
+                        'dept' => 'senior_school',
                     ],
                     [
                         'suffix' => 'G10-BIO',
                         'fullname' => 'Grade 10 — Biology (STEM)',
                         'summary' => 'STEM Pure Sciences elective: cell biology, physiology, ecology, practical labs, and holiday assignments.',
-                        'dept' => 'g10-stem',
+                        'dept' => 'g10_stem',
                     ],
                     [
                         'suffix' => 'G10-CHEM',
                         'fullname' => 'Grade 10 — Chemistry (STEM)',
                         'summary' => 'STEM Pure Sciences elective: atomic structure, chemical bonding, stoichiometry, practicals, and revision packs.',
-                        'dept' => 'g10-stem',
+                        'dept' => 'g10_stem',
                     ],
                     [
                         'suffix' => 'G10-PHY',
                         'fullname' => 'Grade 10 — Physics (STEM)',
                         'summary' => 'STEM Pure Sciences elective: mechanics, waves, electricity, laboratory experiments, and holiday homework.',
-                        'dept' => 'g10-stem',
+                        'dept' => 'g10_stem',
                     ],
                     [
                         'suffix' => 'G10-SOC',
                         'fullname' => 'Grade 10 — Business Studies, History & Geography (Social Sciences)',
                         'summary' => 'Social Sciences pathway hub for History & Citizenship, Geography, Business Studies, CRE/IRE, and Literature.',
-                        'dept' => 'g10-social',
+                        'dept' => 'g10_social',
                     ],
                     [
                         'suffix' => 'G10-ARTS',
                         'fullname' => 'Grade 10 — Arts & Sports Science',
                         'summary' => 'Arts & Sports Science pathway hub for Fine Art, Music, Theatre & Film, and Sports Science portfolios.',
-                        'dept' => 'g10-arts',
+                        'dept' => 'g10_arts',
                     ],
                     [
                         'suffix' => 'F3-MATH',
                         'fullname' => 'Form 3 — Mathematics (8-4-4)',
                         'summary' => 'Form 3 8-4-4 Mathematics term notes, holiday homework packs, worked PDF submissions, and topic quizzes.',
-                        'dept' => 'form-3',
+                        'dept' => 'form_3',
                     ],
                     [
                         'suffix' => 'F3-ENG',
                         'fullname' => 'Form 3 — English & Literature (8-4-4)',
                         'summary' => 'Form 3 8-4-4 English set books, essays, comprehension exercises, and holiday assignments.',
-                        'dept' => 'form-3',
+                        'dept' => 'form_3',
                     ],
                     [
                         'suffix' => 'F3-SCI',
                         'fullname' => 'Form 3 — Sciences Hub (Biology, Chemistry & Physics)',
                         'summary' => 'Form 3 8-4-4 practical notes, structured revision worksheets, and holiday homework packs.',
-                        'dept' => 'form-3',
+                        'dept' => 'form_3',
                     ],
                     [
                         'suffix' => 'F4-KCSE',
                         'fullname' => 'Form 4 — KCSE Revision & Holiday Homework Hub',
                         'summary' => 'Form 4 candidate class KCSE past papers, marking schemes, timed quizzes, and teacher-graded mock packs.',
-                        'dept' => 'form-4',
+                        'dept' => 'form_4',
                     ],
                 ],
                 'sections' => [
@@ -151,10 +151,10 @@ final class blueprint_helper
                     4 => ['name' => 'Past Papers & Marking Schemes', 'summary' => 'KNEC / KCSE / school past papers and model answers for revision.'],
                 ],
             ],
-            'tpl-primary' => [
+            'tpl_primary' => [
                 'name' => 'YERH Primary & Junior School Blueprint',
-                'shortname' => 'tpl-primary',
-                'code' => 'tpl-primary',
+                'shortname' => 'tpl_primary',
+                'code' => 'TPL_PRI',
                 'city' => 'Nairobi',
                 'country' => 'KE',
                 'departments' => [
@@ -168,29 +168,29 @@ final class blueprint_helper
                     ],
                     [
                         'name' => 'Lower Primary (Grades 1-3)',
-                        'shortname' => 'lower-primary',
+                        'shortname' => 'lower_primary',
                         'children' => [
-                            ['name' => 'Grade 1', 'shortname' => 'grade-1'],
-                            ['name' => 'Grade 2', 'shortname' => 'grade-2'],
-                            ['name' => 'Grade 3', 'shortname' => 'grade-3'],
+                            ['name' => 'Grade 1', 'shortname' => 'grade_1'],
+                            ['name' => 'Grade 2', 'shortname' => 'grade_2'],
+                            ['name' => 'Grade 3', 'shortname' => 'grade_3'],
                         ],
                     ],
                     [
                         'name' => 'Upper Primary (Grades 4-6 - KPSEA)',
-                        'shortname' => 'upper-primary',
+                        'shortname' => 'upper_primary',
                         'children' => [
-                            ['name' => 'Grade 4', 'shortname' => 'grade-4'],
-                            ['name' => 'Grade 5', 'shortname' => 'grade-5'],
-                            ['name' => 'Grade 6 (KPSEA)', 'shortname' => 'grade-6'],
+                            ['name' => 'Grade 4', 'shortname' => 'grade_4'],
+                            ['name' => 'Grade 5', 'shortname' => 'grade_5'],
+                            ['name' => 'Grade 6 (KPSEA)', 'shortname' => 'grade_6'],
                         ],
                     ],
                     [
                         'name' => 'Junior School (Grades 7-9 - KJSEA)',
-                        'shortname' => 'junior-school',
+                        'shortname' => 'junior_school',
                         'children' => [
-                            ['name' => 'Grade 7', 'shortname' => 'grade-7'],
-                            ['name' => 'Grade 8', 'shortname' => 'grade-8'],
-                            ['name' => 'Grade 9 (KJSEA)', 'shortname' => 'grade-9'],
+                            ['name' => 'Grade 7', 'shortname' => 'grade_7'],
+                            ['name' => 'Grade 8', 'shortname' => 'grade_8'],
+                            ['name' => 'Grade 9 (KJSEA)', 'shortname' => 'grade_9'],
                         ],
                     ],
                 ],
@@ -199,73 +199,73 @@ final class blueprint_helper
                         'suffix' => 'LP-CORE',
                         'fullname' => 'Lower Primary (Grades 1-3) — Literacy, Numeracy & Environmental Pack',
                         'summary' => 'KICD Lower Primary learning areas: English & Kiswahili Language Activities, Mathematical Activities, Environmental Activities, CRE/IRE, and Movement & Creative Activities.',
-                        'dept' => 'lower-primary',
+                        'dept' => 'lower_primary',
                     ],
                     [
                         'suffix' => 'UP-MATH',
                         'fullname' => 'Upper Primary (Grades 4-6) — Mathematics',
                         'summary' => 'CBE Upper Primary Mathematics strands, weekly practice sheets, KPSEA readiness quizzes, and holiday homework.',
-                        'dept' => 'upper-primary',
+                        'dept' => 'upper_primary',
                     ],
                     [
                         'suffix' => 'UP-ENG',
                         'fullname' => 'Upper Primary (Grades 4-6) — English',
                         'summary' => 'CBE Upper Primary English reading comprehension, grammar, composition writing, and holiday homework.',
-                        'dept' => 'upper-primary',
+                        'dept' => 'upper_primary',
                     ],
                     [
                         'suffix' => 'UP-KIS',
                         'fullname' => 'Upper Primary (Grades 4-6) — Kiswahili',
                         'summary' => 'CBE Upper Primary Kiswahili (kusoma, kuandika, sarufi, insha na kazi ya likizo).',
-                        'dept' => 'upper-primary',
+                        'dept' => 'upper_primary',
                     ],
                     [
                         'suffix' => 'UP-SCI',
                         'fullname' => 'Upper Primary (Grades 4-6) — Science & Technology',
                         'summary' => 'CBE Upper Primary Science & Technology inquiry activities, diagrams, and formative assessments.',
-                        'dept' => 'upper-primary',
+                        'dept' => 'upper_primary',
                     ],
                     [
                         'suffix' => 'UP-SOC',
                         'fullname' => 'Upper Primary (Grades 4-6) — Agriculture, Nutrition, Social Studies & Creative Arts',
                         'summary' => 'CBE Upper Primary Agriculture & Nutrition, Social Studies, CRE/IRE, and Creative Arts projects.',
-                        'dept' => 'upper-primary',
+                        'dept' => 'upper_primary',
                     ],
                     [
                         'suffix' => 'JSS-MATH',
                         'fullname' => 'Junior School (Grades 7-9) — Mathematics',
                         'summary' => 'KICD Junior School Mathematics (numbers, algebra, geometry, data handling, KJSEA practice & holiday packs).',
-                        'dept' => 'junior-school',
+                        'dept' => 'junior_school',
                     ],
                     [
                         'suffix' => 'JSS-ENG',
                         'fullname' => 'Junior School (Grades 7-9) — English',
                         'summary' => 'KICD Junior School English language, literature, functional writing, and KJSEA assessments.',
-                        'dept' => 'junior-school',
+                        'dept' => 'junior_school',
                     ],
                     [
                         'suffix' => 'JSS-KIS',
                         'fullname' => 'Junior School (Grades 7-9) — Kiswahili',
                         'summary' => 'KICD Junior School Kiswahili (ufahamu, sarufi, fasihi simulizi, insha na kazi ya likizo).',
-                        'dept' => 'junior-school',
+                        'dept' => 'junior_school',
                     ],
                     [
                         'suffix' => 'JSS-SCI',
                         'fullname' => 'Junior School (Grades 7-9) — Integrated Science',
                         'summary' => 'KICD Junior School Integrated Science (biology, chemistry, physics foundations, practical labs & quizzes).',
-                        'dept' => 'junior-school',
+                        'dept' => 'junior_school',
                     ],
                     [
                         'suffix' => 'JSS-TECH',
                         'fullname' => 'Junior School (Grades 7-9) — Pre-Technical & Business Studies',
                         'summary' => 'KICD Junior School Pre-Technical Studies, Computer Science / Digital Literacy, and Business Studies projects.',
-                        'dept' => 'junior-school',
+                        'dept' => 'junior_school',
                     ],
                     [
                         'suffix' => 'JSS-HUM',
                         'fullname' => 'Junior School (Grades 7-9) — Social Studies, CRE/IRE, Agriculture & Creative Arts',
                         'summary' => 'KICD Junior School Social Studies, Religious Education, Agriculture & Nutrition, and Creative Arts & Sports.',
-                        'dept' => 'junior-school',
+                        'dept' => 'junior_school',
                     ],
                 ],
                 'sections' => [
@@ -341,8 +341,7 @@ final class blueprint_helper
                 }
             }
 
-            $prefix = strtoupper(str_replace('tpl-', 'TPL-', $spec['shortname']));
-            $prefix = $spec['shortname'] === 'tpl-secondary' ? 'TPL-SEC' : 'TPL-PRI';
+            $prefix = $spec['shortname'] === 'tpl_secondary' ? 'TPL-SEC' : 'TPL-PRI';
             $categoryId = ! empty($companyRec->coursecategoryid) ? (int) $companyRec->coursecategoryid : (int) $CFG->defaultrequestcategory;
             $courseDefaults = get_config('moodlecourse');
             $coursesCreated = 0;
