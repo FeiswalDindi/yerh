@@ -609,4 +609,10 @@ if ($DB->get_manager()->table_exists('local_iomad_company_users')) {
     $DB->execute("UPDATE {local_iomad_company_users} SET educator = 1 WHERE managertype = 1 AND educator = 0");
 }
 
+// Optionally store shared HMAC SSO secret for Platform Administrator auto-login into IOMAD.
+$ssoSecretEnv = trim((string) (getenv('YERH_IOMAD_SSO_SECRET') ?: ''));
+if ($ssoSecretEnv !== '') {
+    set_config('sso_secret', $ssoSecretEnv, 'local_yerhschools');
+}
+
 echo "APPLIED_YERH_IOMAD_SCHOOL_THEME\n";

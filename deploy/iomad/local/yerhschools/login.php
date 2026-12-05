@@ -92,7 +92,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && confirm_sesskey(optional_param('ses
 
 $activeCompanies = [];
 if (! $company) {
-    $activeCompanies = $DB->get_records(school_auth_helper::company_table(), ['suspended' => 0], 'name ASC', 'id, name, shortname, hostname');
+    $allActive = $DB->get_records(school_auth_helper::company_table(), ['suspended' => 0], 'name ASC', 'id, name, shortname, hostname');
+    foreach ($allActive as $cid => $item) {
+        if (str_starts_with(strtolower((string) $item->shortname), 'tpl-')) {
+            continue;
+        }
+        $activeCompanies[$cid] = $item;
+    }
 }
 
 $schoolTitle = $company ? format_string($company->name) : '';
@@ -101,7 +107,49 @@ $sesskey = sesskey();
 $wwwroot = rtrim((string) $CFG->wwwroot, '/');
 $pixUrl = $wwwroot . '/local/yerhschools/pix';
 $hasPhoto = is_file(__DIR__ . '/pix/institution-sign-in.webp');
-$hasLogo = is_file(__DIR__ . '/pix/yerh-logo-224.webp');
+$defaultLogoSrc = is_file(__DIR__ . '/pix/yerh-logo-224.webp') ? ($pixUrl . '/yerh-logo-224.webp') : '';
+
+$readCompanyImageDataUri = static function (int $companyId, array $areas): ?string {
+    $fs = get_file_storage();
+    $sysCtxId = context_system::instance()->id;
+    $allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif', 'image/svg+xml', 'image/x-icon', 'image/vnd.microsoft.icon'];
+    foreach ($areas as $spec) {
+        [$component, $filearea, $itemid] = $spec;
+        $files = $fs->get_area_files($sysCtxId, $component, $filearea, $itemid, 'timemodified DESC, id DESC', false);
+        foreach ($files as $file) {
+            if ($file->is_directory()) {
+                continue;
+            }
+            $mime = strtolower((string) $file->get_mimetype());
+            if (! in_array($mime, $allowedMimes, true) || $file->get_filesize() <= 0 || $file->get_filesize() > 2097152) {
+                continue;
+            }
+            $content = $file->get_content();
+            if ($content !== '' && $content !== false) {
+                return 'data:' . $mime . ';base64,' . base64_encode($content);
+            }
+        }
+    }
+    return null;
+};
+
+$companyLogoSrc = null;
+$companyFaviconSrc = null;
+if ($company && ! empty($company->id)) {
+    $cid = (int) $company->id;
+    $companyLogoSrc = $readCompanyImageDataUri($cid, [
+        ['core_admin', 'logo' . $cid, 0],
+        ['core_admin', 'logocompact' . $cid, 0],
+        ['theme_iomad', 'companylogo', $cid],
+        ['block_iomad_company_admin', 'companylogo', $cid],
+    ]);
+    $companyFaviconSrc = $readCompanyImageDataUri($cid, [
+        ['core_admin', 'favicon' . $cid, 0],
+        ['theme_iomad', 'companyfavicon', $cid],
+    ]);
+}
+$logoSrc = $companyLogoSrc ?: $defaultLogoSrc;
+$hasLogo = $logoSrc !== '';
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -111,15 +159,20 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?php echo s($pageTitle); ?></title>
-  <?php if (is_file(__DIR__ . '/pix/favicon.ico')): ?>
-    <link rel="icon" href="<?php echo s($pixUrl . '/favicon.ico'); ?>" sizes="any">
-    <link rel="shortcut icon" href="<?php echo s($pixUrl . '/favicon.ico'); ?>">
-  <?php endif; ?>
-  <?php if (is_file(__DIR__ . '/pix/favicon-32x32.png')): ?>
-    <link rel="icon" type="image/png" sizes="32x32" href="<?php echo s($pixUrl . '/favicon-32x32.png'); ?>">
-  <?php endif; ?>
-  <?php if (is_file(__DIR__ . '/pix/apple-touch-icon.png')): ?>
-    <link rel="apple-touch-icon" href="<?php echo s($pixUrl . '/apple-touch-icon.png'); ?>">
+  <?php if ($companyFaviconSrc !== null): ?>
+    <link rel="icon" href="<?php echo $companyFaviconSrc; ?>" sizes="any">
+    <link rel="shortcut icon" href="<?php echo $companyFaviconSrc; ?>">
+  <?php else: ?>
+    <?php if (is_file(__DIR__ . '/pix/favicon.ico')): ?>
+      <link rel="icon" href="<?php echo s($pixUrl . '/favicon.ico'); ?>" sizes="any">
+      <link rel="shortcut icon" href="<?php echo s($pixUrl . '/favicon.ico'); ?>">
+    <?php endif; ?>
+    <?php if (is_file(__DIR__ . '/pix/favicon-32x32.png')): ?>
+      <link rel="icon" type="image/png" sizes="32x32" href="<?php echo s($pixUrl . '/favicon-32x32.png'); ?>">
+    <?php endif; ?>
+    <?php if (is_file(__DIR__ . '/pix/apple-touch-icon.png')): ?>
+      <link rel="apple-touch-icon" href="<?php echo s($pixUrl . '/apple-touch-icon.png'); ?>">
+    <?php endif; ?>
   <?php endif; ?>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
@@ -378,7 +431,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
       <?php endif; ?>
       <div class="hero-inner">
         <?php if ($hasLogo): ?>
-          <img class="hero-logo" src="<?php echo s($pixUrl . '/yerh-logo-224.webp'); ?>" alt="">
+          <img class="hero-logo" src="<?php echo $companyLogoSrc !== null ? $logoSrc : s($logoSrc); ?>" alt="<?php echo s($schoolTitle); ?>">
         <?php endif; ?>
         <?php if ($schoolTitle !== ''): ?>
           <h2><?php echo s($schoolTitle); ?></h2>
@@ -469,7 +522,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
       <p class="yerh-login-loader__wait">Please Wait…</p>
       <span class="yerh-login-loader__emblem" aria-hidden="true">
         <?php if ($hasLogo): ?>
-          <img src="<?php echo s($pixUrl . '/yerh-logo-224.webp'); ?>" width="80" height="80" alt="">
+          <img src="<?php echo $companyLogoSrc !== null ? $logoSrc : s($logoSrc); ?>" width="80" height="80" alt="">
         <?php endif; ?>
       </span>
     </div>

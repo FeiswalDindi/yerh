@@ -319,4 +319,50 @@ final class IomadSchoolOnboardingTest extends TestCase
         $this->assertCount(1, $editCalls);
         $this->assertSame('nyamninia.feiso.me', $editCalls[0]['hostname'] ?? null);
     }
+
+    public function test_platform_admin_can_generate_signed_iomad_sso_launch_url_and_non_admins_are_blocked(): void
+    {
+        $this->configureFakeIomad();
+        config(['services.iomad.sso_secret' => 'super-secret-iomad-sso-key']);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $student = User::factory()->create(['role' => 'entrepreneur']);
+
+        DB::table('institutions')->insert([
+            'slug' => 'nyamninia-secondary-school',
+            'name' => 'Nyamninia Secondary School',
+            'kind' => 'high-school',
+            'status' => 'active',
+            'iomad_company_id' => 1,
+            'iomad_shortname' => 'nss',
+            'iomad_subdomain' => 'nss',
+            'iomad_hostname' => 'nss.feiso.me',
+            'iomad_status' => 'provisioned',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Non-admins must never receive an IOMAD admin SSO token.
+        $this->actingAs($student)->getJson('/api/v1/workspace/iomad/launch?format=json')
+            ->assertForbidden();
+
+        // Admin receives a valid HMAC-signed single-use SSO URL with pre-selected company & destination.
+        $res = $this->actingAs($admin)
+            ->getJson('/api/v1/workspace/iomad/launch?format=json&slug=nyamninia-secondary-school&dest=clone_blueprint')
+            ->assertOk();
+
+        $url = (string) $res->json('data.url');
+        $this->assertStringStartsWith('https://schools.feiso.me/local/yerhschools/sso.php?', $url);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $this->assertArrayHasKey('payload', $query);
+        $this->assertArrayHasKey('sig', $query);
+        $this->assertSame(hash_hmac('sha256', (string) $query['payload'], 'super-secret-iomad-sso-key'), (string) $query['sig']);
+
+        $padded = strtr((string) $query['payload'], '-_', '+/');
+        $padded .= str_repeat('=', (4 - (strlen($padded) % 4)) % 4);
+        $decoded = json_decode((string) base64_decode($padded, true), true);
+        $this->assertTrue($decoded['admin']);
+        $this->assertSame(1, $decoded['company_id']);
+        $this->assertSame('clone_blueprint', $decoded['dest']);
+    }
 }

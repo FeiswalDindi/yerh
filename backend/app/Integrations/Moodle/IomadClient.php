@@ -20,11 +20,43 @@ final readonly class IomadClient
         private string $userAuth = 'manual',
         private string $defaultCountry = 'KE',
         private string $defaultCity = 'Nairobi',
+        private string $ssoSecret = '',
     ) {}
 
     public function isConfigured(): bool
     {
         return trim($this->siteUrl) !== '' && trim($this->token) !== '';
+    }
+
+    public function hasSsoSecret(): bool
+    {
+        return trim($this->ssoSecret) !== '';
+    }
+
+    public function signedAdminLaunchUrl(?int $companyId = null, string $destination = 'dashboard'): string
+    {
+        $dest = in_array($destination, ['dashboard', 'clone_blueprint'], true)
+            ? $destination
+            : 'dashboard';
+
+        if (! $this->hasSsoSecret()) {
+            return $dest === 'clone_blueprint'
+                ? $this->siteUrl().'/local/yerhschools/clone_blueprint.php'.($companyId && $companyId > 0 ? '?target='.$companyId : '')
+                : $this->siteUrl().'/my/';
+        }
+
+        $json = json_encode([
+            'admin' => true,
+            'company_id' => ($companyId && $companyId > 0) ? $companyId : 0,
+            'dest' => $dest,
+            'exp' => time() + 120,
+            'nonce' => bin2hex(random_bytes(16)),
+        ], JSON_THROW_ON_ERROR);
+
+        $payload = rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+        $sig = hash_hmac('sha256', $payload, trim($this->ssoSecret));
+
+        return $this->siteUrl().'/local/yerhschools/sso.php?payload='.rawurlencode($payload).'&sig='.rawurlencode($sig);
     }
 
     public function siteUrl(): string

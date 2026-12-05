@@ -42,6 +42,7 @@ Route::prefix('api/v1/workspace')
         Route::get('/institution-applications/{id}/document', [InstitutionOnboardingController::class, 'document'])->whereNumber('id');
         Route::post('/institution-applications/{id}/review', [InstitutionOnboardingController::class, 'review'])->whereNumber('id');
         Route::get('/iomad/config', [SchoolOnboardingController::class, 'iomadConfig']);
+        Route::get('/iomad/launch', [SchoolOnboardingController::class, 'launchIomad']);
         Route::get('/school-invitations', [SchoolOnboardingController::class, 'invitations']);
         Route::post('/school-invitations', [SchoolOnboardingController::class, 'sendInvitation']);
         Route::post('/school-invitations/{id}/revoke', [SchoolOnboardingController::class, 'revokeInvitation'])->whereNumber('id');

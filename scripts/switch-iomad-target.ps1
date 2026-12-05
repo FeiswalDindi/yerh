@@ -27,6 +27,7 @@ $finalToken = if ($Token) { $Token } elseif ($cfg) { [string]$cfg.token } else {
 $finalBase = if ($BaseDomain) { $BaseDomain } elseif ($cfg) { [string]$cfg.base_domain } else { "" }
 $finalScheme = if ($Scheme) { $Scheme } elseif ($cfg) { [string]$cfg.scheme } else { "" }
 $finalPort = if ($PSBoundParameters.ContainsKey("Port")) { $Port } elseif ($cfg) { [string]$cfg.port } else { "" }
+$finalSsoSecret = if ($cfg -and $cfg.sso_secret) { [string]$cfg.sso_secret } else { "" }
 
 if (-not $finalUrl -or -not $finalToken) {
   throw "Missing URL or Token for target '$Target'. Pass -Url and -Token or run IOMAD setup first."
@@ -34,7 +35,7 @@ if (-not $finalUrl -or -not $finalToken) {
 
 $lines = [System.Collections.Generic.List[string]]::new()
 foreach ($line in (Get-Content $EnvPath)) {
-  if ($line -match '^(IOMAD_URL|IOMAD_TOKEN|IOMAD_BASE_DOMAIN|IOMAD_SCHEME|IOMAD_PORT)=') {
+  if ($line -match '^(IOMAD_URL|IOMAD_TOKEN|IOMAD_SSO_SECRET|IOMAD_BASE_DOMAIN|IOMAD_SCHEME|IOMAD_PORT)=') {
     continue
   }
   $lines.Add($line)
@@ -42,6 +43,9 @@ foreach ($line in (Get-Content $EnvPath)) {
 
 $lines.Add("IOMAD_URL=$finalUrl")
 $lines.Add("IOMAD_TOKEN=$finalToken")
+if ($finalSsoSecret) {
+  $lines.Add("IOMAD_SSO_SECRET=$finalSsoSecret")
+}
 $lines.Add("IOMAD_BASE_DOMAIN=$finalBase")
 $lines.Add("IOMAD_SCHEME=$finalScheme")
 $lines.Add("IOMAD_PORT=$finalPort")

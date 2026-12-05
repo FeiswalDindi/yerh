@@ -331,6 +331,29 @@ export function K12SchoolRecordView({
           </div>
         </div>
         <div className="workspace-row-actions">
+          {iomadConfigured && provisioned && (
+            <>
+              <a
+                className="button button-gold workspace-moodle-btn"
+                href={laravelWorkspace.iomadLaunchUrl({ slug: entry.slug })}
+                target="_blank"
+                rel="noreferrer"
+              >
+                IOMAD Admin <ExternalLink size={15} aria-hidden="true" />
+              </a>
+              <a
+                className="button button-outline"
+                href={laravelWorkspace.iomadLaunchUrl({
+                  slug: entry.slug,
+                  dest: 'clone_blueprint',
+                })}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Apply Blueprint <ExternalLink size={15} aria-hidden="true" />
+              </a>
+            </>
+          )}
           {portalUrl && provisioned && (
             <a className="button button-outline" href={portalUrl} target="_blank" rel="noreferrer">
               Open school portal <ExternalLink size={15} aria-hidden="true" />

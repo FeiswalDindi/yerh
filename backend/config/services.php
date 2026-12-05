@@ -26,6 +26,7 @@ return [
     'iomad' => [
         'url' => env('IOMAD_URL'),
         'token' => env('IOMAD_TOKEN'),
+        'sso_secret' => env('IOMAD_SSO_SECRET', ''),
         'base_domain' => env('IOMAD_BASE_DOMAIN', 'feiso.me'),
         'scheme' => env('IOMAD_SCHEME', 'https'),
         'port' => env('IOMAD_PORT', ''),

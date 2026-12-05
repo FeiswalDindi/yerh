@@ -64,6 +64,7 @@ export interface SchoolInvitationPreview {
 
 export interface IomadConfig {
   configured: boolean;
+  sso_enabled?: boolean;
   site_url: string;
   base_domain: string;
   scheme: string;
@@ -583,6 +584,32 @@ export const laravelWorkspace = {
     },
   ) => post(institutionPath(slug), data, 'PATCH'),
   iomadConfig: (signal?: AbortSignal) => get<IomadConfig>('iomad/config', signal),
+  iomadApiLaunchUrl: (params?: {
+    slug?: string | null;
+    company_id?: number | string | null;
+    dest?: string | null;
+    format?: 'json';
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.slug) query.set('slug', params.slug);
+    if (params?.company_id) query.set('company_id', String(params.company_id));
+    if (params?.dest) query.set('dest', params.dest);
+    if (params?.format) query.set('format', params.format);
+    const qs = query.toString();
+    return apiUrl('/workspace/iomad/launch' + (qs ? `?${qs}` : ''));
+  },
+  iomadLaunchUrl: (params?: {
+    slug?: string | null;
+    company_id?: number | string | null;
+    dest?: string | null;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.slug) query.set('slug', params.slug);
+    if (params?.company_id) query.set('company_id', String(params.company_id));
+    if (params?.dest) query.set('dest', params.dest);
+    const qs = query.toString();
+    return '/iomad/launch' + (qs ? `?${qs}` : '');
+  },
   schoolInvitations: (signal?: AbortSignal) =>
     get<SchoolInvitationRecord[]>('school-invitations', signal),
   sendSchoolInvitation: (data: {

@@ -85,6 +85,26 @@ export function InstitutionDirectory({ record }: { record?: string }) {
       {records && !record && (
         <>
           <h1 className="sr-only">Institution directory</h1>
+          {iomadConfig?.configured && (
+            <div className="workspace-admin-topbar">
+              <a
+                className="button button-outline"
+                href={laravelWorkspace.iomadLaunchUrl({ dest: 'clone_blueprint' })}
+                target="_blank"
+                rel="noreferrer"
+              >
+                School Blueprints <ExternalLink size={15} aria-hidden="true" />
+              </a>
+              <a
+                className="button button-gold workspace-moodle-btn"
+                href={laravelWorkspace.iomadLaunchUrl()}
+                target="_blank"
+                rel="noreferrer"
+              >
+                IOMAD <ExternalLink size={16} aria-hidden="true" />
+              </a>
+            </div>
+          )}
           {inviteNotice && (
             <div className="account-status" role="status" style={{ marginBottom: '1rem' }}>
               Invitation sent to <strong>{inviteNotice.email}</strong> for{' '}

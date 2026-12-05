@@ -120,6 +120,11 @@ const MoodleLaunchPage = lazy(() =>
     default: m.MoodleLaunchPage,
   })),
 );
+const IomadLaunchPage = lazy(() =>
+  import('../features/platform/server/IomadLaunchPage').then((m) => ({
+    default: m.IomadLaunchPage,
+  })),
+);
 const LearningPage = lazy(() =>
   import('../features/resources/LearningPage').then((m) => ({ default: m.LearningPage })),
 );
@@ -633,6 +638,14 @@ function siteRoutes(): RouteObject[] {
       element: (
         <Suspense fallback={<SiteLoader screen heartbeat message="Opening YERH Learning…" />}>
           <MoodleLaunchPage />
+        </Suspense>
+      ),
+    },
+    {
+      path: 'iomad/launch',
+      element: (
+        <Suspense fallback={<SiteLoader screen heartbeat message="Opening YERH Schools (IOMAD)…" />}>
+          <IomadLaunchPage />
         </Suspense>
       ),
     },

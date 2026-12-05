@@ -8,6 +8,7 @@ use App\Notifications\SchoolInvitationSent;
 use App\Notifications\SchoolPrincipalWelcome;
 use App\Support\WorkspaceNotifier;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -25,11 +26,43 @@ final class SchoolOnboardingController extends Controller
 
         return response()->json(['data' => [
             'configured' => $iomad->isConfigured(),
+            'sso_enabled' => $iomad->hasSsoSecret(),
             'site_url' => $iomad->siteUrl(),
             'base_domain' => $iomad->baseDomain(),
             'scheme' => (string) config('services.iomad.scheme', 'https'),
             'port' => (string) config('services.iomad.port', ''),
         ]])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function launchIomad(Request $request, IomadClient $iomad): RedirectResponse|JsonResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        abort_unless($iomad->isConfigured(), 422, 'IOMAD integration is not configured.');
+
+        $companyId = null;
+        if ($request->filled('company_id') && ctype_digit((string) $request->query('company_id'))) {
+            $parsed = (int) $request->query('company_id');
+            if ($parsed > 0) {
+                $companyId = $parsed;
+            }
+        } elseif ($request->filled('slug')) {
+            $slug = trim((string) $request->query('slug'));
+            $inst = DB::table('institutions')->where('slug', $slug)->first(['iomad_company_id']);
+            if ($inst && ! empty($inst->iomad_company_id)) {
+                $companyId = (int) $inst->iomad_company_id;
+            }
+        }
+
+        $dest = trim((string) $request->query('dest', 'dashboard'));
+        $url = $iomad->signedAdminLaunchUrl($companyId, $dest);
+
+        if ($request->query('format') === 'json') {
+            return response()
+                ->json(['data' => ['url' => $url]])
+                ->header('Cache-Control', 'no-store');
+        }
+
+        return redirect()->away($url);
     }
 
     public function invitations(Request $request, IomadClient $iomad): JsonResponse

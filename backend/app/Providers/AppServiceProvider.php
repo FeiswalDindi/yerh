@@ -45,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
             userAuth: (string) config('services.iomad.user_auth', 'manual'),
             defaultCountry: (string) config('services.iomad.default_country', 'KE'),
             defaultCity: (string) config('services.iomad.default_city', 'Nairobi'),
+            ssoSecret: (string) config('services.iomad.sso_secret', ''),
         ));
     }
 
