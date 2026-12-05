@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, LogOut } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, LogOut } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useDemo } from '../../app/useDemo';
 import { roleLabels } from '../../domain/roles';
@@ -28,19 +28,55 @@ import {
 import { institutionAccess } from '../../domain/incubation';
 import './dashboard.css';
 
+function readCollapsedGroups(storageKey: string): Record<string, boolean> {
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const result: Record<string, boolean> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (value === true) result[key] = true;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function writeCollapsedGroups(storageKey: string, state: Record<string, boolean>) {
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
 function DashboardNavigation({
   account,
   notifications,
   onNavigate,
+  idPrefix = 'sidebar',
 }: {
   account: DemoAccount;
   notifications: DashboardNotificationState;
   onNavigate?: () => void;
+  idPrefix?: 'sidebar' | 'drawer';
 }) {
   const { pathname: routePath, search } = useLocation();
   const pathname = routePath.replace(/\/$/, '');
   const params = new URLSearchParams(search);
   const { state } = useDemo();
+  const storageKey = `yerh.dashboard.sidebar.collapsed.demo.${account.id}`;
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() =>
+    readCollapsedGroups(storageKey),
+  );
+  const lastRouteRef = useRef(`${routePath}${search}`);
+
+  useEffect(() => {
+    setCollapsedGroups(readCollapsedGroups(storageKey));
+  }, [storageKey]);
+
   const primary = state.platform.training.institutions.find(
     (school) => school.adminId === account.id,
   );
@@ -75,78 +111,129 @@ function DashboardNavigation({
     return to === pathname;
   }
 
+  const navGroups = [
+    ...(account.role === 'guest' ? [] : dashboardGroups(account, primary)),
+    ...linked.map((school) => {
+      const manage = institutionAccess(school, account) === 'manage';
+      return {
+        label: school.name,
+        links: (school.kind !== 'high-school'
+          ? manage
+            ? [
+                ['school', 'Portal'],
+                ['programme-payments', 'Payments & Certificates'],
+              ]
+            : [['school', 'Member Progress']]
+          : manage
+            ? [
+                ['school', 'Portal'],
+                ['member-results', 'Results & Certificates'],
+                ['ventures', 'Ventures'],
+                ['products', 'Products'],
+                ['incubation', 'Incubation'],
+              ]
+            : [['member-results', 'Results & Certificates']]
+        ).map(([tab, label]) => ({ label: label!, to: institutionHref(tab!, school.id) })),
+      };
+    }),
+  ];
+
+  const activeGroupLabel =
+    navGroups.find((group) => group.links.some((link) => isCurrent(link.to)))?.label ?? null;
+
+  useEffect(() => {
+    const routeKey = `${routePath}${search}`;
+    if (lastRouteRef.current === routeKey) return;
+    lastRouteRef.current = routeKey;
+    if (!activeGroupLabel) return;
+    setCollapsedGroups((current) => {
+      if (!current[activeGroupLabel]) return current;
+      const next = { ...current };
+      delete next[activeGroupLabel];
+      writeCollapsedGroups(storageKey, next);
+      return next;
+    });
+  }, [routePath, search, activeGroupLabel, storageKey]);
+
+  function toggleGroup(label: string) {
+    setCollapsedGroups((current) => {
+      const next = { ...current };
+      if (next[label]) delete next[label];
+      else next[label] = true;
+      writeCollapsedGroups(storageKey, next);
+      return next;
+    });
+  }
+
   return (
     <nav className="role-nav" aria-label="Dashboard navigation">
-      {[
-        ...(account.role === 'guest' ? [] : dashboardGroups(account, primary)),
-        ...linked.map((school) => {
-          const manage = institutionAccess(school, account) === 'manage';
-          return {
-            label: school.name,
-            links: (school.kind !== 'high-school'
-              ? manage
-                ? [
-                    ['school', 'Portal'],
-                    ['programme-payments', 'Payments & Certificates'],
-                  ]
-                : [['school', 'Member Progress']]
-              : manage
-                ? [
-                    ['school', 'Portal'],
-                    ['member-results', 'Results & Certificates'],
-                    ['ventures', 'Ventures'],
-                    ['products', 'Products'],
-                    ['incubation', 'Incubation'],
-                  ]
-                : [['member-results', 'Results & Certificates']]
-            ).map(([tab, label]) => ({ label: label!, to: institutionHref(tab!, school.id) })),
-          };
-        }),
-      ].map((group) => (
-        <div className="role-nav-group" key={group.label}>
-          <p>{group.label}</p>
-          <ul>
-            {group.links.map((link) => {
-              const badge =
-                link.to === cmsHref('overview') && !studioOpen
-                  ? unread(cmsHref('opportunities'))
-                  : unread(link.to);
-              const destination =
-                notifications.groups.find(
-                  (update) => update.unread && update.sidebarHref === link.to,
-                )?.to ?? link.to;
-              return (
-                <li key={link.to}>
-                  <Link
-                    to={destination}
-                    aria-current={isCurrent(link.to) ? 'page' : undefined}
-                    onClick={onNavigate}
-                  >
-                    {link.label}
-                    <NavigationBadge count={badge} />
-                  </Link>
-                  {studioOpen && link.to === '/dashboard/cms' && (
-                    <ul className="role-nav-sublist" aria-label="Content Studio modules">
-                      {cmsModules.slice(1).map(([key, label]) => (
-                        <li key={key}>
-                          <Link
-                            to={cmsHref(key)}
-                            aria-current={studioModule === key ? 'page' : undefined}
-                            onClick={onNavigate}
-                          >
-                            {label}
-                            <NavigationBadge count={unread(cmsHref(key))} />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+      {navGroups.map((group, index) => {
+        const collapsed = Boolean(collapsedGroups[group.label]);
+        const panelId = `${idPrefix}-demo-nav-group-${index}`;
+        const groupBadgeTotal = group.links.reduce(
+          (sum, link) =>
+            sum +
+            (link.to === cmsHref('overview') && !studioOpen
+              ? unread(cmsHref('opportunities'))
+              : unread(link.to)),
+          0,
+        );
+        return (
+          <div className={`role-nav-group${collapsed ? ' is-collapsed' : ''}`} key={group.label}>
+            <button
+              type="button"
+              className="role-nav-group-toggle"
+              aria-expanded={!collapsed}
+              aria-controls={panelId}
+              onClick={() => toggleGroup(group.label)}
+            >
+              <span className="role-nav-group-title">{group.label}</span>
+              {collapsed && <NavigationBadge count={groupBadgeTotal} />}
+              <ChevronDown size={15} className="role-nav-group-chevron" aria-hidden="true" />
+            </button>
+            <ul id={panelId} hidden={collapsed}>
+              {group.links.map((link) => {
+                const badge =
+                  link.to === cmsHref('overview') && !studioOpen
+                    ? unread(cmsHref('opportunities'))
+                    : unread(link.to);
+                const destination =
+                  notifications.groups.find(
+                    (update) => update.unread && update.sidebarHref === link.to,
+                  )?.to ?? link.to;
+                return (
+                  <li key={link.to}>
+                    <Link
+                      to={destination}
+                      aria-current={isCurrent(link.to) ? 'page' : undefined}
+                      onClick={onNavigate}
+                    >
+                      {link.label}
+                      <NavigationBadge count={badge} />
+                    </Link>
+                    {studioOpen && link.to === '/dashboard/cms' && (
+                      <ul className="role-nav-sublist" aria-label="Content Studio modules">
+                        {cmsModules.slice(1).map(([key, label]) => (
+                          <li key={key}>
+                            <Link
+                              to={cmsHref(key)}
+                              aria-current={studioModule === key ? 'page' : undefined}
+                              onClick={onNavigate}
+                            >
+                              {label}
+                              <NavigationBadge count={unread(cmsHref(key))} />
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -284,6 +371,7 @@ function DashboardShell({ account }: { account: DemoAccount }) {
           <DashboardNavigation
             account={account}
             notifications={notifications}
+            idPrefix="drawer"
             onNavigate={() => dashboardDrawer.current?.close()}
           />
           <button

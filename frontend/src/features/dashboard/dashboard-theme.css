@@ -261,7 +261,8 @@
   outline-color: #e7c85b;
 }
 
-[data-dashboard-theme='dark'] .role-nav-group > p {
+[data-dashboard-theme='dark'] .role-nav-group > p,
+[data-dashboard-theme='dark'] .role-nav-group-toggle {
   background: var(--yerh-navy);
   color: var(--yerh-surface);
 }

@@ -40,13 +40,63 @@
   margin-top: 18px;
 }
 
-.role-nav-group > p {
+.role-nav-group.is-collapsed + .role-nav-group {
+  margin-top: 10px;
+}
+
+.role-nav-group > p,
+.role-nav-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
   margin: 0 0 4px;
   padding: 6px 10px;
+  border: 0;
+  border-radius: 0;
   background: var(--yerh-navy);
   color: var(--yerh-white);
+  font: inherit;
   font-size: 13px;
   font-weight: 760;
+  text-align: left;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.role-nav-group-toggle:hover {
+  filter: brightness(1.14);
+}
+
+.role-nav-group-toggle[aria-expanded='false'] {
+  margin-bottom: 0;
+}
+
+.role-nav-group-title {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.role-nav-group-chevron {
+  flex: none;
+  margin-inline-start: auto;
+  transition: transform 0.18s ease;
+}
+
+.role-nav-group-toggle[aria-expanded='false'] .role-nav-group-chevron {
+  transform: rotate(-90deg);
+}
+
+.role-nav-group-toggle .dashboard-nav-badge {
+  margin-inline-start: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .role-nav-group-toggle,
+  .role-nav-group-chevron {
+    transition: none;
+  }
 }
 
 .role-nav ul {

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Loader2, LogOut } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Loader2, LogOut } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLaravelSession } from '../../../app/useLaravelSession';
 import { Header } from '../../../layout/Header';
@@ -16,6 +16,30 @@ function activeRoute(pathname: string, search: string, href: string) {
   if (pathname.replace(/\/$/, '') !== path) return false;
   const params = new URLSearchParams(search);
   return [...new URLSearchParams(query)].every(([key, value]) => params.get(key) === value);
+}
+
+function readCollapsedGroups(storageKey: string): Record<string, boolean> {
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const result: Record<string, boolean> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (value === true) result[key] = true;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function writeCollapsedGroups(storageKey: string, state: Record<string, boolean>) {
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
 }
 
 export function LaravelDashboardFrame({
@@ -45,6 +69,42 @@ export function LaravelDashboardFrame({
   const main = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const collapseStorageKey = `yerh.dashboard.sidebar.collapsed.${accountId}`;
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() =>
+    readCollapsedGroups(collapseStorageKey),
+  );
+  const lastRouteRef = useRef(`${pathname}${search}`);
+
+  useEffect(() => {
+    setCollapsedGroups(readCollapsedGroups(collapseStorageKey));
+  }, [collapseStorageKey]);
+
+  useEffect(() => {
+    const routeKey = `${pathname}${search}`;
+    if (lastRouteRef.current === routeKey) return;
+    lastRouteRef.current = routeKey;
+    const activeGroup = groups.find((group) =>
+      group.links.some((link) => activeRoute(pathname, search, link.to)),
+    );
+    if (!activeGroup) return;
+    setCollapsedGroups((current) => {
+      if (!current[activeGroup.label]) return current;
+      const next = { ...current };
+      delete next[activeGroup.label];
+      writeCollapsedGroups(collapseStorageKey, next);
+      return next;
+    });
+  }, [pathname, search, groups, collapseStorageKey]);
+
+  function toggleGroup(label: string) {
+    setCollapsedGroups((current) => {
+      const next = { ...current };
+      if (next[label]) delete next[label];
+      else next[label] = true;
+      writeCollapsedGroups(collapseStorageKey, next);
+      return next;
+    });
+  }
 
   async function handleRefresh() {
     if (refreshing) return;
@@ -88,44 +148,64 @@ export function LaravelDashboardFrame({
     observer.observe(header);
     return () => observer.disconnect();
   }, []);
-  function navigation() {
+
+  function navigation(idPrefix: 'sidebar' | 'drawer') {
     return (
       <nav className="role-nav" aria-label="Dashboard navigation">
-        {groups.map((group) => (
-          <div className="role-nav-group" key={group.label}>
-            <p>{group.label}</p>
-            <ul>
-              {group.links.map((link) => (
-                <li key={link.to}>
-                  <Link
-                    to={link.to}
-                    aria-current={
-                      activeRoute(pathname, search, link.to) &&
-                      !group.links.some(
-                        (other) =>
-                          other.to.length > link.to.length &&
-                          activeRoute(pathname, search, other.to),
-                      )
-                        ? 'page'
-                        : undefined
-                    }
-                    onClick={() => drawer.current?.close()}
-                  >
-                    {link.label}
-                    {!!badges[link.to] && (
-                      <span
-                        className="dashboard-nav-badge"
-                        aria-label={badges[link.to] + ' pending'}
-                      >
-                        {badges[link.to]}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {groups.map((group, index) => {
+          const collapsed = Boolean(collapsedGroups[group.label]);
+          const panelId = `${idPrefix}-nav-group-${index}`;
+          const groupPending = group.links.reduce((sum, link) => sum + (badges[link.to] ?? 0), 0);
+          return (
+            <div className={`role-nav-group${collapsed ? ' is-collapsed' : ''}`} key={group.label}>
+              <button
+                type="button"
+                className="role-nav-group-toggle"
+                aria-expanded={!collapsed}
+                aria-controls={panelId}
+                onClick={() => toggleGroup(group.label)}
+              >
+                <span className="role-nav-group-title">{group.label}</span>
+                {collapsed && groupPending > 0 && (
+                  <span className="dashboard-nav-badge" aria-label={groupPending + ' pending'}>
+                    {groupPending > 99 ? '99+' : groupPending}
+                  </span>
+                )}
+                <ChevronDown size={15} className="role-nav-group-chevron" aria-hidden="true" />
+              </button>
+              <ul id={panelId} hidden={collapsed}>
+                {group.links.map((link) => (
+                  <li key={link.to}>
+                    <Link
+                      to={link.to}
+                      aria-current={
+                        activeRoute(pathname, search, link.to) &&
+                        !group.links.some(
+                          (other) =>
+                            other.to.length > link.to.length &&
+                            activeRoute(pathname, search, other.to),
+                        )
+                          ? 'page'
+                          : undefined
+                      }
+                      onClick={() => drawer.current?.close()}
+                    >
+                      {link.label}
+                      {!!badges[link.to] && (
+                        <span
+                          className="dashboard-nav-badge"
+                          aria-label={badges[link.to] + ' pending'}
+                        >
+                          {badges[link.to]}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </nav>
     );
   }
@@ -144,7 +224,7 @@ export function LaravelDashboardFrame({
       />
       <div className="dashboard-body">
         <aside className="dashboard-sidebar">
-          {navigation()}
+          {navigation('sidebar')}
           <Link className="dashboard-visit" to="/">
             Visit website <ArrowUpRight size={15} aria-hidden="true" />
           </Link>
@@ -182,7 +262,7 @@ export function LaravelDashboardFrame({
               onClick={() => drawer.current?.close()}
             />
           </header>
-          {navigation()}
+          {navigation('drawer')}
           <Link className="dashboard-visit" to="/" onClick={() => drawer.current?.close()}>
             Visit website <ArrowUpRight size={15} aria-hidden="true" />
           </Link>

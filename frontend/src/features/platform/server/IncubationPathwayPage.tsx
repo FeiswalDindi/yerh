@@ -543,11 +543,11 @@ export function IncubationPathwayPage() {
         <div className="incubation-panel incubation-panel--row">
           <Award size={26} aria-hidden="true" style={{ flex: '0 0 auto' }} />
           <div>
-            <h3 style={{ margin: '0 0 0.25rem' }}>Digital &amp; Printed Completion Certificates</h3>
+            <h3 style={{ margin: '0 0 0.25rem' }}>Verified Digital Completion Certificates</h3>
             <p className="source-note" style={{ margin: 0 }}>
               Graduating from your Moodle Incubation Classroom or completing standalone courses
-              awards a verifiable soft-copy certificate plus optional printed delivery within 5–7
-              business days.
+              awards an official verifiable digital certificate, downloadable as a PDF anytime from
+              your account.
             </p>
           </div>
         </div>

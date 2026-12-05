@@ -778,10 +778,8 @@ function CoursePage({ slug }: { slug: string }) {
             )}
 
             <CourseCertificateCard
-              slug={slug}
               courseTitle={records.course.title}
               enrolment={records.enrolment}
-              onSaved={reload}
             />
           </>
         )}

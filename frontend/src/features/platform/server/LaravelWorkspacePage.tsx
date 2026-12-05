@@ -19,7 +19,6 @@ import {
   CourseEnrolmentRegistry,
   MentorEarningsWorkspace,
 } from './CourseAdministration';
-import { CertificateFulfillmentQueue } from './CertificateFulfillmentQueue';
 import { EventAdministration } from './EventAdministration';
 import { EditorialWorkspace } from './EditorialWorkspace';
 import { CommunicationsWorkspace } from './CommunicationsWorkspace';
@@ -508,11 +507,6 @@ function SessionDashboard() {
                   id: 'courses',
                   label: 'General courses',
                   content: <CourseEnrolmentRegistry />,
-                },
-                {
-                  id: 'deliveries',
-                  label: 'Print & dispatch',
-                  content: <CertificateFulfillmentQueue />,
                 },
               ]}
             />

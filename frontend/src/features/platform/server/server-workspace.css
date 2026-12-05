@@ -1924,7 +1924,7 @@
   }
 }
 
-/* Course Certificate & Physical Delivery Architecture */
+/* Course Digital Certificate Section */
 .course-certificate-section {
   margin-top: 2rem;
   padding: 1.5rem;
@@ -1968,7 +1968,7 @@
 
 .course-certificate-pillars {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 1rem;
 }
 
